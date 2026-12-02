@@ -32,12 +32,7 @@ class _FichaInfo {
       .map((s) => s.isEmpty ? '' : s[0].toUpperCase())
       .join();
 
-  String get tipo =>
-      (ficha.data['tipo'] ??
-              ficha.data['tipo_ficha'] ??
-              ficha.data['categoria'] ??
-              'Ficha clínica')
-          .toString();
+  String get tipo => ficha.tipoLabel;
 
   String get subtipo =>
       (ficha.data['subtipo'] ??
@@ -51,13 +46,7 @@ class _FichaInfo {
   String get turma =>
       (_aluno?['turma'] ?? _aluno?['matricula'] ?? '').toString();
 
-  DateTime? get enviadaEm {
-    final raw =
-        ficha.data['enviada_em'] ??
-        ficha.data['data_envio'] ??
-        ficha.data['created_at'];
-    return raw == null ? null : DateTime.tryParse(raw.toString())?.toLocal();
-  }
+  DateTime? get enviadaEm => ficha.enviadaEm;
 
   String get enviadaFormatada {
     final d = enviadaEm;
@@ -123,7 +112,7 @@ class _TableHeader extends StatelessWidget {
           Expanded(flex: 18, child: Text('Aluno responsável', style: style)),
           Expanded(flex: 17, child: Text('Enviada em', style: style)),
           Expanded(flex: 13, child: Text('Tempo pendente', style: style)),
-          const SizedBox(width: 120),
+          const SizedBox(width: 180),
         ],
       ),
     );
@@ -317,7 +306,7 @@ class _PendingRow extends StatelessWidget {
                   ),
                   Expanded(flex: 13, child: tempo),
                   SizedBox(
-                    width: 120,
+                    width: 180,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [reviewButton, menu],

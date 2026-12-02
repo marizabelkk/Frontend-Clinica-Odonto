@@ -6,7 +6,8 @@ class _PatientProfileCard extends StatelessWidget {
   final int prontuarioId;
   final bool expanded;
   final VoidCallback onToggle;
-  final VoidCallback onEdit;
+  /// Null quando o perfil não pode editar o cadastro.
+  final VoidCallback? onEdit;
   final Color foreground;
   final Color muted;
   final bool dark;
@@ -56,7 +57,7 @@ class _PatientProfileCard extends StatelessWidget {
             child: Text('Código: ${prontuarioId.toString().padLeft(6, '0')}', style: TextStyle(color: dark ? AppTheme.darkText : AppTheme.navy, fontSize: 12.5, fontWeight: FontWeight.w700)),
           ),
           const Spacer(),
-          IconButton(
+          if (onEdit != null) IconButton(
             tooltip: 'Editar paciente',
             onPressed: onEdit,
             visualDensity: VisualDensity.compact,

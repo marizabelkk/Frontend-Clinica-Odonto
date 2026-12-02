@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/institutional_email.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/usuario_model.dart';
 import '../../view_models/autenticacao_view_model.dart';
@@ -45,13 +46,22 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView> {
     final dados = await _abrirFormulario();
     if (dados == null || !mounted) return;
     final viewModel = context.read<AdministracaoUsuariosViewModel>();
-    await viewModel.createUser(
-      nome: dados.nome,
-      email: dados.email,
-      senha: dados.senha!,
-      perfil: dados.perfil,
-      matricula: dados.matricula,
-    );
+    if (dados.enviaConvite) {
+      await viewModel.inviteUser(
+        nome: dados.nome,
+        email: dados.email,
+        perfil: dados.perfil,
+        matricula: dados.matricula,
+      );
+    } else {
+      await viewModel.createUser(
+        nome: dados.nome,
+        email: dados.email,
+        senha: dados.senha!,
+        perfil: dados.perfil,
+        matricula: dados.matricula,
+      );
+    }
     if (mounted) _showOperationFeedback(viewModel);
   }
 

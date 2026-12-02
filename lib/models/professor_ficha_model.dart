@@ -1,3 +1,5 @@
+import '../core/utils/api_date.dart';
+
 /// Review data is kept as received because API v2 does not define its schema.
 class ProfessorFichaModel {
   const ProfessorFichaModel({required this.id, required this.data});
@@ -14,6 +16,26 @@ class ProfessorFichaModel {
   }
 
   String get status => data['status']?.toString() ?? 'STATUS NÃO INFORMADO';
+
+  String get pacienteNome => _nome('paciente', 'nome_completo') ?? 'Ficha #$id';
+
+  String get alunoNome =>
+      _nome('aluno', 'nome') ?? _nome('aluno_responsavel', 'nome') ?? '—';
+
+  String get tipoLabel => switch (data['tipo']?.toString()) {
+    'SEMIOLOGIA' => 'Semiologia',
+    null || '' => 'Ficha clínica',
+    final tipo => tipo,
+  };
+
+  DateTime? get enviadaEm => parseApiDate(data['enviada_em']);
+
+  DateTime? get aprovadaEm => parseApiDate(data['aprovada_em']);
+
+  String? _nome(String objeto, String campo) {
+    final value = data[objeto];
+    return value is Map ? value[campo]?.toString() : null;
+  }
 }
 
 enum DecisaoProfessor {

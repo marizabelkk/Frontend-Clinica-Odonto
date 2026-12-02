@@ -14,7 +14,14 @@ class _DadosUsuario {
   final PerfilUsuario perfil;
   final String? senha;
   final String? matricula;
+
+  /// Sem senha = cadastro de Aluno/Professor por convite enviado por e-mail.
+  bool get enviaConvite => senha == null && perfilRecebeConvite(perfil);
 }
+
+/// Aluno e Professor definem a própria senha pelo link de ativação.
+bool perfilRecebeConvite(PerfilUsuario perfil) =>
+    perfil == PerfilUsuario.aluno || perfil == PerfilUsuario.professor;
 
 class _UsuarioFormDialog extends StatefulWidget {
   const _UsuarioFormDialog({this.usuario, required this.podeAlterarPerfil});
@@ -56,6 +63,7 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
   @override
   Widget build(BuildContext context) {
     final editando = widget.usuario != null;
+    final convite = !editando && perfilRecebeConvite(_perfil);
     return AlertDialog(
       title: Text(editando ? 'Editar usuário' : 'Adicionar usuário'),
       content: Form(
@@ -78,6 +86,7 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
                   decoration: const InputDecoration(labelText: 'E-mail'),
                   keyboardType: TextInputType.emailAddress,
                   validator: (value) {
+                    if (convite) return InstitutionalEmail.validator(value);
                     if (value == null || value.trim().isEmpty) {
                       return 'Informe o e-mail.';
                     }
@@ -88,26 +97,28 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
                   },
                 ),
                 const SizedBox(height: 10),
-                TextFormField(
-                  controller: _senha,
-                  decoration: InputDecoration(
-                    labelText: editando ? 'Nova senha (opcional)' : 'Senha',
+                if (!convite) ...[
+                  TextFormField(
+                    controller: _senha,
+                    decoration: InputDecoration(
+                      labelText: editando ? 'Nova senha (opcional)' : 'Senha',
+                    ),
+                    obscureText: true,
+                    validator: (value) {
+                      if (!editando && (value == null || value.length < 8)) {
+                        return 'Use pelo menos 8 caracteres.';
+                      }
+                      if (editando &&
+                          value != null &&
+                          value.isNotEmpty &&
+                          value.length < 8) {
+                        return 'Use pelo menos 8 caracteres.';
+                      }
+                      return null;
+                    },
                   ),
-                  obscureText: true,
-                  validator: (value) {
-                    if (!editando && (value == null || value.length < 8)) {
-                      return 'Use pelo menos 8 caracteres.';
-                    }
-                    if (editando &&
-                        value != null &&
-                        value.isNotEmpty &&
-                        value.length < 8) {
-                      return 'Use pelo menos 8 caracteres.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 10),
+                  const SizedBox(height: 10),
+                ],
                 TextFormField(
                   controller: _matricula,
                   decoration: const InputDecoration(
@@ -142,6 +153,14 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
                         }
                       : null,
                 ),
+                if (convite) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Um link exclusivo de ativação será enviado ao e-mail institucional informado. '
+                    'O próprio usuário define a senha de acesso.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ],
             ),
           ),
@@ -154,7 +173,13 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
         ),
         FilledButton(
           onPressed: _salvar,
-          child: Text(editando ? 'Salvar alterações' : 'Cadastrar'),
+          child: Text(
+            editando
+                ? 'Salvar alterações'
+                : convite
+                ? 'Enviar convite'
+                : 'Cadastrar',
+          ),
         ),
       ],
     );
@@ -173,7 +198,12 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
         nome: _nome.text.trim(),
         email: _email.text.trim(),
         perfil: _perfil,
-        senha: _senha.text.isEmpty ? null : _senha.text,
+        // senha digitada antes de trocar para Aluno/Professor é descartada no convite
+        senha:
+            _senha.text.isEmpty ||
+                (widget.usuario == null && perfilRecebeConvite(_perfil))
+            ? null
+            : _senha.text,
         matricula: _matricula.text.trim().isEmpty
             ? null
             : _matricula.text.trim(),

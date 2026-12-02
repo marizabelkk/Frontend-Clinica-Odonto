@@ -1,91 +1,78 @@
 # Odonto UNINASSAU
 
-Aplicativo Flutter para apoiar a rotina de uma clínica odontológica universitária. A interface organiza o acesso por perfil e integra o atendimento a uma API REST.
+Aplicativo **Flutter** (Web e Mobile) da clínica odontológica universitária. O acesso é organizado por perfil e integra o atendimento à API REST do repositório [Backend-Clinica-Odonto](https://github.com/luisaanny74-a11y/Backend-Clinica-Odonto).
 
-## Funcionalidades
+## Funcionalidades por perfil
 
-- Autenticação de usuários e navegação conforme o perfil.
-- Busca, cadastro e consulta de pacientes.
-- Visualização do prontuário odontológico.
-- Início de atendimento e preenchimento da avaliação de Semiologia.
-- Odontograma interativo (numeração FDI): toque no dente, veja e registre, edite ou exclua defeitos.
-- Recuperação de senha por e-mail (código de 6 dígitos).
-- Modo escuro/claro em todas as telas (botão na barra superior; a escolha é lembrada).
-- Painéis para recepção, professores e coordenação.
+| Perfil | O que faz |
+|---|---|
+| Aluno | Busca e cadastra pacientes, abre atendimentos, preenche a ficha de Semiologia, usa o odontograma e acompanha correções. |
+| Professor | Vê pendências, revisa e aprova ou devolve fichas, consulta aprovadas, devolvidas, atendimentos, prontuários e histórico. |
+| Recepção | Busca e cadastra pacientes (sem acesso aos dados clínicos). |
+| Coordenação | Dashboard da atuação de alunos e professores; cadastro de usuários com convite por e-mail. |
 
-> A integração de gestão da coordenação ainda está em desenvolvimento. O aplicativo usa a API para autenticação e operações de pacientes e atendimentos.
+Também: recuperação de senha por e-mail institucional, ativação de conta pelo link do convite e modo escuro/claro (a escolha é lembrada).
+
+**E-mail institucional:** recuperação, convite e ativação aceitam somente domínios UNINASSAU / Ser Educacional (ex.: `matricula@sempreuninassau.com.br`).
 
 ## Tecnologias
 
-- Flutter e Dart
-- Provider para gerenciamento de estado
-- Dio para comunicação HTTP
-- API REST com autenticação Bearer
+Flutter/Dart, Provider (estado), Dio (HTTP) e API REST com autenticação Bearer (JWT).
 
-## Requisitos
+## Executar
 
-- Flutter 3.44 ou superior (Dart 3.12 ou superior) configurado no PATH
-- Chrome ou outro dispositivo/emulador compatível com Flutter
-- API da clínica disponível para os fluxos que dependem do servidor
-
-Confira sua instalação com:
+Requisitos: Flutter 3.44+ (Dart 3.12+) no PATH e Chrome. Confira com `flutter doctor`.
 
 ```bash
-flutter doctor
-```
-
-## Como executar
-
-Clone o repositório e instale as dependências:
-
-```bash
-git clone https://github.com/marizabelkk/Frontend-Clinica-Odonto.git
-cd Frontend-Clinica-Odonto
 flutter pub get
+flutter run -d chrome --web-port 3000 --dart-define=API_BASE_URL=http://localhost:8000
 ```
 
-Por padrão, o app usa `http://localhost:8000` como endereço da API. Para informar outro host, passe `API_BASE_URL` na execução:
+- Use a porta **3000**: o link do convite enviado por e-mail aponta para `http://localhost:3000`.
+- Inicie a API em outro terminal (veja o README do backend). O app acrescenta `/api/v1/` automaticamente.
+- Emulador Android: use `API_BASE_URL=http://10.0.2.2:8000`.
 
-```bash
-flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
-```
+### Conta inicial
 
-Para testar login e operações integradas, inicie a API em outro terminal. Em um emulador ou aparelho físico, substitua `localhost` pelo endereço que o dispositivo consegue acessar. O aplicativo acrescenta o caminho `/api/v1/` automaticamente.
+Com `SEED_TEST_USERS=true` no backend, existe somente a Coordenação: `coordenadora@uninassau.edu.br` / `admin123`. Ela cadastra os demais perfis na tela **Usuários**: Aluno e Professor recebem um convite por e-mail; Recepção é criada com senha.
 
-### Contas de teste
+### Testar o fluxo de e-mail offline
 
-Com o backend rodando (`python run.py` cria as contas sozinho), em builds de **debug** a tela de login mostra atalhos que preenchem os campos:
-
-| Perfil | E-mail | Senha |
-|---|---|---|
-| Aluno | `aluno@uninassau.edu.br` | `aluno123` |
-| Professor | `professor@uninassau.edu.br` | `professor123` |
-| Recepção | `recepcao@uninassau.edu.br` | `recepcao123` |
-| Coordenadora (Admin) | `coordenadora@uninassau.edu.br` | `admin123` |
-
-> Emulador Android: use `--dart-define=API_BASE_URL=http://10.0.2.2:8000`.
-
-### Odontograma
-
-Abra pela seção **7 · Odontograma** da ficha de semiologia (aluno, com o atendimento em andamento: adiciona, edita e exclui defeitos) ou por **Ver odontograma** no prontuário do paciente (somente consulta). A imagem fica em `assets/images/odontograma.jpg`; as regiões clicáveis de cada dente estão em `lib/views/odontograma/tooth_map.dart`.
+Com o backend configurado para o Mailpit (veja o README do backend), abra http://localhost:8025, copie o link do convite e abra no navegador para ativar a conta.
 
 ## Testes
 
-Execute os testes automatizados com:
-
 ```bash
 flutter test
+flutter analyze
 ```
 
-## Estrutura do projeto
+`test/fixtures/professor_api.json` guarda respostas reais da API usadas nos testes das telas do professor.
+
+## Estrutura (MVVM)
+
+A tela (view) só exibe e dispara ações; o view model guarda o estado; o repositório fala com a API.
 
 ```text
 lib/
-├── core/          # configuração de API, rede, tema e armazenamento local
-├── data/          # modelos, repositórios e view models
-└── views/         # telas e componentes da interface
-test/              # testes automatizados
+├── core/                    # API (Dio), token, tema e utilitários (e-mail institucional, link de convite, datas)
+├── models/                  # DTOs que espelham o JSON da API
+├── services/repositories/   # chamadas HTTP, uma classe por área
+├── view_models/             # estado das telas (Provider / ChangeNotifier)
+├── views/                   # telas por perfil: autenticacao, aluno, professor, recepcao, administracao, pacientes, atendimentos, odontograma
+├── widgets/                 # componentes compartilhados entre perfis
+└── main.dart                # injeção de dependências; abre a ativação de conta se a URL tiver ?convite=
+test/                        # testes automatizados
+docs/                        # referências do projeto (PDFs) e protótipos das telas
 ```
+
+## Publicar o front online
+
+```bash
+flutter build web --release --dart-define=API_BASE_URL=https://SUA-API
+```
+
+Publique a pasta `build/web` em Firebase Hosting, Netlify, Cloudflare Pages ou GitHub Pages. Depois informe a URL pública em `CORS_ORIGINS` e `FRONTEND_BASE_URL` da API.
 
 ## Contribuição
 

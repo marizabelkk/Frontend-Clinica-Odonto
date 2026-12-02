@@ -91,7 +91,7 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'A API ainda não informa o ID da ficha deste atendimento para permitir a edição.',
+            'Este atendimento ainda não tem ficha para editar.',
           ),
         ),
       );
@@ -298,7 +298,7 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
                           ),
                           const SizedBox(height: 3),
                           const Text(
-                            'Aluna de Odontologia',
+                            'Aluno(a) de Odontologia',
                             style: TextStyle(color: Colors.white70),
                           ),
                         ],
@@ -390,10 +390,10 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
         _openPatients,
       ),
       (
-        Icons.menu_book_outlined,
-        'Materiais e protocolos',
-        'Guias e documentos de apoio',
-        _guidance,
+        Icons.assignment_outlined,
+        'Minhas fichas',
+        'Rascunhos e correções',
+        _openAttendances,
       ),
     ];
     return LayoutBuilder(
@@ -672,7 +672,6 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
                 'Período: Este mês',
                 style: TextStyle(color: muted, fontSize: 12),
               ),
-              Icon(Icons.expand_more, size: 20, color: muted),
             ],
           ),
           const SizedBox(height: 12),
@@ -840,7 +839,7 @@ class _StudentHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Aluna de Odontologia',
+                  'Aluno(a) de Odontologia',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: .95),
                     fontSize: compact ? 15 : 20,
@@ -848,7 +847,7 @@ class _StudentHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Turma: ${usuario.matricula?.isNotEmpty == true ? usuario.matricula : 'OD2026A'}',
+                  'Matrícula: ${usuario.matricula?.isNotEmpty == true ? usuario.matricula : 'não informada'}',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: .95),
                     fontSize: compact ? 14 : 19,
@@ -936,8 +935,6 @@ class _SearchBanner extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
-            const Icon(Icons.qr_code_scanner, color: AppTheme.gold, size: 24),
           ],
         ),
       ),
@@ -1233,7 +1230,7 @@ class _AppointmentRow extends StatelessWidget {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          'Semiologia (Avaliação inicial)',
+                          item.atendimento.especialidadeNome ?? 'Atendimento',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1419,7 +1416,7 @@ class _HelpCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Fale com o suporte da clínica ou consulte o manual do sistema.',
+                    'Veja como iniciar um atendimento pelo prontuário do paciente.',
                     style: TextStyle(color: muted, fontSize: 12, height: 1.25),
                   ),
                 ],
@@ -1434,13 +1431,4 @@ class _HelpCard extends StatelessWidget {
       ),
     ),
   );
-}
-
-String _initials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+'));
-  if (parts.isEmpty) return '?';
-  return parts
-      .take(2)
-      .map((part) => part.isEmpty ? '' : part[0].toUpperCase())
-      .join();
 }

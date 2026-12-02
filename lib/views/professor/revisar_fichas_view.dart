@@ -2,16 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/api_date.dart';
+import '../../models/atendimento_model.dart';
+import '../../models/ficha_revisao_model.dart';
 import '../../models/professor_ficha_model.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/professor_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
 import 'widgets/menu_lateral_professor.dart';
-import '../autenticacao/entrar_view.dart';
+import '../autenticacao/perfil_navegacao.dart';
+import '../odontograma/odontograma_view.dart';
 import '../pacientes/buscar_paciente_view.dart';
+import '../pacientes/prontuario/prontuario_view.dart';
+import 'navegacao_professor.dart';
 
 part 'widgets/revisao_ficha_content.dart';
 part 'widgets/painel_decisao_ficha.dart';
+part 'widgets/revisao_ficha_historico.dart';
 
 // ---------------------------------------------------------------------------
 // Paleta (mesma das telas Início e Pendências)
@@ -46,8 +53,8 @@ class RevisarFichasView extends StatefulWidget {
   State<RevisarFichasView> createState() => _RevisarFichasViewState();
 }
 
-class _RevisarFichasViewState extends State<RevisarFichasView> {
-  final ValueNotifier<bool> _sidebarCollapsed = ValueNotifier(false);
+class _RevisarFichasViewState extends State<RevisarFichasView>
+    with EstadoMenuProfessor {
   final TextEditingController _obs = TextEditingController();
   final List<GlobalKey> _keys = List.generate(12, (_) => GlobalKey());
   final Set<int> _collapsedSections = {};
@@ -56,31 +63,38 @@ class _RevisarFichasViewState extends State<RevisarFichasView> {
   int _activeSection = 0;
   String? _obsError;
 
-  static const _tabs = ['Ficha preenchida', 'Odontograma', 'Exames e anexos', 'Histórico de versões'];
+  static const _tabs = ['Ficha preenchida', 'Odontograma', 'Histórico de versões'];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<ProfessorViewModel>().loadDetails();
+    });
+  }
 
   @override
   void dispose() {
-    _sidebarCollapsed.dispose();
     _obs.dispose();
     super.dispose();
   }
 
-  void _logout() {
-    context.read<AutenticacaoViewModel>().logout();
-    Navigator.of(context).pushAndRemoveUntil<void>(MaterialPageRoute<void>(builder: (_) => const EntrarView()), (_) => false);
-  }
-
   void _openSearch() => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView()));
 
-  void _selectMenu(String item) {
-    if (item == 'Pacientes' || item == 'Prontuários') {
-      _openSearch();
-    } else if (item == 'Início' || item == 'Pendências') {
-      Navigator.of(context).maybePop();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$item estará disponível nesta área em breve.')));
-    }
+  void _selectMenu(String item) => navegarMenuProfessor(context, item);
+
+  void _openRecord(Object? pacienteId) {
+    if (pacienteId is! int) return _openSearch();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => ProntuarioView(pacienteId: pacienteId)),
+    );
   }
+
+  static String _menuFor(String? status) => switch (status) {
+    'APROVADA' => 'Aprovadas',
+    'CORRECAO_SOLICITADA' => 'Devolvidas',
+    _ => 'Pendências',
+  };
 
   void _goToSection(int index) {
     setState(() {
@@ -142,14 +156,14 @@ class _RevisarFichasViewState extends State<RevisarFichasView> {
       body: Row(children: [
         if (usuario != null)
           ValueListenableBuilder<bool>(
-            valueListenable: _sidebarCollapsed,
+            valueListenable: menuRecolhido,
             builder: (context, collapsed, _) => MenuLateralProfessor(
               usuario: usuario,
-              selecionado: 'Pendências',
+              selecionado: _menuFor(context.watch<ProfessorViewModel>().selected?.status),
               recolhido: collapsed,
               onSelecionar: _selectMenu,
-              onAlternar: () => _sidebarCollapsed.value = !_sidebarCollapsed.value,
-              onSair: _logout,
+              onAlternar: () => menuRecolhido.value = !menuRecolhido.value,
+              onSair: () => sairDaConta(context),
             ),
           ),
         Expanded(
@@ -161,8 +175,10 @@ class _RevisarFichasViewState extends State<RevisarFichasView> {
               }
               final data = ficha.data;
               final info = _Info(data);
-              final status = _statusLabel((data['status'] ?? ficha.status)?.toString());
-              final sections = info.sections;
+              final status = statusFichaLabel(ficha.status);
+              final pendente = ficha.status == 'AGUARDANDO_APROVACAO';
+              final details = model.details;
+              final sections = info.sections(details?.sinaisVitais);
 
               return SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(compact ? 14 : 26, 14, compact ? 14 : 26, 28),
@@ -170,15 +186,26 @@ class _RevisarFichasViewState extends State<RevisarFichasView> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1360),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      _TopBar(p: p, compact: compact, onSearch: _openSearch),
+                      _TopBar(
+                        p: p,
+                        compact: compact,
+                        status: switch (ficha.status) {
+                          'APROVADA' => 'APROVADA',
+                          'CORRECAO_SOLICITADA' => 'DEVOLVIDA',
+                          _ => 'PENDENTE',
+                        },
+                        onSearch: _openSearch,
+                      ),
                       const SizedBox(height: 14),
-                      _PatientCard(p: p, info: info, onRecord: _openSearch),
+                      _PatientCard(p: p, info: info, onRecord: () => _openRecord(info.paciente['id'])),
                       const SizedBox(height: 16),
                       _TabsBar(p: p, tabs: _tabs, selected: _tab, onSelect: (i) => setState(() => _tab = i)),
                       const SizedBox(height: 16),
                       LayoutBuilder(builder: (context, box) {
                         final wide = box.maxWidth >= 1100;
-                        final panel = _DecisionPanel(
+                        final panel = !pendente
+                            ? _ReviewSummaryPanel(p: p, status: status, decisions: details?.decisoes)
+                            : _DecisionPanel(
                           p: p,
                           model: model,
                           status: status,
@@ -193,10 +220,12 @@ class _RevisarFichasViewState extends State<RevisarFichasView> {
                         );
 
                         if (_tab != 0) {
-                          final placeholder = _Placeholder(p: p, label: _tabs[_tab]);
+                          final tabContent = _tab == 1
+                              ? _OdontogramCard(p: p, info: info)
+                              : _HistoryCard(p: p, history: details?.historico, decisions: details?.decisoes);
                           return wide
-                              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: placeholder), const SizedBox(width: 16), SizedBox(width: 340, child: panel)])
-                              : Column(children: [placeholder, const SizedBox(height: 16), panel]);
+                              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: tabContent), const SizedBox(width: 16), SizedBox(width: 340, child: panel)])
+                              : Column(children: [tabContent, const SizedBox(height: 16), panel]);
                         }
 
                         final content = Column(children: [
@@ -291,16 +320,13 @@ class _Info {
   String get alunoMatricula => (aluno['matricula'] ?? aluno['turma'] ?? '').toString();
 
   String get enviadaEm {
-    final raw = data['enviada_em'] ?? data['data_envio'] ?? data['created_at'];
-    final d = raw == null ? null : DateTime.tryParse(raw.toString())?.toLocal();
-    if (d == null) return '—';
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(d.day)}/${two(d.month)}/${d.year} às ${two(d.hour)}:${two(d.minute)}';
+    final d = parseApiDate(data['enviada_em']);
+    return d == null ? '—' : formatarDataHora(d);
   }
 
   String get atendimento => (data['atendimento_codigo'] ?? (data['atendimento_id'] != null ? '#${data['atendimento_id']}' : '—')).toString();
 
-  List<_Secao> get sections {
+  List<_Secao> sections(List<SinaisVitaisModel>? vitals) {
     final s = semiologia;
     const known = {
       'queixa_principal',
@@ -313,6 +339,7 @@ class _Info {
       'plano_tratamento',
       'necessita_encaminhamento',
       'especialidade_encaminhamento_id',
+      'especialidade_encaminhamento_nome',
       'motivo_encaminhamento',
     };
     final others = {
@@ -324,10 +351,11 @@ class _Info {
       _Secao('Histórico médico', {'Antecedentes familiares': s['antecedentes_familiares']}),
       _Secao('Medicamentos e alergias', {'Medicamentos e alergias': s['medicamentos_alergias']}),
       _Secao('Hábitos e história odontológica', {'Descrição registrada': s['habitos_historia_odontologica']}),
+      _Secao('Exame físico e sinais vitais', _vitalFields(vitals)),
       _Secao('Diagnóstico e plano', {'Diagnóstico': s['diagnostico'], 'Plano de tratamento': s['plano_tratamento']}),
       _Secao('Encaminhamento', {
         'Necessita encaminhamento': s['necessita_encaminhamento'],
-        'Especialidade de destino (ID)': s['especialidade_encaminhamento_id'],
+        'Especialidade de destino': s['especialidade_encaminhamento_nome'],
         'Motivo do encaminhamento': s['motivo_encaminhamento'],
       }),
       _Secao('Observações gerais', {'Observações': s['observacoes_gerais']}),
@@ -336,18 +364,27 @@ class _Info {
   }
 }
 
+/// Registro de sinais vitais mais recente do atendimento.
+Map<String, dynamic> _vitalFields(List<SinaisVitaisModel>? records) {
+  if (records == null || records.isEmpty) return const {};
+  final v = records.last;
+  String? unit(num? value, String suffix) => value == null ? null : '$value $suffix';
+  return {
+    'Pressão arterial': v.pressaoSistolica == null && v.pressaoDiastolica == null
+        ? null
+        : '${v.pressaoSistolica ?? '—'}/${v.pressaoDiastolica ?? '—'} mmHg',
+    'Pulso': unit(v.pulso, 'bpm'),
+    'Frequência respiratória': unit(v.frequenciaRespiratoria, 'irpm'),
+    'Temperatura': unit(v.temperatura, '°C'),
+    'Peso': unit(v.peso, 'kg'),
+    'Altura': unit(v.altura, 'm'),
+    'Glicemia capilar': unit(v.glicemia, 'mg/dL'),
+  };
+}
+
 String _humanize(String value) => value
     .replaceAll('_', ' ')
     .split(' ')
     .where((w) => w.isNotEmpty)
     .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
     .join(' ');
-
-String _statusLabel(String? status) => switch (status) {
-      'RASCUNHO' => 'Rascunho',
-      'AGUARDANDO_APROVACAO' => 'Aguardando aprovação',
-      'CORRECAO_SOLICITADA' => 'Correção solicitada',
-      'APROVADA' => 'Aprovada',
-      null || '' => 'Aguardando aprovação',
-      _ => _humanize(status),
-    };

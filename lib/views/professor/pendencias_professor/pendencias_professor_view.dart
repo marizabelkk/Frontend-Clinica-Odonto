@@ -7,7 +7,8 @@ import '../../../view_models/autenticacao_view_model.dart';
 import '../../../view_models/professor_view_model.dart';
 import '../../../widgets/botao_alternar_tema.dart';
 import '../widgets/menu_lateral_professor.dart';
-import '../../autenticacao/entrar_view.dart';
+import '../../autenticacao/perfil_navegacao.dart';
+import '../navegacao_professor.dart';
 import '../../pacientes/buscar_paciente_view.dart';
 import '../revisar_fichas_view.dart';
 
@@ -22,19 +23,14 @@ class PendenciasProfessorView extends StatefulWidget {
       _PendenciasProfessorViewState();
 }
 
-class _PendenciasProfessorViewState extends State<PendenciasProfessorView> {
-  final ValueNotifier<bool> _sidebarCollapsed = ValueNotifier(false);
+class _PendenciasProfessorViewState extends State<PendenciasProfessorView>
+    with EstadoMenuProfessor {
 
   String _tab = 'Todas';
   int _page = 0;
   int _perPage = 10;
   bool _oldestFirst = true;
 
-  @override
-  void dispose() {
-    _sidebarCollapsed.dispose();
-    super.dispose();
-  }
 
   @override
   void initState() {
@@ -50,14 +46,7 @@ class _PendenciasProfessorViewState extends State<PendenciasProfessorView> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (_) => const RevisarFichasView()),
     );
-  }
-
-  void _logout() {
-    context.read<AutenticacaoViewModel>().logout();
-    Navigator.of(context).pushAndRemoveUntil<void>(
-      MaterialPageRoute<void>(builder: (_) => const EntrarView()),
-      (_) => false,
-    );
+    if (mounted) await context.read<ProfessorViewModel>().loadPending();
   }
 
   void _openSearch() => Navigator.of(context).push<void>(
@@ -65,15 +54,7 @@ class _PendenciasProfessorViewState extends State<PendenciasProfessorView> {
   );
 
   void _selectMenu(String item) {
-    if (item == 'Pacientes' || item == 'Prontuários') {
-      _openSearch();
-    } else if (item == 'Início') {
-      Navigator.of(context).maybePop();
-    } else if (item != 'Pendências') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$item estará disponível nesta área em breve.')),
-      );
-    }
+    if (item != 'Pendências') navegarMenuProfessor(context, item);
   }
 
   Future<void> _openFilters() async {
@@ -82,17 +63,23 @@ class _PendenciasProfessorViewState extends State<PendenciasProfessorView> {
       builder: (context) => SimpleDialog(
         title: const Text('Ordenar por'),
         children: [
-          RadioListTile<bool>(
-            value: true,
+          // RadioGroup guarda o valor selecionado e trata a mudança para todos os botões
+          RadioGroup<bool>(
             groupValue: _oldestFirst,
             onChanged: (v) => Navigator.pop(context, v),
-            title: const Text('Mais antigas primeiro'),
-          ),
-          RadioListTile<bool>(
-            value: false,
-            groupValue: _oldestFirst,
-            onChanged: (v) => Navigator.pop(context, v),
-            title: const Text('Mais recentes primeiro'),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RadioListTile<bool>(
+                  value: true,
+                  title: Text('Mais antigas primeiro'),
+                ),
+                RadioListTile<bool>(
+                  value: false,
+                  title: Text('Mais recentes primeiro'),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -137,15 +124,15 @@ class _PendenciasProfessorViewState extends State<PendenciasProfessorView> {
         children: [
           if (usuario != null)
             ValueListenableBuilder<bool>(
-              valueListenable: _sidebarCollapsed,
+              valueListenable: menuRecolhido,
               builder: (context, collapsed, _) => MenuLateralProfessor(
                 usuario: usuario,
                 selecionado: 'Pendências',
                 recolhido: collapsed,
                 onSelecionar: _selectMenu,
                 onAlternar: () =>
-                    _sidebarCollapsed.value = !_sidebarCollapsed.value,
-                onSair: _logout,
+                    menuRecolhido.value = !menuRecolhido.value,
+                onSair: () => sairDaConta(context),
               ),
             ),
           Expanded(

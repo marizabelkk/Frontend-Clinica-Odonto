@@ -7,7 +7,9 @@ import '../../widgets/navegacao_inferior_aluno.dart';
 import '../atendimentos/meus_atendimentos_view.dart';
 import '../autenticacao/recuperar_senha_view.dart';
 import '../pacientes/buscar_paciente_view.dart';
+import '../recepcao/widgets/navegacao_inferior_recepcao.dart';
 
+/// Perfil do usuário autenticado, usado pelas áreas do aluno e da recepção.
 class PerfilAlunoView extends StatelessWidget {
   const PerfilAlunoView({
     required this.usuario,
@@ -46,7 +48,7 @@ class PerfilAlunoView extends StatelessWidget {
                         const SizedBox(height: 14),
                         _ProfileSection(
                           title: 'Dados da conta',
-                          icon: Icons.school_outlined,
+                          icon: Icons.badge_outlined,
                           child: Row(
                             children: [
                               Expanded(
@@ -81,7 +83,7 @@ class PerfilAlunoView extends StatelessWidget {
                               icon: Icons.badge_outlined,
                               title: 'Meus dados',
                               subtitle:
-                                  'Visualize suas informações pessoais e acadêmicas.',
+                                  'Visualize as informações da sua conta.',
                               onTap: () => _showAccountDetails(context),
                             ),
                             _ProfileOption(
@@ -96,18 +98,6 @@ class PerfilAlunoView extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                            ),
-                            _ProfileOption(
-                              icon: Icons.notifications_none_outlined,
-                              title: 'Notificações',
-                              subtitle:
-                                  'Consulte como acompanhar avisos do sistema.',
-                              onTap: () => _showInfo(
-                                context,
-                                title: 'Notificações',
-                                message:
-                                    'Avisos sobre atendimentos e fichas aparecem no próprio sistema.',
-                              ),
                               showDivider: false,
                             ),
                           ],
@@ -117,18 +107,6 @@ class PerfilAlunoView extends StatelessWidget {
                           title: 'Suporte e recursos',
                           icon: Icons.menu_book_outlined,
                           children: [
-                            _ProfileOption(
-                              icon: Icons.menu_book_outlined,
-                              title: 'Materiais e protocolos',
-                              subtitle:
-                                  'Orientações para usar os fluxos clínicos.',
-                              onTap: () => _showInfo(
-                                context,
-                                title: 'Materiais e protocolos',
-                                message:
-                                    'Para iniciar um atendimento, busque ou cadastre o paciente, abra o prontuário e selecione novo atendimento.',
-                              ),
-                            ),
                             _ProfileOption(
                               icon: Icons.support_agent_outlined,
                               title: 'Ajuda e suporte',
@@ -175,17 +153,35 @@ class PerfilAlunoView extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: NavegacaoInferiorAluno(
-        currentIndex: 3,
-        onDestinationSelected: (index) => _navigate(context, index),
-      ),
+      bottomNavigationBar: usuario.perfil == PerfilUsuario.recepcao
+          ? NavegacaoInferiorRecepcao(
+              currentIndex: 2,
+              onDestinationSelected: (index) =>
+                  _navigateReception(context, index),
+            )
+          : NavegacaoInferiorAluno(
+              currentIndex: 3,
+              onDestinationSelected: (index) => _navigate(context, index),
+            ),
     );
+  }
+
+  void _navigateReception(BuildContext context, int index) {
+    if (index == 0) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } else if (index == 1) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const BuscarPacienteView(allowOpenRecord: false),
+        ),
+      );
+    }
   }
 
   void _navigate(BuildContext context, int index) {
     switch (index) {
       case 0:
-        Navigator.of(context).pop();
+        Navigator.of(context).popUntil((route) => route.isFirst);
       case 1:
         Navigator.of(context).push<void>(
           MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView()),
@@ -294,7 +290,7 @@ class _ProfileCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          _RoleBadge(color: accent),
+          _RoleBadge(color: accent, label: _profileName(usuario.perfil)),
         ],
       ),
     );
@@ -302,9 +298,10 @@ class _ProfileCard extends StatelessWidget {
 }
 
 class _RoleBadge extends StatelessWidget {
-  const _RoleBadge({required this.color});
+  const _RoleBadge({required this.color, required this.label});
 
   final Color color;
+  final String label;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -316,10 +313,10 @@ class _RoleBadge extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.school_outlined, size: 16, color: color),
+        Icon(Icons.badge_outlined, size: 16, color: color),
         const SizedBox(width: 5),
         Text(
-          'Aluno',
+          label,
           style: TextStyle(color: color, fontWeight: FontWeight.w700),
         ),
       ],
@@ -366,7 +363,7 @@ class _ProfileSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          if (child != null) child!,
+          ?child,
           for (final item in children) item,
         ],
       ),
@@ -398,20 +395,23 @@ class _ProfileOption extends StatelessWidget {
 
     return Column(
       children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: CircleAvatar(
-            backgroundColor: accent.withValues(alpha: .1),
-            foregroundColor: accent,
-            child: Icon(icon),
+        Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: CircleAvatar(
+              backgroundColor: accent.withValues(alpha: .1),
+              foregroundColor: accent,
+              child: Icon(icon),
+            ),
+            title: Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(subtitle),
+            trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+            onTap: onTap,
           ),
-          title: Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          subtitle: Text(subtitle),
-          trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
-          onTap: onTap,
         ),
         if (showDivider)
           Divider(height: 1, indent: 64, color: colors.outlineVariant),

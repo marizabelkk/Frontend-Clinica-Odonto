@@ -80,6 +80,23 @@ class AutenticacaoViewModel extends ChangeNotifier {
     }
   }
 
+  /// Ativa a conta convidada pela Coordenação. Retorna a mensagem de erro, ou null se deu certo.
+  Future<String?> activateAccount({
+    required String token,
+    required String email,
+    required String senha,
+  }) async {
+    try {
+      await repository.activateAccount(token: token, email: email, senha: senha);
+      return null;
+    } catch (error) {
+      return apiErrorMessage(
+        error,
+        fallback: 'Não foi possível ativar a conta. Tente novamente.',
+      );
+    }
+  }
+
   void logout() {
     repository.clearAccessToken();
     _usuario = null;

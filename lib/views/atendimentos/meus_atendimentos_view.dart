@@ -6,6 +6,7 @@ import '../../models/atendimento_model.dart';
 import '../../models/ficha_semiologia_model.dart';
 import '../../view_models/atendimento_view_model.dart';
 import '../../view_models/semiologia_view_model.dart';
+import '../autenticacao/perfil_navegacao.dart';
 import '../pacientes/buscar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 import '../../widgets/navegacao_inferior_aluno.dart';
@@ -103,7 +104,7 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
                     final prontuario = item.atendimento.prontuarioId?.toString() ?? '';
                     return patient.contains(query) ||
                         cpf.contains(query) ||
-                        (query.length >= 4 && 'semiologia avaliação inicial'.contains(query)) ||
+                        (item.atendimento.especialidadeNome?.toLowerCase().contains(query) ?? false) ||
                         date.contains(query) ||
                         prontuario.contains(query) ||
                         item.atendimento.id.toString() == query;
@@ -128,7 +129,7 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.only(bottom: 8, top: 2),
                       itemCount: items.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (context, index) => _AttendanceCard(
                         item: items[index],
                         dark: dark,
@@ -170,7 +171,7 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
         onDestinationSelected: (index) {
           if (index == 0) navegarParaInicioAluno(context);
           if (index == 1) Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView()));
-          if (index == 3) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Acesse o perfil pelo menu da página inicial.')));
+          if (index == 3) abrirPerfil(context);
         },
       ),
     );
@@ -217,7 +218,7 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
   Future<void> _editFicha(MeuAtendimentoModel item) async {
     final fichaId = item.atendimento.fichaId;
     if (fichaId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A API ainda não informa o ID da ficha deste atendimento; a edição precisa desse dado.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Este atendimento ainda não tem ficha para editar.')));
       return;
     }
     final patient = item.paciente;
@@ -247,14 +248,14 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
     final fichaId = item.atendimento.fichaId;
     final patient = item.paciente;
     if (fichaId == null || patient == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('NÃ£o foi possÃ­vel localizar a ficha deste atendimento.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível localizar a ficha deste atendimento.')));
       return;
     }
     final model = context.read<SemiologiaViewModel>();
     final ficha = await model.loadFicha(fichaId);
     if (!mounted) return;
     if (ficha == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(model.errorMessage ?? 'NÃ£o foi possÃ­vel abrir a ficha.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(model.errorMessage ?? 'Não foi possível abrir a ficha.')));
       return;
     }
     await Navigator.of(context).push<void>(MaterialPageRoute<void>(
@@ -297,6 +298,7 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
     final status = item.status;
     if (fichaId == null || status != StatusFicha.rascunho) return;
     if (!await _confirmDelete('Se for a única ficha, o atendimento e os registros vinculados também serão removidos permanentemente.')) return;
+    if (!mounted) return;
     final deleted = await context
         .read<SemiologiaViewModel>()
         .deleteDraft(fichaId: fichaId, status: status!);
@@ -318,6 +320,7 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
   Future<void> _deleteAttendance(MeuAtendimentoModel item) async {
     if (item.status != null) return;
     if (!await _confirmDelete('O atendimento será removido permanentemente.')) return;
+    if (!mounted) return;
     final error = await context
         .read<AtendimentoViewModel>()
         .deleteAttendance(item.atendimento.id);
@@ -366,7 +369,7 @@ class _AttendanceCard extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: foreground, fontSize: 15, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text('Semiologia (Avaliação inicial)', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: foreground, fontSize: 12)),
+                Text(item.atendimento.especialidadeNome ?? 'Atendimento', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: foreground, fontSize: 12)),
               ])),
               const SizedBox(width: 6),
               ConstrainedBox(constraints: const BoxConstraints(maxWidth: 124), child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: statusColor.withValues(alpha: dark ? .18 : .12), borderRadius: BorderRadius.circular(16)), child: Text(_statusLabel(status), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.w700)))),
@@ -427,7 +430,7 @@ class _Metadata extends StatelessWidget {
   final bool dark;
   final Color muted;
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 14, color: dark ? AppTheme.gold : AppTheme.navy), const SizedBox(width: 4), Text(text, style: TextStyle(color: muted, fontSize: 11))]);
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 14, color: dark ? AppTheme.gold : AppTheme.navy), const SizedBox(width: 4), Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 11)))]);
 }
 
 String _statusLabel(StatusFicha? status) => switch (status) {

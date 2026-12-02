@@ -1,0 +1,337 @@
+{
+ "fichas_pendentes": [
+  {
+   "id": 3,
+   "atendimento_id": 3,
+   "tipo": "SEMIOLOGIA",
+   "status": "AGUARDANDO_APROVACAO",
+   "versao": 1,
+   "criada_em": "2026-12-01T22:56:14.883068",
+   "enviada_em": "2026-12-01T22:56:14.931258",
+   "aprovada_em": null,
+   "semiologia": {
+    "queixa_principal": "Dor",
+    "historia_doenca_atual": null,
+    "antecedentes_familiares": null,
+    "medicamentos_alergias": null,
+    "habitos_historia_odontologica": null,
+    "observacoes_gerais": null,
+    "diagnostico": "Pulpite",
+    "plano_tratamento": null,
+    "necessita_encaminhamento": false,
+    "especialidade_encaminhamento_id": null,
+    "especialidade_encaminhamento_nome": null,
+    "motivo_encaminhamento": null
+   },
+   "paciente": {
+    "id": 1,
+    "prontuario_id": 1,
+    "nome_completo": "Paciente Teste",
+    "cpf": "52998224725",
+    "data_nascimento": "1990-05-10",
+    "sexo": "F"
+   },
+   "aluno": {
+    "id": 2,
+    "nome": "Aluno Teste",
+    "matricula": "1001"
+   }
+  }
+ ],
+ "fichas_aprovadas": [
+  {
+   "id": 2,
+   "atendimento_id": 2,
+   "tipo": "SEMIOLOGIA",
+   "status": "APROVADA",
+   "versao": 1,
+   "criada_em": "2026-12-01T22:56:14.759839",
+   "enviada_em": "2026-12-01T22:56:14.811233",
+   "aprovada_em": "2026-12-01T22:56:15.138781",
+   "semiologia": {
+    "queixa_principal": "Dor",
+    "historia_doenca_atual": null,
+    "antecedentes_familiares": null,
+    "medicamentos_alergias": null,
+    "habitos_historia_odontologica": null,
+    "observacoes_gerais": null,
+    "diagnostico": "Pulpite",
+    "plano_tratamento": null,
+    "necessita_encaminhamento": false,
+    "especialidade_encaminhamento_id": null,
+    "especialidade_encaminhamento_nome": null,
+    "motivo_encaminhamento": null
+   },
+   "paciente": {
+    "id": 1,
+    "prontuario_id": 1,
+    "nome_completo": "Paciente Teste",
+    "cpf": "52998224725",
+    "data_nascimento": "1990-05-10",
+    "sexo": "F"
+   },
+   "aluno": {
+    "id": 2,
+    "nome": "Aluno Teste",
+    "matricula": "1001"
+   }
+  }
+ ],
+ "fichas_devolvidas": [
+  {
+   "id": 1,
+   "atendimento_id": 1,
+   "tipo": "SEMIOLOGIA",
+   "status": "CORRECAO_SOLICITADA",
+   "versao": 1,
+   "criada_em": "2026-12-01T22:56:14.630988",
+   "enviada_em": "2026-12-01T22:56:14.687968",
+   "aprovada_em": null,
+   "semiologia": {
+    "queixa_principal": "Dor",
+    "historia_doenca_atual": null,
+    "antecedentes_familiares": null,
+    "medicamentos_alergias": null,
+    "habitos_historia_odontologica": null,
+    "observacoes_gerais": null,
+    "diagnostico": "Pulpite",
+    "plano_tratamento": null,
+    "necessita_encaminhamento": false,
+    "especialidade_encaminhamento_id": null,
+    "especialidade_encaminhamento_nome": null,
+    "motivo_encaminhamento": null
+   },
+   "paciente": {
+    "id": 1,
+    "prontuario_id": 1,
+    "nome_completo": "Paciente Teste",
+    "cpf": "52998224725",
+    "data_nascimento": "1990-05-10",
+    "sexo": "F"
+   },
+   "aluno": {
+    "id": 2,
+    "nome": "Aluno Teste",
+    "matricula": "1001"
+   }
+  }
+ ],
+ "atendimentos": [
+  {
+   "id": 3,
+   "prontuario_id": 1,
+   "especialidade_id": 1,
+   "aluno_id": 2,
+   "aluno_nome": "Aluno Teste",
+   "paciente_id": 1,
+   "paciente_nome": "Paciente Teste",
+   "iniciado_em": "2026-12-01T22:56:14.855511",
+   "finalizado_em": null,
+   "ficha_id": 3,
+   "status": "AGUARDANDO_APROVACAO",
+   "especialidade_nome": "Semiologia",
+   "observacao_correcao": null
+  },
+  {
+   "id": 2,
+   "prontuario_id": 1,
+   "especialidade_id": 1,
+   "aluno_id": 2,
+   "aluno_nome": "Aluno Teste",
+   "paciente_id": 1,
+   "paciente_nome": "Paciente Teste",
+   "iniciado_em": "2026-12-01T22:56:14.734033",
+   "finalizado_em": null,
+   "ficha_id": 2,
+   "status": "APROVADA",
+   "especialidade_nome": "Semiologia",
+   "observacao_correcao": null
+  },
+  {
+   "id": 1,
+   "prontuario_id": 1,
+   "especialidade_id": 1,
+   "aluno_id": 2,
+   "aluno_nome": "Aluno Teste",
+   "paciente_id": 1,
+   "paciente_nome": "Paciente Teste",
+   "iniciado_em": "2026-12-01T22:56:14.605425",
+   "finalizado_em": null,
+   "ficha_id": 1,
+   "status": "CORRECAO_SOLICITADA",
+   "especialidade_nome": "Semiologia",
+   "observacao_correcao": "Detalhar HDA"
+  }
+ ],
+ "pacientes": [
+  {
+   "id": 1,
+   "prontuario_id": 1,
+   "nome_completo": "Paciente Teste",
+   "cpf": "52998224725",
+   "rg": null,
+   "data_nascimento": "1990-05-10",
+   "sexo": "F",
+   "estado_civil": null,
+   "etnia": null,
+   "naturalidade": null,
+   "endereco": null,
+   "cep": null,
+   "uf": null,
+   "telefone": "81999990000",
+   "celular": null,
+   "profissao": null,
+   "escolaridade": null,
+   "criado_em": "2026-12-01T22:56:14.513950"
+  }
+ ],
+ "ficha": {
+  "id": 3,
+  "atendimento_id": 3,
+  "tipo": "SEMIOLOGIA",
+  "status": "AGUARDANDO_APROVACAO",
+  "versao": 1,
+  "criada_em": "2026-12-01T22:56:14.883068",
+  "enviada_em": "2026-12-01T22:56:14.931258",
+  "aprovada_em": null,
+  "semiologia": {
+   "queixa_principal": "Dor",
+   "historia_doenca_atual": null,
+   "antecedentes_familiares": null,
+   "medicamentos_alergias": null,
+   "habitos_historia_odontologica": null,
+   "observacoes_gerais": null,
+   "diagnostico": "Pulpite",
+   "plano_tratamento": null,
+   "necessita_encaminhamento": false,
+   "especialidade_encaminhamento_id": null,
+   "especialidade_encaminhamento_nome": null,
+   "motivo_encaminhamento": null
+  },
+  "paciente": {
+   "id": 1,
+   "prontuario_id": 1,
+   "nome_completo": "Paciente Teste",
+   "cpf": "52998224725",
+   "data_nascimento": "1990-05-10",
+   "sexo": "F"
+  },
+  "aluno": {
+   "id": 2,
+   "nome": "Aluno Teste",
+   "matricula": "1001"
+  }
+ },
+ "historico": [
+  {
+   "id": 5,
+   "status_anterior": null,
+   "status_novo": "RASCUNHO",
+   "usuario_id": 2,
+   "usuario_nome": "Aluno Teste",
+   "criado_em": "2026-12-01T22:56:14.888062"
+  },
+  {
+   "id": 6,
+   "status_anterior": "RASCUNHO",
+   "status_novo": "AGUARDANDO_APROVACAO",
+   "usuario_id": 2,
+   "usuario_nome": "Aluno Teste",
+   "criado_em": "2026-12-01T22:56:14.934400"
+  }
+ ],
+ "decisoes": [
+  {
+   "id": 1,
+   "ficha_id": 1,
+   "professor_id": 3,
+   "professor_nome": "Professor Teste",
+   "decisao": "CORRECAO_SOLICITADA",
+   "observacao": "Detalhar HDA",
+   "criado_em": "2026-12-01T22:56:15.115506"
+  }
+ ],
+ "sinais_vitais": [
+  {
+   "id": 3,
+   "atendimento_id": 3,
+   "pressao_sistolica": null,
+   "pressao_diastolica": null,
+   "pulso": 80,
+   "frequencia_respiratoria": null,
+   "temperatura": null,
+   "peso": null,
+   "altura": null,
+   "glicemia": null,
+   "registrado_por": 2,
+   "registrado_em": "2026-12-01T22:56:14.954545"
+  }
+ ],
+ "prontuario": {
+  "id": 1,
+  "paciente_id": 1,
+  "criado_em": "2026-12-01T22:56:14.519505",
+  "paciente": {
+   "id": 1,
+   "prontuario_id": 1,
+   "nome_completo": "Paciente Teste",
+   "cpf": "52998224725",
+   "rg": null,
+   "data_nascimento": "1990-05-10",
+   "sexo": "F",
+   "estado_civil": null,
+   "etnia": null,
+   "naturalidade": null,
+   "endereco": null,
+   "cep": null,
+   "uf": null,
+   "telefone": "81999990000",
+   "celular": null,
+   "profissao": null,
+   "escolaridade": null,
+   "criado_em": "2026-12-01T22:56:14.513950"
+  },
+  "condicoes_medicas": [],
+  "alergias": [],
+  "medicamentos": [],
+  "atendimentos": [
+   {
+    "id": 1,
+    "especialidade_id": 1,
+    "especialidade_nome": "Semiologia",
+    "aluno_id": 2,
+    "aluno_nome": "Aluno Teste",
+    "iniciado_em": "2026-12-01T22:56:14.605425",
+    "finalizado_em": null,
+    "ficha_id": 1,
+    "status": "CORRECAO_SOLICITADA",
+    "observacao_correcao": "Detalhar HDA"
+   },
+   {
+    "id": 2,
+    "especialidade_id": 1,
+    "especialidade_nome": "Semiologia",
+    "aluno_id": 2,
+    "aluno_nome": "Aluno Teste",
+    "iniciado_em": "2026-12-01T22:56:14.734033",
+    "finalizado_em": null,
+    "ficha_id": 2,
+    "status": "APROVADA",
+    "observacao_correcao": null
+   },
+   {
+    "id": 3,
+    "especialidade_id": 1,
+    "especialidade_nome": "Semiologia",
+    "aluno_id": 2,
+    "aluno_nome": "Aluno Teste",
+    "iniciado_em": "2026-12-01T22:56:14.855511",
+    "finalizado_em": null,
+    "ficha_id": 3,
+    "status": "AGUARDANDO_APROVACAO",
+    "observacao_correcao": null
+   }
+  ]
+ },
+ "paciente_id": 1
+}

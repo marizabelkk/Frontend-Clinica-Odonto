@@ -18,7 +18,7 @@ class NavegacaoInferiorCoordenacao extends StatelessWidget {
     final active = dark ? AppTheme.gold : AppTheme.navy;
     final inactive = dark ? const Color(0xFF99AACA) : const Color(0xFF48607F);
     const items = [
-      (Icons.home_outlined, 'Início'),
+      (Icons.dashboard_outlined, 'Dashboard'),
       (Icons.manage_accounts_outlined, 'Usuários'),
       (Icons.logout_outlined, 'Sair'),
     ];

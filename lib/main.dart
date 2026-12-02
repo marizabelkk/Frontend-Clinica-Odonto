@@ -5,20 +5,24 @@ import 'core/network/api_client.dart';
 import 'core/network/auth_token_store.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/brand_background.dart';
+import 'core/utils/invite_link.dart';
 import 'services/repositories/autenticacao_repository.dart';
 import 'services/repositories/atendimento_repository.dart';
+import 'services/repositories/dashboard_repository.dart';
 import 'services/repositories/odontograma_repository.dart';
 import 'services/repositories/paciente_repository.dart';
 import 'services/repositories/semiologia_repository.dart';
 import 'services/repositories/professor_repository.dart';
 import 'view_models/atendimento_view_model.dart';
 import 'view_models/autenticacao_view_model.dart';
+import 'view_models/dashboard_coordenacao_view_model.dart';
 import 'view_models/odontograma_view_model.dart';
 import 'view_models/tema_view_model.dart';
 import 'view_models/paciente_view_model.dart';
 import 'view_models/semiologia_view_model.dart';
 import 'view_models/professor_view_model.dart';
 import 'view_models/administracao_usuarios_view_model.dart';
+import 'views/autenticacao/ativar_conta_view.dart';
 import 'views/autenticacao/entrar_view.dart';
 
 void main() {
@@ -42,6 +46,8 @@ void main() {
       atendimentoRepository: atendimentoRepository,
       semiologiaRepository: semiologiaRepository,
       professorRepository: professorRepository,
+      // Link de ativação enviado por e-mail: abre direto a tela de ativação.
+      inviteToken: inviteTokenFromUri(Uri.base),
     ),
   );
 }
@@ -54,6 +60,8 @@ class MyApp extends StatelessWidget {
     required this.semiologiaRepository,
     required this.professorRepository,
     this.odontogramaRepository,
+    this.dashboardRepository,
+    this.inviteToken,
     super.key,
   });
 
@@ -66,6 +74,12 @@ class MyApp extends StatelessWidget {
   /// Opcional: por padrão usa o mesmo cliente HTTP do login.
   final OdontogramaRepository? odontogramaRepository;
 
+  /// Opcional: por padrão usa o mesmo cliente HTTP do login.
+  final DashboardRepository? dashboardRepository;
+
+  /// Token do link de ativação (`/?convite=...`); quando presente, abre a ativação de conta.
+  final String? inviteToken;
+
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
@@ -76,6 +90,13 @@ class MyApp extends StatelessWidget {
       ChangeNotifierProvider(
         create: (_) =>
             AdministracaoUsuariosViewModel(authRepository: authRepository),
+      ),
+      ChangeNotifierProvider(
+        create: (_) => DashboardCoordenacaoViewModel(
+          repository:
+              dashboardRepository ??
+              DashboardRepository(apiClient: authRepository.apiClient),
+        ),
       ),
       ChangeNotifierProvider(
         create: (_) => PacienteViewModel(repository: patientRepository),
@@ -110,7 +131,9 @@ class MyApp extends StatelessWidget {
         themeMode: theme.mode,
         builder: (context, child) =>
             BrandBackground(child: child ?? const SizedBox.shrink()),
-        home: const EntrarView(),
+        home: inviteToken == null
+            ? const EntrarView()
+            : AtivarContaView(token: inviteToken!),
       ),
     ),
   );

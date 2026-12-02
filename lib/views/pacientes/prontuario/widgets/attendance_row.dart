@@ -18,7 +18,8 @@ class _AttendanceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final rawTitle = _firstValue(item, ['especialidade_nome', 'especialidade', 'tipo', 'titulo', 'nome']) ?? 'Atendimento';
     final detail = _firstValue(item, ['descricao', 'queixa_principal', 'procedimento', 'observacao']) ?? 'Avaliação clínica';
-    final date = _firstValue(item, ['data_atendimento', 'iniciado_em', 'criado_em', 'data', 'created_at']) ?? 'Data não informada';
+    final startedAt = parseApiDate(item['iniciado_em']);
+    final date = startedAt == null ? 'Data não informada' : formatarDataHora(startedAt);
     final nestedFicha = item['ficha'];
     final statusRaw = _firstValue(item, ['status', 'status_ficha', 'situacao']) ??
         (nestedFicha is Map ? nestedFicha['status']?.toString() : null);
@@ -32,7 +33,7 @@ class _AttendanceRow extends StatelessWidget {
     final canEdit = hasFicha && (isDraft || isCorrection);
     final correctionNote = item['observacao_correcao']?.toString();
     final student = item['aluno_responsavel'];
-    final studentName = student is Map ? student['nome']?.toString() : item['aluno']?.toString();
+    final studentName = student is Map ? student['nome']?.toString() : item['aluno_nome']?.toString();
     final reviewer = _firstValue(item, ['professor', 'professor_responsavel', 'revisor', 'aprovado_por']);
 
     final title = highlight ? 'Realizada em $date' : rawTitle;
@@ -99,7 +100,7 @@ class _AttendanceRow extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text('Por: $reviewer', textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 11.5)),
                 ),
-              Row(mainAxisSize: MainAxisSize.min, children: [
+              Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 if (canManage && canEdit)
                   IconButton(
                     tooltip: 'Editar ficha',
@@ -118,7 +119,7 @@ class _AttendanceRow extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                   ),
-                if (viewAction != null) viewAction,
+                ?viewAction,
               ]),
             ],
           ),
@@ -143,7 +144,7 @@ class _StatusChip extends StatelessWidget {
 }
 
 String _itemLabel(Map<String, dynamic> item) {
-  final known = _firstValue(item, ['especialidade_nome', 'nome', 'descricao', 'condicao', 'medicamento', 'alergia', 'principio_ativo', 'nome_comercial']);
+  final known = _firstValue(item, ['especialidade_nome', 'nome', 'agente', 'descricao', 'condicao', 'medicamento', 'alergia', 'principio_ativo', 'nome_comercial']);
   if (known != null) return known;
   for (final entry in item.entries) {
     if (['id', 'paciente_id', 'prontuario_id'].contains(entry.key)) continue;
