@@ -1,7 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../models/usuario_model.dart';
+import '../../../view_models/professor_view_model.dart';
+
+/// Estado recolhido/expandido do menu: começa recolhido em telas estreitas.
+mixin EstadoMenuProfessor<T extends StatefulWidget> on State<T> {
+  final ValueNotifier<bool> menuRecolhido = ValueNotifier(false);
+  bool _menuIniciado = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_menuIniciado) return;
+    _menuIniciado = true;
+    menuRecolhido.value = MediaQuery.sizeOf(context).width < 760;
+  }
+
+  @override
+  void dispose() {
+    menuRecolhido.dispose();
+    super.dispose();
+  }
+}
 
 /// Barra de navegação fixa e reutilizável na área do professor.
 class MenuLateralProfessor extends StatelessWidget {
@@ -37,11 +59,8 @@ class MenuLateralProfessor extends StatelessWidget {
       (Icons.people_outline, 'Pacientes'),
       (Icons.folder_open_outlined, 'Prontuários'),
       (Icons.assignment_turned_in_outlined, 'Atendimentos'),
-      (Icons.biotech_outlined, 'Exames'),
-      (Icons.bar_chart_outlined, 'Relatórios'),
-      (Icons.manage_accounts_outlined, 'Usuários'),
-      (Icons.settings_outlined, 'Configurações'),
     ];
+    final pendentes = context.watch<ProfessorViewModel>().pending.length;
 
     // The child switches between compact icons and ListTiles. Changing width
     // immediately keeps each child under constraints it can actually render;
@@ -118,7 +137,7 @@ class MenuLateralProfessor extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           leading: Icon(item.$1, color: selecionado == item.$2 ? (dark ? AppTheme.gold : AppTheme.navy) : muted),
                           title: Text(item.$2, style: TextStyle(color: selecionado == item.$2 ? foreground : muted, fontWeight: selecionado == item.$2 ? FontWeight.w700 : FontWeight.w500, fontSize: 13)),
-                          trailing: item.$2 == 'Pendências' ? const CircleAvatar(radius: 10, backgroundColor: Color(0xFF174CCB), child: Text('12', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold))) : null,
+                          trailing: item.$2 == 'Pendências' && pendentes > 0 ? CircleAvatar(radius: 10, backgroundColor: const Color(0xFF174CCB), child: Text(pendentes > 99 ? '99+' : '$pendentes', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold))) : null,
                           onTap: () => onSelecionar(item.$2),
                         ),
                       ),

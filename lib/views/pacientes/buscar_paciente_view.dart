@@ -5,7 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../models/paciente_model.dart';
+import '../../models/usuario_model.dart';
+import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/paciente_view_model.dart';
+import '../autenticacao/perfil_navegacao.dart';
 import 'prontuario/prontuario_view.dart';
 import '../../widgets/navegacao_inferior_aluno.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
@@ -155,15 +158,7 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
         MaterialPageRoute<void>(builder: (_) => const MeusAtendimentosView()),
       );
     } else if (index == 3) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            index == 2
-                ? 'Abra um prontuário para ver os atendimentos.'
-                : 'Acesse o perfil pelo menu da página inicial.',
-          ),
-        ),
-      );
+      abrirPerfil(context);
     }
   }
 
@@ -174,6 +169,9 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
     final muted = dark ? const Color(0xFFB9C7DD) : const Color(0xFF435D86);
     final surface = dark ? const Color(0xFF0B192C) : Colors.white;
     final border = dark ? const Color(0xFF2A3D59) : const Color(0xFFD9E0EF);
+    final somenteConsulta =
+        context.watch<AutenticacaoViewModel>().usuario?.perfil ==
+        PerfilUsuario.professor;
 
     return Scaffold(
       backgroundColor: EstiloPaginaAluno.background(context),
@@ -358,7 +356,9 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
                                 onTap: widget.allowOpenRecord
                                     ? () => _openRecord(patients[index])
                                     : null,
-                                onEdit: () => _editPatient(patients[index]),
+                                onEdit: somenteConsulta
+                                    ? null
+                                    : () => _editPatient(patients[index]),
                                 onDelete: widget.allowOpenRecord
                                     ? null
                                     : () => _deletePatient(patients[index]),
@@ -369,7 +369,7 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
                         ),
                       ),
 
-                      SafeArea(
+                      if (!somenteConsulta) SafeArea(
                         top: false,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
@@ -408,7 +408,9 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
           ],
         ),
       ),
-      bottomNavigationBar: widget.allowOpenRecord
+      bottomNavigationBar: somenteConsulta
+          ? null
+          : widget.allowOpenRecord
           ? NavegacaoInferiorAluno(
               currentIndex: 1,
               onDestinationSelected: _navigate,
@@ -419,11 +421,7 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
                 if (index == 0) {
                   Navigator.of(context).popUntil((route) => route.isFirst);
                 }
-                if (index == 2) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Perfil da recepção')),
-                  );
-                }
+                if (index == 2) abrirPerfil(context);
               },
             ),
     );

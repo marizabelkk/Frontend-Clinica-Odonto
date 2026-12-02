@@ -50,7 +50,7 @@ class _DecisionPanel extends StatelessWidget {
             Row(children: [
               Icon(Icons.info_outline, size: 20, color: p.title),
               const SizedBox(width: 8),
-              Text('Dicas para revisão', style: TextStyle(color: p.title, fontWeight: FontWeight.w700)),
+              Expanded(child: Text('Dicas para revisão', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.title, fontWeight: FontWeight.w700))),
             ]),
             const SizedBox(height: 8),
             for (final tip in const [

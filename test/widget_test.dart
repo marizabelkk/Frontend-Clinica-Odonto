@@ -20,11 +20,13 @@ void main() {
     await tester.pumpWidget(_app('ALUNO'));
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.debugShowCheckedModeBanner, isFalse);
-    expect(find.text('Bem-vindo(a)'), findsOneWidget);
+    // o título varia com a largura da tela ('Bem-vindo(a)!' ou 'Bem-vindo(a) de volta!')
+    expect(find.textContaining('Bem-vindo(a)'), findsOneWidget);
     expect(find.text('E-mail institucional'), findsOneWidget);
     expect(find.text('Senha'), findsOneWidget);
     expect(find.text('Entrar'), findsOneWidget);
-    expect(find.text('Contas de teste'), findsOneWidget);
+    // sem atalhos com credenciais fixas na tela de login
+    expect(find.text('Contas de teste'), findsNothing);
     expect(find.textContaining('debug'), findsNothing);
   });
 
@@ -87,17 +89,17 @@ void main() {
 
     expect(find.text('Pendências de aprovação'), findsOneWidget);
     expect(find.byTooltip('Recolher menu'), findsOneWidget);
-    expect(find.text('Configurações'), findsOneWidget);
+    expect(find.text('Atendimentos'), findsOneWidget);
 
     await toggle('Recolher menu');
     expect(find.text('Pendências de aprovação'), findsOneWidget);
     expect(find.byTooltip('Expandir menu'), findsOneWidget);
-    expect(find.text('Configurações'), findsNothing);
+    expect(find.text('Atendimentos'), findsNothing);
 
     await toggle('Expandir menu');
     expect(find.text('Pendências de aprovação'), findsOneWidget);
     expect(find.byTooltip('Recolher menu'), findsOneWidget);
-    expect(find.text('Configurações'), findsOneWidget);
+    expect(find.text('Atendimentos'), findsOneWidget);
 
     for (var i = 0; i < 3; i++) {
       await toggle('Recolher menu');
@@ -153,12 +155,14 @@ void main() {
 
   testWidgets('routes an aluno to the student area', (tester) async {
     await _loginAs(tester, 'ALUNO');
-    expect(find.text('Área do aluno'), findsOneWidget);
+    expect(find.text('Acesso rápido'), findsOneWidget);
+    expect(find.text('Meus atendimentos'), findsOneWidget);
+    expect(find.text('Buscar paciente'), findsOneWidget);
   });
 
   testWidgets('routes reception to patient management', (tester) async {
     await _loginAs(tester, 'RECEPCAO');
-    expect(find.text('Recepção · Pacientes'), findsOneWidget);
+    expect(find.text('Recepção · Gestão de pacientes'), findsOneWidget);
     expect(find.text('Cadastrar paciente'), findsOneWidget);
     expect(find.text('Buscar pacientes'), findsOneWidget);
   });
@@ -173,28 +177,31 @@ void main() {
     expect(find.text('Resultados da busca'), findsOneWidget);
     expect(
       find.text(
-        'A recepção pode buscar e cadastrar pacientes. O prontuário clínico não é exibido nesta área.',
+        'A recepção pode cadastrar e editar pacientes. A exclusão fica disponível para cadastros sem atendimentos vinculados.',
       ),
       findsOneWidget,
     );
     expect(find.text('Nenhum paciente encontrado'), findsOneWidget);
   });
 
-  testWidgets('routes admin to the coordinator user panel', (tester) async {
+  testWidgets('routes admin to the dashboard and then to the user panel', (
+    tester,
+  ) async {
     await _loginAs(tester, 'ADMIN');
-    expect(find.text('Painel da coordenação'), findsOneWidget);
-    expect(find.text('Adicionar usuário'), findsOneWidget);
-    expect(
-      find.text('Gerencie os acessos de alunos e professores.'),
-      findsOneWidget,
-    );
+    expect(find.text('Coordenação · Dashboard das consultas'), findsOneWidget);
+    await tester.tap(find.text('Usuários'));
+    await tester.pumpAndSettle();
+    expect(find.text('Usuários'), findsWidgets); // título da lista e item do menu
+    expect(find.text('Adicionar'), findsOneWidget);
+    expect(find.textContaining('contas cadastradas'), findsOneWidget);
   });
 
   testWidgets('the student can open patient search and registration', (
     tester,
   ) async {
     await _loginAs(tester, 'ALUNO');
-    await tester.tap(find.text('Buscar pacientes'));
+    await tester.ensureVisible(find.text('Buscar paciente'));
+    await tester.tap(find.text('Buscar paciente'));
     await tester.pumpAndSettle();
     expect(find.text('Resultados da busca'), findsOneWidget);
     expect(find.text('Nenhum paciente encontrado'), findsOneWidget);
@@ -258,6 +265,8 @@ class _LoginAdapter implements HttpClientAdapter {
         '{"access_token":"jwt-token","token_type":"bearer","usuario":{"id":4,"nome":"Joana Silva","email":"usuario@uninassau.edu.br","matricula":"OD2026A","perfil":"$perfil"}}',
       ('GET', 'pacientes') => '[]',
       ('GET', 'fichas') => '[]',
+      ('GET', 'usuarios') => '[]',
+      ('GET', 'dashboard/coordenacao') => '{"alunos":[],"professores":[]}',
       _ =>
         '{"id":4,"nome":"Joana Silva","email":"usuario@uninassau.edu.br","matricula":"OD2026A","perfil":"$perfil"}',
     };

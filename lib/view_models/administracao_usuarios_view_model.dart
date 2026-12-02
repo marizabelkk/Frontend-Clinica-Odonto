@@ -67,6 +67,32 @@ class AdministracaoUsuariosViewModel extends ChangeNotifier {
     }
   }
 
+  /// Cadastro de Aluno/Professor: a API envia o link de ativação ao e-mail institucional.
+  Future<void> inviteUser({
+    required String nome,
+    required String email,
+    required PerfilUsuario perfil,
+    String? matricula,
+  }) async {
+    _beginSaving();
+    try {
+      final usuario = await _repository.inviteUsuario(
+        nome: nome,
+        email: email,
+        perfil: perfil,
+        matricula: matricula,
+      );
+      _usuarios = [..._usuarios, usuario];
+      _loadErrorMessage = null;
+      _successMessage =
+          'Convite enviado para ${usuario.email}. A conta será ativada quando o usuário definir a senha.';
+    } catch (error) {
+      _operationErrorMessage = AutenticacaoRepository.userMessageFor(error);
+    } finally {
+      _finishSaving();
+    }
+  }
+
   Future<void> updateUser({
     required int id,
     required String nome,

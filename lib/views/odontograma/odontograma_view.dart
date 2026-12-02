@@ -7,6 +7,7 @@ import '../../view_models/odontograma_view_model.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
 import '../../widgets/navegacao_inferior_aluno.dart';
 import '../atendimentos/meus_atendimentos_view.dart';
+import '../autenticacao/perfil_navegacao.dart';
 import '../pacientes/buscar_paciente_view.dart';
 import 'widgets/grafico_odontograma.dart';
 import 'widgets/mapa_dentes.dart';
@@ -316,13 +317,7 @@ class _OdontogramaViewState extends State<OdontogramaView> {
                     ),
                   );
                 }
-                if (index == 3) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Acesse o perfil pelo menu da p\u00e1gina inicial.'),
-                    ),
-                  );
-                }
+                if (index == 3) abrirPerfil(context);
               },
             )
           : null,

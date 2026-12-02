@@ -11,8 +11,6 @@ class _RecordTabs extends StatelessWidget {
     (Icons.assignment_outlined, 'Avaliação inicial'),
     (Icons.content_paste_search, 'Atendimentos'),
     (Icons.medical_services_outlined, 'Odontogramas'),
-    (Icons.biotech_outlined, 'Exames'),
-    (Icons.description_outlined, 'Documentos'),
   ];
 
   @override

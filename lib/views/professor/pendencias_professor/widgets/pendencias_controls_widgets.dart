@@ -73,11 +73,6 @@ class _Header extends StatelessWidget {
               ),
             ),
           const BotaoAlternarTema(),
-          IconButton(
-            tooltip: 'Notificações',
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none),
-          ),
         ],
       ),
     );

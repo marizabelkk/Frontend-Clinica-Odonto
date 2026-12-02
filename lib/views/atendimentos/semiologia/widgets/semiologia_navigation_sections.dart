@@ -95,11 +95,8 @@ class _Stepper extends StatelessWidget {
     'Medicamentos e alergias',
     'Hábitos e história odontológica',
     'Exame físico e sinais vitais',
-    'Exame extraoral e intraoral',
     'Odontograma',
-    'Exames complementares',
     'Diagnóstico e plano',
-    'Consentimento e assinatura',
   ];
 
   @override
@@ -223,7 +220,7 @@ class _SectionCard extends StatelessWidget {
   final String number;
   final String title;
   final List<Widget> children;
-  final ExpansionTileController? controller;
+  final ExpansibleController? controller;
   final VoidCallback? onExpanded;
   final GlobalKey? scrollKey;
 
@@ -293,34 +290,3 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-class _PendingSection extends StatelessWidget {
-  const _PendingSection({
-    required this.number,
-    required this.title,
-    this.controller,
-    this.onExpanded,
-    this.scrollKey,
-  });
-
-  final String number;
-  final String title;
-  final ExpansionTileController? controller;
-  final VoidCallback? onExpanded;
-  final GlobalKey? scrollKey;
-
-  @override
-  Widget build(BuildContext context) => _SectionCard(
-    number: number,
-    title: title,
-    controller: controller,
-    onExpanded: onExpanded,
-    scrollKey: scrollKey,
-    children: const [
-      Text(
-        'A implementação desta seção depende da definição do payload e dos endpoints correspondentes no contrato da API.',
-      ),
-    ],
-  );
-}
-
-// ---------------------------------------------------------------------------

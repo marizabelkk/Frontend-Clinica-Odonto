@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/institutional_email.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import 'widgets/estrutura_autenticacao.dart';
 
@@ -142,12 +143,10 @@ class _RedefinirSenhaViewState extends State<RedefinirSenhaView> {
               textInputAction: TextInputAction.next,
               decoration: EstruturaAutenticacao.decoration(
                 context,
-                label: 'E-mail da conta',
+                label: 'E-mail institucional',
                 icon: Icons.mail_outline,
               ),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Informe seu e-mail.'
-                  : null,
+              validator: InstitutionalEmail.validator,
             ),
             const SizedBox(height: 14),
             TextFormField(

@@ -173,38 +173,41 @@ class _SearchMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: CustomPaint(
-      painter: _DashedOutline(border),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 44,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? AppTheme.gold
-                  : AppTheme.navy,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: foreground,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+    // rola quando falta altura (tela baixa ou teclado aberto) em vez de estourar o layout
+    child: SingleChildScrollView(
+      child: CustomPaint(
+        painter: _DashedOutline(border),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 44,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppTheme.gold
+                    : AppTheme.navy,
               ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: muted, fontSize: 14),
-            ),
-            if (action != null) ...[const SizedBox(height: 10), action!],
-          ],
+              const SizedBox(height: 8),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: foreground,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: muted, fontSize: 14),
+              ),
+              if (action != null) ...[const SizedBox(height: 10), action!],
+            ],
+          ),
         ),
       ),
     ),

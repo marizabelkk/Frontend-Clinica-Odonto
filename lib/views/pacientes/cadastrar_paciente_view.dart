@@ -7,6 +7,7 @@ import '../../view_models/paciente_view_model.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
 import '../../widgets/navegacao_inferior_aluno.dart';
 import '../atendimentos/meus_atendimentos_view.dart';
+import '../autenticacao/perfil_navegacao.dart';
 import '../recepcao/widgets/navegacao_inferior_recepcao.dart';
 
 class CadastrarPacienteView extends StatefulWidget {
@@ -113,11 +114,7 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
         MaterialPageRoute<void>(builder: (_) => const MeusAtendimentosView()),
       );
     } else if (index == 3) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Acesse o perfil pelo menu da página inicial.'),
-        ),
-      );
+      abrirPerfil(context);
     }
   }
 
@@ -292,11 +289,7 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
                 if (index == 1 && Navigator.of(context).canPop()) {
                   Navigator.of(context).pop();
                 }
-                if (index == 2) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Perfil da recepção')),
-                  );
-                }
+                if (index == 2) abrirPerfil(context);
               },
             ),
     );

@@ -4,32 +4,47 @@ part of '../revisar_fichas_view.dart';
 // ---------------------------------------------------------------------------
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.p, required this.compact, required this.onSearch});
+  const _TopBar({required this.p, required this.compact, required this.status, required this.onSearch});
   final _P p;
   final bool compact;
+  final String status;
   final VoidCallback onSearch;
 
   @override
   Widget build(BuildContext context) {
     final fg = Theme.of(context).colorScheme.onSurface;
     return Row(children: [
-      TextButton.icon(
-        onPressed: () => Navigator.of(context).maybePop(),
-        icon: const Icon(Icons.chevron_left),
-        label: const Text('Voltar'),
-        style: TextButton.styleFrom(foregroundColor: p.title),
+      if (compact)
+        IconButton(
+          tooltip: 'Voltar',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: Icon(Icons.chevron_left, color: p.title),
+        )
+      else ...[
+        TextButton.icon(
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.chevron_left),
+          label: const Text('Voltar'),
+          style: TextButton.styleFrom(foregroundColor: p.title),
+        ),
+        Container(width: 1, height: 34, margin: const EdgeInsets.symmetric(horizontal: 12), color: p.line),
+      ],
+      Expanded(
+        child: Row(children: [
+          Flexible(
+            child: Text('Revisão de ficha', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: compact ? 20 : 27, fontWeight: FontWeight.w800, letterSpacing: -.5)),
+          ),
+          // em telas estreitas o status aparece apenas no painel da ficha
+          if (!compact) ...[
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: p.yellowSoft, borderRadius: BorderRadius.circular(6), border: Border.all(color: AppTheme.gold)),
+              child: Text(status, style: TextStyle(color: p.dark ? AppTheme.gold : AppTheme.navy, fontSize: 11, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ]),
       ),
-      Container(width: 1, height: 34, margin: const EdgeInsets.symmetric(horizontal: 12), color: p.line),
-      Flexible(
-        child: Text('Revisão de ficha', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: compact ? 20 : 27, fontWeight: FontWeight.w800, letterSpacing: -.5)),
-      ),
-      const SizedBox(width: 12),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(color: p.yellowSoft, borderRadius: BorderRadius.circular(6), border: Border.all(color: AppTheme.gold)),
-        child: Text('PENDENTE', style: TextStyle(color: p.dark ? AppTheme.gold : AppTheme.navy, fontSize: 11, fontWeight: FontWeight.w800)),
-      ),
-      const Spacer(),
       if (!compact)
         SizedBox(
           width: 300,
@@ -46,7 +61,6 @@ class _TopBar extends StatelessWidget {
           ),
         ),
       const BotaoAlternarTema(),
-      IconButton(tooltip: 'Notificações', onPressed: () {}, icon: const Icon(Icons.notifications_none)),
     ]);
   }
 }
@@ -308,22 +322,3 @@ class _AnswerChip extends StatelessWidget {
     );
   }
 }
-
-class _Placeholder extends StatelessWidget {
-  const _Placeholder({required this.p, required this.label});
-  final _P p;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(40),
-        decoration: BoxDecoration(color: p.card, border: Border.all(color: p.line), borderRadius: BorderRadius.circular(14)),
-        child: Column(children: [
-          Icon(Icons.hourglass_empty, size: 36, color: p.muted),
-          const SizedBox(height: 10),
-          Text('$label estará disponível nesta área em breve.', textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
-        ]),
-      );
-}
-
-// ---------------------------------------------------------------------------

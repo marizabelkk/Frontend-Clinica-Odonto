@@ -1,6 +1,10 @@
 import 'package:dio/dio.dart';
 
 import '../../core/network/api_client.dart';
+import '../../models/atendimento_model.dart';
+import '../../models/ficha_revisao_model.dart';
+import '../../models/ficha_semiologia_model.dart';
+import '../../models/paciente_model.dart';
 import '../../models/professor_ficha_model.dart';
 
 class ProfessorRepository {
@@ -8,23 +12,49 @@ class ProfessorRepository {
 
   final ApiClient apiClient;
 
-  Future<List<ProfessorFichaModel>> listPending() async {
+  Future<List<ProfessorFichaModel>> listPending() =>
+      listByStatus(StatusFicha.aguardandoAprovacao);
+
+  Future<List<ProfessorFichaModel>> listByStatus(StatusFicha status) => _list(
+    'fichas',
+    ProfessorFichaModel.fromJson,
+    query: {'status': status.apiValue},
+  );
+
+  Future<List<AtendimentoModel>> listAttendances() =>
+      _list('atendimentos', AtendimentoModel.fromJson);
+
+  Future<List<PacienteModel>> listPatients() =>
+      _list('pacientes', PacienteModel.fromJson);
+
+  Future<List<DecisaoRegistradaModel>> listDecisions(int fichaId) =>
+      _list('fichas/$fichaId/aprovacoes', DecisaoRegistradaModel.fromJson);
+
+  Future<List<HistoricoFichaModel>> listHistory(int fichaId) =>
+      _list('fichas/$fichaId/historico', HistoricoFichaModel.fromJson);
+
+  Future<List<SinaisVitaisModel>> listVitalSigns(int atendimentoId) => _list(
+    'atendimentos/$atendimentoId/sinais-vitais',
+    SinaisVitaisModel.fromJson,
+  );
+
+  Future<List<T>> _list<T>(
+    String path,
+    T Function(Map<String, dynamic>) fromJson, {
+    Map<String, dynamic>? query,
+  }) async {
     final response = await apiClient.dio.get<Object?>(
-      'fichas',
-      queryParameters: {'status': 'AGUARDANDO_APROVACAO'},
+      path,
+      queryParameters: query,
     );
     final data = response.data;
     if (data is! List) {
       throw const FormatException(
-        'A API não retornou a lista de fichas no formato esperado.',
+        'A API não retornou a lista no formato esperado.',
       );
     }
     return data
-        .map(
-          (item) => ProfessorFichaModel.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
+        .map((item) => fromJson(Map<String, dynamic>.from(item as Map)))
         .toList(growable: false);
   }
 

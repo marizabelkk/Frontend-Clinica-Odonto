@@ -11,7 +11,6 @@ import '../../../models/paciente_model.dart';
 import '../../../view_models/atendimento_view_model.dart';
 import '../../../view_models/odontograma_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
-import 'widgets/anexos_documentos_demo.dart';
 import '../../../widgets/cabecalho_pagina_aluno.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../revisao_ficha_aluno_view.dart';
@@ -28,8 +27,6 @@ Color _link(bool dark) =>
     dark ? const Color(0xFF9DBBFF) : const Color(0xFF1D4ED8);
 Color _softFill(bool dark) =>
     dark ? const Color(0xFF16304F) : const Color(0xFFE4ECFB);
-Color _softBox(bool dark) =>
-    dark ? const Color(0xFF12233A) : const Color(0xFFEEF3FC);
 Color _lineColor(bool dark) =>
     dark ? const Color(0xFF263A56) : const Color(0xFFDCE4F2);
 Color _surface(bool dark) => dark ? AppTheme.darkSurface : Colors.white;
@@ -69,9 +66,9 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
   final _observacoesController = TextEditingController();
   final _diagnosticoController = TextEditingController();
   final _planoController = TextEditingController();
-  final _especialidadeEncaminhamentoController = TextEditingController();
   final _motivoEncaminhamentoController = TextEditingController();
   bool _necessitaEncaminhamento = false;
+  int? _especialidadeEncaminhamentoId;
   bool get _canEdit =>
       !widget.readOnly &&
       (widget.ficha.status == StatusFicha.rascunho ||
@@ -89,24 +86,15 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
 
   // Apenas navegação visual entre as seções (indicador de etapas).
   int _activeStep = 0;
-  final List<ExpansionTileController> _tiles = List.generate(
-    10,
-    (_) => ExpansionTileController(),
+  final List<ExpansibleController> _tiles = List.generate(
+    _sectionCount,
+    (_) => ExpansibleController(),
   );
-  final List<GlobalKey> _sectionKeys = List.generate(10, (_) => GlobalKey());
-  static const _stepSection = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  static const _sectionStep = {
-    1: 0,
-    2: 1,
-    3: 2,
-    4: 3,
-    5: 4,
-    6: 5,
-    7: 6,
-    8: 7,
-    9: 8,
-    10: 9,
-  };
+  final List<GlobalKey> _sectionKeys = List.generate(
+    _sectionCount,
+    (_) => GlobalKey(),
+  );
+  static const _sectionCount = 7;
 
   @override
   void initState() {
@@ -123,13 +111,14 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
       _diagnosticoController.text = draft.diagnostico ?? '';
       _planoController.text = draft.planoTratamento ?? '';
       _necessitaEncaminhamento = draft.necessitaEncaminhamento;
-      _especialidadeEncaminhamentoController.text =
-          draft.especialidadeEncaminhamentoId?.toString() ?? '';
+      _especialidadeEncaminhamentoId = draft.especialidadeEncaminhamentoId;
       _motivoEncaminhamentoController.text = draft.motivoEncaminhamento ?? '';
     }
-    if (widget.readOnly) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _loadVitalSigns());
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<AtendimentoViewModel>().loadEspecialidades();
+      _loadVitalSigns();
+    });
   }
 
   Future<void> _loadVitalSigns() async {
@@ -145,7 +134,8 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
           controller.text = entry.value.toString();
         }
       }
-      setState(() {});
+      // já estão salvos: só são reenviados se o aluno alterar algum campo
+      setState(() => _vitalsSaved = true);
     } catch (_) {
       // A ficha continua legível mesmo quando a API de sinais vitais falha.
     }
@@ -161,7 +151,6 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
     _observacoesController.dispose();
     _diagnosticoController.dispose();
     _planoController.dispose();
-    _especialidadeEncaminhamentoController.dispose();
     _motivoEncaminhamentoController.dispose();
     for (final controller in _vitals.values) {
       controller.dispose();
@@ -234,9 +223,7 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
     diagnostico: _diagnosticoController.text.trim(),
     planoTratamento: _planoController.text.trim(),
     necessitaEncaminhamento: _necessitaEncaminhamento,
-    especialidadeEncaminhamentoId: int.tryParse(
-      _especialidadeEncaminhamentoController.text.trim(),
-    ),
+    especialidadeEncaminhamentoId: _especialidadeEncaminhamentoId,
     motivoEncaminhamento: _motivoEncaminhamentoController.text.trim(),
   );
 
@@ -334,8 +321,9 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                     'Dente ${r.numeroDente} · ${r.face.label} · ${odontograma.condicaoNome(r.condicaoId)}',
               )
               .join(' • ');
+    final destino = _especialidadeEncaminhamentoId;
     final encaminhamento = _necessitaEncaminhamento
-        ? 'Encaminhamento solicitado${_especialidadeEncaminhamentoController.text.trim().isNotEmpty ? ' · especialidade ${_especialidadeEncaminhamentoController.text.trim()}' : ''}${_motivoEncaminhamentoController.text.trim().isNotEmpty ? ' · ${_motivoEncaminhamentoController.text.trim()}' : ''}'
+        ? 'Encaminhamento solicitado${destino != null ? ' · ${_specialtyName(destino)}' : ''}${_motivoEncaminhamentoController.text.trim().isNotEmpty ? ' · ${_motivoEncaminhamentoController.text.trim()}' : ''}'
         : 'Sem encaminhamento solicitado.';
     return [
       RevisaoFichaSecao(
@@ -367,20 +355,10 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
         summary: summary(vitals),
         completed: vitals.isNotEmpty,
       ),
-      const RevisaoFichaSecao(
-        title: 'Exame extraoral e intraoral',
-        summary: 'Seção ainda não disponível para preenchimento.',
-        completed: false,
-      ),
       RevisaoFichaSecao(
         title: 'Odontograma',
         summary: odonto,
         completed: registros.isNotEmpty,
-      ),
-      const RevisaoFichaSecao(
-        title: 'Exames complementares',
-        summary: 'Anexos de demonstração não são enviados junto com a ficha.',
-        completed: false,
       ),
       RevisaoFichaSecao(
         title: 'Diagnóstico, plano e encaminhamento',
@@ -395,11 +373,6 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
             _planoController.text.trim().isNotEmpty ||
             _necessitaEncaminhamento ||
             _observacoesController.text.trim().isNotEmpty,
-      ),
-      const RevisaoFichaSecao(
-        title: 'Consentimento e assinatura',
-        summary: 'Seção ainda não disponível para preenchimento.',
-        completed: false,
       ),
     ];
   }
@@ -422,11 +395,10 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
   }
 
   void _goToStep(int step) {
-    final index = _stepSection[step] - 1;
     setState(() => _activeStep = step);
-    _tiles[index].expand();
+    _tiles[step].expand();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _sectionKeys[index].currentContext;
+      final ctx = _sectionKeys[step].currentContext;
       if (ctx != null) {
         Scrollable.ensureVisible(
           ctx,
@@ -485,16 +457,44 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
         title: title,
         controller: _tiles[number - 1],
         scrollKey: _sectionKeys[number - 1],
-        onExpanded: () => setState(() => _activeStep = _sectionStep[number]!),
+        onExpanded: () => setState(() => _activeStep = number - 1),
         children: children,
       );
 
-  _PendingSection _pending(int number, String title) => _PendingSection(
-    number: '$number',
-    title: title,
-    controller: _tiles[number - 1],
-    scrollKey: _sectionKeys[number - 1],
-    onExpanded: () => setState(() => _activeStep = _sectionStep[number]!),
+  String _specialtyName(int id) {
+    for (final item in context.read<AtendimentoViewModel>().especialidades) {
+      if (item.id == id) return item.nome;
+    }
+    return 'Especialidade #$id';
+  }
+
+  /// Especialidades ativas cadastradas na API (mantém a já escolhida na ficha).
+  Widget _specialtyDropdown() => Consumer<AtendimentoViewModel>(
+    builder: (context, model, _) {
+      final selected = _especialidadeEncaminhamentoId;
+      final options = model.especialidades
+          .where((item) => item.ativo || item.id == selected)
+          .toList();
+      return DropdownButtonFormField<int?>(
+        key: ValueKey('especialidade-${options.length}'),
+        initialValue: selected,
+        isExpanded: true,
+        decoration: _dec(helper: model.specialtyErrorMessage),
+        items: [
+          const DropdownMenuItem<int?>(child: Text('Não informada')),
+          for (final item in options)
+            DropdownMenuItem<int?>(value: item.id, child: Text(item.nome)),
+          if (selected != null && options.every((item) => item.id != selected))
+            DropdownMenuItem<int?>(
+              value: selected,
+              child: Text('Especialidade #$selected'),
+            ),
+        ],
+        onChanged: _canEdit
+            ? (value) => setState(() => _especialidadeEncaminhamentoId = value)
+            : null,
+      );
+    },
   );
 
   @override
@@ -736,23 +736,14 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                                         ),
                                       ]),
                                       const SizedBox(height: 12),
-                                      _pending(
-                                        6,
-                                        'Exame extraoral e intraoral',
-                                      ),
-                                      const SizedBox(height: 12),
                                       _card(
-                                        7,
+                                        6,
                                         'Odontograma',
                                         _odontogramaSection(context),
                                       ),
                                       const SizedBox(height: 12),
-                                      _card(8, 'Exames complementares', const [
-                                        AnexosDocumentosDemo(),
-                                      ]),
-                                      const SizedBox(height: 12),
                                       _card(
-                                        9,
+                                        7,
                                         'Diagnóstico, plano e encaminhamento',
                                         [
                                           _basicTextField(
@@ -786,27 +777,8 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                                                 : null,
                                           ),
                                           _labeled(
-                                            'ID da especialidade de destino',
-                                            TextFormField(
-                                              controller:
-                                                  _especialidadeEncaminhamentoController,
-                                              readOnly: !_canEdit,
-                                              keyboardType:
-                                                  TextInputType.number,
-                                              decoration: _dec(
-                                                helper:
-                                                    'Use o ID cadastrado no banco de dados.',
-                                              ),
-                                              validator: (value) {
-                                                final text =
-                                                    value?.trim() ?? '';
-                                                return text.isEmpty ||
-                                                        int.tryParse(text) !=
-                                                            null
-                                                    ? null
-                                                    : 'Informe um ID numérico.';
-                                              },
-                                            ),
+                                            'Especialidade de destino',
+                                            _specialtyDropdown(),
                                           ),
                                           const SizedBox(height: 12),
                                           _basicTextField(
@@ -820,11 +792,6 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                                         ],
                                       ),
                                       const SizedBox(height: 12),
-                                      _pending(
-                                        10,
-                                        'Consentimento e assinatura',
-                                      ),
-                                      const SizedBox(height: 12),
                                       Consumer2<
                                         AtendimentoViewModel,
                                         SemiologiaViewModel
@@ -834,8 +801,9 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                                               final error =
                                                   ficha.errorMessage ??
                                                   atendimento.errorMessage;
-                                              if (error == null)
+                                              if (error == null) {
                                                 return const SizedBox.shrink();
+                                              }
                                               return Padding(
                                                 padding: const EdgeInsets.only(
                                                   bottom: 12,

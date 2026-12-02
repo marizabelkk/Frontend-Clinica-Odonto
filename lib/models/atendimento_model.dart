@@ -1,3 +1,4 @@
+import '../core/utils/api_date.dart';
 import 'ficha_semiologia_model.dart';
 import 'paciente_model.dart';
 
@@ -12,6 +13,9 @@ class AtendimentoModel {
     this.status,
     this.especialidadeNome,
     this.observacaoCorrecao,
+    this.alunoNome,
+    this.pacienteId,
+    this.pacienteNome,
   });
 
   final int id;
@@ -23,6 +27,9 @@ class AtendimentoModel {
   final StatusFicha? status;
   final String? especialidadeNome;
   final String? observacaoCorrecao;
+  final String? alunoNome;
+  final int? pacienteId;
+  final String? pacienteNome;
 
   factory AtendimentoModel.fromJson(Map<String, dynamic> json) {
     final rawFicha = json['ficha'];
@@ -44,11 +51,13 @@ class AtendimentoModel {
       status: status,
       especialidadeNome: json['especialidade_nome'] as String?,
       observacaoCorrecao: json['observacao_correcao'] as String?,
+      alunoNome: json['aluno_nome'] as String?,
+      pacienteId: json['paciente_id'] as int?,
+      pacienteNome: json['paciente_nome'] as String?,
     );
   }
 
-  static DateTime? _dateTime(Object? value) =>
-      value is String ? DateTime.tryParse(value) : null;
+  static DateTime? _dateTime(Object? value) => parseApiDate(value);
 }
 
 class MeuAtendimentoModel {

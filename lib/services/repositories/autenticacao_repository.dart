@@ -99,6 +99,44 @@ class AutenticacaoRepository {
     return UsuarioModel.fromJson(data);
   }
 
+  /// Cadastra um Aluno/Professor inativo e dispara o e-mail com o link exclusivo
+  /// de ativação (o próprio usuário define a senha).
+  Future<UsuarioModel> inviteUsuario({
+    required String nome,
+    required String email,
+    required PerfilUsuario perfil,
+    String? matricula,
+  }) async {
+    final response = await apiClient.dio.post<Map<String, dynamic>>(
+      'usuarios/convites',
+      data: {
+        'nome': nome,
+        'email': email,
+        'matricula': matricula,
+        'perfil': perfil.apiValue,
+      },
+    );
+    final data = response.data;
+    if (data == null) {
+      throw const FormatException(
+        'A API retornou uma resposta vazia ao enviar o convite.',
+      );
+    }
+    return UsuarioModel.fromJson(data);
+  }
+
+  /// Ativa a conta pelo link do convite e define a senha.
+  Future<void> activateAccount({
+    required String token,
+    required String email,
+    required String senha,
+  }) async {
+    await apiClient.dio.post<Map<String, dynamic>>(
+      'auth/ativar-conta',
+      data: {'token': token, 'email': email, 'senha': senha},
+    );
+  }
+
   Future<UsuarioModel> updateUsuario(
     int id, {
     required String nome,

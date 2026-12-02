@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/api_date.dart';
 import '../../../models/paciente_model.dart';
 import '../../../models/prontuario_model.dart';
 import '../../../models/ficha_semiologia_model.dart';
@@ -16,6 +17,7 @@ import '../../odontograma/odontograma_view.dart';
 import '../../aluno/iniciar_atendimento_view.dart';
 import '../../atendimentos/semiologia/formulario_semiologia_view.dart';
 import '../../atendimentos/meus_atendimentos_view.dart';
+import '../../autenticacao/perfil_navegacao.dart';
 import '../cadastrar_paciente_view.dart';
 import '../../../widgets/navegacao_inferior_aluno.dart';
 import '../../../widgets/cabecalho_pagina_aluno.dart';
@@ -105,6 +107,7 @@ class _ProntuarioViewState extends State<ProntuarioView> {
                 return _RecordContent(
                   prontuario: prontuario,
                   canStartAttendance: isStudent,
+                  canEditPatient: perfil != PerfilUsuario.professor,
                   canReviewFichas: perfil == PerfilUsuario.professor ||
                       perfil == PerfilUsuario.admin,
                   currentUserId: usuario?.id,
@@ -126,11 +129,7 @@ class _ProntuarioViewState extends State<ProntuarioView> {
                 if (index == 2) {
                   Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const MeusAtendimentosView()));
                 }
-                if (index == 3) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Acesse o perfil pelo menu da página inicial.')),
-                  );
-                }
+                if (index == 3) abrirPerfil(context);
               },
             )
           : null,
@@ -143,6 +142,7 @@ class _RecordContent extends StatefulWidget {
   const _RecordContent({
     required this.prontuario,
     required this.canStartAttendance,
+    required this.canEditPatient,
     required this.canReviewFichas,
     required this.currentUserId,
     required this.canViewOdontograma,
@@ -153,6 +153,7 @@ class _RecordContent extends StatefulWidget {
 
   final ProntuarioModel prontuario;
   final bool canStartAttendance;
+  final bool canEditPatient;
   final bool canReviewFichas;
   final int? currentUserId;
   final bool canViewOdontograma;
@@ -232,8 +233,11 @@ class _RecordContentState extends State<_RecordContent> {
       ),
     );
     if (mounted && changed == true) {
-      await context.read<PacienteViewModel>().loadProntuario(widget.prontuario.pacienteId);
-      await context.read<AtendimentoViewModel>().loadMyAttendances();
+      // pega os view models antes do primeiro await: depois dele a tela pode ter sido fechada
+      final pacientes = context.read<PacienteViewModel>();
+      final atendimentos = context.read<AtendimentoViewModel>();
+      await pacientes.loadProntuario(widget.prontuario.pacienteId);
+      await atendimentos.loadMyAttendances();
     }
   }
 
@@ -285,6 +289,7 @@ class _RecordContentState extends State<_RecordContent> {
     final attendanceId = _intField(item, 'id');
     if (status == StatusFicha.rascunho && fichaId != null) {
       if (!await _confirmDelete('Se for a única ficha, o atendimento e os registros vinculados também serão removidos permanentemente.')) return;
+      if (!mounted) return;
       final deleted = await context
           .read<SemiologiaViewModel>()
           .deleteDraft(fichaId: fichaId, status: status!);
@@ -298,6 +303,7 @@ class _RecordContentState extends State<_RecordContent> {
       }
     } else if (fichaId == null && attendanceId != null) {
       if (!await _confirmDelete('O atendimento será removido permanentemente.')) return;
+      if (!mounted) return;
       final error = await context
           .read<AtendimentoViewModel>()
           .deleteAttendance(attendanceId);
@@ -318,7 +324,8 @@ class _RecordContentState extends State<_RecordContent> {
         foreground: widget.foreground,
         muted: widget.muted,
         highlight: highlight,
-        canManage: widget.canStartAttendance,
+        canManage: widget.canStartAttendance &&
+            _intField(item, 'aluno_id') == widget.currentUserId,
         canView: widget.canReviewFichas ||
             _statusOf(item) == StatusFicha.aprovada ||
             (widget.currentUserId != null &&
@@ -378,7 +385,7 @@ class _RecordContentState extends State<_RecordContent> {
             prontuarioId: widget.prontuario.id,
             expanded: _showMore,
             onToggle: () => setState(() => _showMore = !_showMore),
-            onEdit: _editPatient,
+            onEdit: widget.canEditPatient ? _editPatient : null,
             foreground: widget.foreground,
             muted: widget.muted,
             dark: widget.dark,
@@ -400,9 +407,7 @@ class _RecordContentState extends State<_RecordContent> {
                 0 => _summary(context, surface, line),
                 1 => _attendanceList(context, surface, line, initialOnly: true),
                 2 => _attendanceList(context, surface, line),
-                3 => _odontogramPanel(context, surface, line),
-                4 => _emptySection(surface, line, Icons.biotech_outlined, 'Exames', 'Os exames complementares aparecerão aqui quando forem vinculados ao prontuário.'),
-                _ => _emptySection(surface, line, Icons.folder_open_outlined, 'Documentos', 'Os documentos vinculados ao prontuário aparecerão aqui.'),
+                _ => _odontogramPanel(context, surface, line),
               },
             )),
           ),
@@ -420,7 +425,7 @@ class _RecordContentState extends State<_RecordContent> {
         title: 'Resumo Clínico',
         trailing: _PillButton(
           dark: widget.dark,
-          label: 'Atualizar informações',
+          label: 'Atualizar',
           onPressed: () => context.read<PacienteViewModel>().loadProntuario(widget.prontuario.pacienteId),
         ),
         child: Column(children: [
@@ -434,7 +439,7 @@ class _RecordContentState extends State<_RecordContent> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'As informações acima foram coletadas na avaliação inicial de Semiologia e podem ser atualizadas a cada atendimento.',
+                  'Registros clínicos ativos do paciente. Os detalhes de cada avaliação estão nas fichas de Semiologia.',
                   style: TextStyle(color: widget.foreground, fontSize: 12.5, height: 1.35),
                 ),
               ),
@@ -492,12 +497,15 @@ class _RecordContentState extends State<_RecordContent> {
     ],
   );
 
+  static List<Map<String, dynamic>> _ativos(List<Map<String, dynamic>> itens) =>
+      itens.where((item) => item['ativo'] != false && item['ativa'] != false).toList();
+
   Widget _clinicalSummary() {
     final line = widget.dark ? const Color(0xFF263A56) : const Color(0xFFE4EAF4);
     final categories = [
-      ('Condições médicas', widget.prontuario.condicoesMedicas, widget.dark ? const Color(0xFF7FA8FF) : const Color(0xFF174A9A)),
-      ('Alergias', widget.prontuario.alergias, const Color(0xFFD62935)),
-      ('Medicamentos em uso', widget.prontuario.medicamentos, const Color(0xFF159457)),
+      ('Condições médicas', _ativos(widget.prontuario.condicoesMedicas), widget.dark ? const Color(0xFF7FA8FF) : const Color(0xFF174A9A)),
+      ('Alergias', _ativos(widget.prontuario.alergias), const Color(0xFFD62935)),
+      ('Medicamentos em uso', _ativos(widget.prontuario.medicamentos), const Color(0xFF159457)),
     ];
     return Container(
       decoration: BoxDecoration(

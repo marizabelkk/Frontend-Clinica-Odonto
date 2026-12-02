@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/usuario_model.dart';
 import '../../view_models/autenticacao_view_model.dart';
-import '../administracao/inicio_administrador_view.dart';
+import '../administracao/dashboard_coordenacao_view.dart';
 import '../aluno/inicio_aluno_view.dart';
 import '../recepcao/inicio_recepcao_view.dart';
 import '../professor/inicio_professor_view.dart';
@@ -21,7 +21,7 @@ class DirecionadorPerfilView extends StatelessWidget {
     return switch (usuario.perfil) {
       PerfilUsuario.professor => const InicioProfessorView(),
       PerfilUsuario.recepcao => const InicioRecepcaoView(),
-      PerfilUsuario.admin => const InicioAdministradorView(),
+      PerfilUsuario.admin => const DashboardCoordenacaoView(),
       PerfilUsuario.aluno => InicioAlunoView(
         usuario: usuario,
         onLogout: () => _logout(context),

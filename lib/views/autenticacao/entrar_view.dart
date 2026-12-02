@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,14 +8,6 @@ import '../../widgets/botao_alternar_tema.dart';
 import 'direcionador_perfil_view.dart';
 import 'widgets/estrutura_autenticacao.dart';
 import 'recuperar_senha_view.dart';
-
-/// Contas de teste (backend: `flask bootstrap`). Só aparecem em builds de debug.
-const _testAccounts = <({String label, String email, String senha})>[
-  (label: 'Aluno', email: 'aluno@uninassau.edu.br', senha: 'aluno123'),
-  (label: 'Professor', email: 'professor@uninassau.edu.br', senha: 'professor123'),
-  (label: 'Recepção', email: 'recepcao@uninassau.edu.br', senha: 'recepcao123'),
-  (label: 'Coordenadora (Admin)', email: 'coordenadora@uninassau.edu.br', senha: 'admin123'),
-];
 
 const _rememberedEmailKey = 'remembered_email';
 const _appVersion = 'Versão 1.0.0';
@@ -85,11 +76,6 @@ class _LoginViewState extends State<EntrarView> {
   void _openHelp() => ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Entre em contato com o suporte da clínica para obter ajuda.')),
       );
-
-  void _fillTestAccount(String email, String senha) {
-    _emailController.text = email;
-    _passwordController.text = senha;
-  }
 
   // -------------------------------------------------------------------------
   // Build
@@ -314,20 +300,9 @@ class _LoginViewState extends State<EntrarView> {
         const SizedBox(height: 20),
         _InfoBox(
           p: p,
-          title: wide ? 'Acesso exclusivo para professores da clínica escola.' : 'Acesso restrito',
-          text: wide
-              ? 'Alunos devem utilizar o aplicativo mobile.'
-              : 'Este sistema é exclusivo para alunos, professores e funcionários da clínica. Use suas credenciais institucionais para acessar.',
+          title: 'Acesso restrito',
+          text: 'Este sistema é exclusivo para alunos, professores e funcionários da clínica. Use suas credenciais institucionais para acessar.',
         ),
-        if (kDebugMode) ...[
-          const Divider(height: 32),
-          Text('Contas de teste', textAlign: TextAlign.center, style: textTheme.labelSmall),
-          const SizedBox(height: 8),
-          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
-            for (final account in _testAccounts)
-              ActionChip(label: Text(account.label), onPressed: () => _fillTestAccount(account.email, account.senha)),
-          ]),
-        ],
       ]),
     );
   }

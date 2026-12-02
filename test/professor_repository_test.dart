@@ -128,7 +128,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final decision = adapter.requests.singleWhere(
-      (request) => request.path == 'fichas/201/aprovacoes',
+      (request) =>
+          request.method == 'POST' && request.path == 'fichas/201/aprovacoes',
     );
     expect(decision.data, {
       'decisao': 'CORRECAO_SOLICITADA',
@@ -169,6 +170,8 @@ void main() {
         ),
       ),
     );
+
+    await tester.pumpAndSettle(); // decisões, histórico e sinais vitais
 
     expect(find.text('Revisão de ficha'), findsOneWidget);
     expect(find.textContaining('Queixa e'), findsOneWidget);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/institutional_email.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import 'widgets/estrutura_autenticacao.dart';
 import 'redefinir_senha_view.dart';
@@ -82,7 +83,7 @@ class _RecuperarSenhaViewState extends State<RecuperarSenhaView> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Informe o e-mail da sua conta. Enviaremos um código de 6 dígitos para redefinir a senha.',
+              'Informe o e-mail institucional da sua conta. Enviaremos um código de 6 dígitos para redefinir a senha.',
               textAlign: TextAlign.center,
               style: textTheme.bodyMedium,
             ),
@@ -95,18 +96,11 @@ class _RecuperarSenhaViewState extends State<RecuperarSenhaView> {
               onFieldSubmitted: (_) => _send(),
               decoration: EstruturaAutenticacao.decoration(
                 context,
-                label: 'E-mail da conta',
-                hint: 'Digite seu e-mail',
+                label: 'E-mail institucional',
+                hint: InstitutionalEmail.example,
                 icon: Icons.mail_outline,
               ),
-              validator: (value) {
-                final text = value?.trim() ?? '';
-                if (text.isEmpty) return 'Informe seu e-mail.';
-                if (!text.contains('@') || !text.contains('.')) {
-                  return 'Informe um e-mail válido.';
-                }
-                return null;
-              },
+              validator: InstitutionalEmail.validator,
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
