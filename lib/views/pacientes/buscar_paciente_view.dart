@@ -10,6 +10,7 @@ import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/paciente_view_model.dart';
 import '../autenticacao/perfil_navegacao.dart';
 import 'prontuario/prontuario_view.dart';
+import '../aluno/iniciar_atendimento_view.dart';
 import '../../widgets/navegacao_inferior_aluno.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
 import '../atendimentos/meus_atendimentos_view.dart';
@@ -19,9 +20,14 @@ import '../recepcao/widgets/navegacao_inferior_recepcao.dart';
 part 'widgets/patient_search_components.dart';
 
 class BuscarPacienteView extends StatefulWidget {
-  const BuscarPacienteView({this.allowOpenRecord = true, super.key});
+  const BuscarPacienteView({
+    this.allowOpenRecord = true,
+    this.openAttendanceSelectorAfterSelection = false,
+    super.key,
+  });
 
   final bool allowOpenRecord;
+  final bool openAttendanceSelectorAfterSelection;
 
   @override
   State<BuscarPacienteView> createState() => _BuscarPacienteViewState();
@@ -85,9 +91,11 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
       );
       return;
     }
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => ProntuarioView(pacienteId: id)),
-    );
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      builder: (_) => widget.openAttendanceSelectorAfterSelection
+          ? IniciarAtendimentoView(paciente: paciente, prontuarioId: paciente.prontuarioId)
+          : ProntuarioView(pacienteId: id),
+    ));
   }
 
   Future<void> _editPatient(PacienteModel paciente) async {

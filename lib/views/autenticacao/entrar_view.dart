@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +12,13 @@ import 'recuperar_senha_view.dart';
 
 const _rememberedEmailKey = 'remembered_email';
 const _appVersion = 'Versão 1.0.0';
+
+const _testAccounts = <({String label, String email, String senha})>[
+  (label: 'Aluno', email: 'aluno@uninassau.edu.br', senha: 'aluno123'),
+  (label: 'Professor', email: 'professor@uninassau.edu.br', senha: 'professor123'),
+  (label: 'Recepção', email: 'recepcao@uninassau.edu.br', senha: 'recepcao123'),
+  (label: 'Coordenadora (Admin)', email: 'coordenadora@uninassau.edu.br', senha: 'admin123'),
+];
 
 class EntrarView extends StatefulWidget {
   const EntrarView({super.key});
@@ -76,6 +84,10 @@ class _LoginViewState extends State<EntrarView> {
   void _openHelp() => ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Entre em contato com o suporte da clínica para obter ajuda.')),
       );
+
+  void _fillTestAccount(String email, String senha) {
+    setState(() { _emailController.text = email; _passwordController.text = senha; });
+  }
 
   // -------------------------------------------------------------------------
   // Build
@@ -182,7 +194,10 @@ class _LoginViewState extends State<EntrarView> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
               child: Column(children: [
-                _form(p, wide: false),
+                SizedBox(
+                  width: double.infinity,
+                  child: _form(p, wide: false),
+                ),
                 const SizedBox(height: 18),
                 TextButton.icon(
                   onPressed: _openHelp,
@@ -248,24 +263,38 @@ class _LoginViewState extends State<EntrarView> {
           validator: (v) => v == null || v.isEmpty ? 'Informe sua senha.' : null,
         ),
         const SizedBox(height: 8),
-        Row(children: [
-          Checkbox(
-            value: _rememberMe,
-            visualDensity: VisualDensity.compact,
-            activeColor: p.dark ? AppTheme.gold : AppTheme.navy,
-            checkColor: p.dark ? AppTheme.navy : Colors.white,
-            onChanged: (v) => setState(() => _rememberMe = v ?? false),
+        LayoutBuilder(
+          builder: (context, constraints) => SizedBox(
+            width: constraints.maxWidth,
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Checkbox(
+                  value: _rememberMe,
+                  visualDensity: VisualDensity.compact,
+                  activeColor: p.dark ? AppTheme.gold : AppTheme.navy,
+                  checkColor: p.dark ? AppTheme.navy : Colors.white,
+                  onChanged: (v) => setState(() => _rememberMe = v ?? false),
+                ),
+                Text(wide ? 'Lembrar de mim' : 'Lembrar-me', style: TextStyle(color: fg, fontSize: 14)),
+              ]),
+              TextButton(
+                onPressed: _openForgotPassword,
+                style: TextButton.styleFrom(
+                  foregroundColor: p.accent,
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Esqueceu sua senha?',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ]),
           ),
-          Flexible(child: Text(wide ? 'Lembrar de mim' : 'Lembrar-me', style: TextStyle(color: fg, fontSize: 14))),
-          const Spacer(),
-          Flexible(
-            child: TextButton(
-              onPressed: _openForgotPassword,
-              style: TextButton.styleFrom(foregroundColor: p.accent, padding: const EdgeInsets.symmetric(horizontal: 4)),
-              child: Text(wide ? 'Esqueceu sua senha?' : 'Esqueci minha senha', style: const TextStyle(fontWeight: FontWeight.w600)),
-            ),
-          ),
-        ]),
+        ),
         Consumer<AutenticacaoViewModel>(builder: (context, auth, _) {
           if (auth.errorMessage == null) return const SizedBox.shrink();
           return Padding(
@@ -295,14 +324,21 @@ class _LoginViewState extends State<EntrarView> {
                 : const Text('Entrar'),
           ),
         ),
-        const SizedBox(height: 22),
-        _OrDivider(p: p),
         const SizedBox(height: 20),
         _InfoBox(
           p: p,
           title: 'Acesso restrito',
           text: 'Este sistema é exclusivo para alunos, professores e funcionários da clínica. Use suas credenciais institucionais para acessar.',
         ),
+        if (kDebugMode) ...[
+          const Divider(height: 32),
+          Text('Contas de teste', textAlign: TextAlign.center, style: textTheme.labelSmall),
+          const SizedBox(height: 8),
+          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
+            for (final account in _testAccounts)
+              ActionChip(label: Text(account.label), onPressed: () => _fillTestAccount(account.email, account.senha)),
+          ]),
+        ],
       ]),
     );
   }
@@ -473,18 +509,6 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) => IgnorePointer(
         child: Container(width: size, height: size, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: alpha))),
       );
-}
-
-class _OrDivider extends StatelessWidget {
-  const _OrDivider({required this.p});
-  final _AuthPalette p;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        Expanded(child: Divider(color: p.line)),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Text('ou', style: TextStyle(color: p.muted))),
-        Expanded(child: Divider(color: p.line)),
-      ]);
 }
 
 class _InfoBox extends StatelessWidget {

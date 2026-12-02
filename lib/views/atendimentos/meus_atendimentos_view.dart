@@ -156,7 +156,9 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
                     foregroundColor: dark ? AppTheme.navy : Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView())),
+                  onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
+                    builder: (_) => const BuscarPacienteView(openAttendanceSelectorAfterSelection: true),
+                  )),
                   icon: const Icon(Icons.add, size: 25),
                   label: const Text('Novo atendimento', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 ),

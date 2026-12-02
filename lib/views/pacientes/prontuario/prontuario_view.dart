@@ -297,7 +297,7 @@ class _RecordContentState extends State<_RecordContent> {
       if (!deleted) {
         final error = context.read<SemiologiaViewModel>().errorMessage;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error ?? 'Não foi possível excluir o rascunho.')),
+        SnackBar(content: Text(error ?? 'Falha ao iniciar a avaliacao de Semiologia.')),
         );
         return;
       }
@@ -594,7 +594,7 @@ class _RecordContentState extends State<_RecordContent> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: _startAttendance,
+              onPressed: initialOnly ? _startInitialAssessment : _startAttendance,
               icon: const Icon(Icons.add),
               label: Text(initialOnly ? 'Nova avaliação inicial' : 'Novo atendimento', style: const TextStyle(fontWeight: FontWeight.w700)),
               style: OutlinedButton.styleFrom(
@@ -660,6 +660,36 @@ class _RecordContentState extends State<_RecordContent> {
     ));
     if (mounted) {
       await context.read<PacienteViewModel>().loadProntuario(widget.prontuario.pacienteId);
+    }
+  }
+
+  Future<void> _startInitialAssessment() async {
+    final id = paciente.prontuarioId;
+    if (!widget.canStartAttendance || id == null) return;
+    final attendanceModel = context.read<AtendimentoViewModel>();
+    await attendanceModel.loadEspecialidades();
+    if (!mounted) return;
+    final ficha = await attendanceModel.startSemiologia(prontuarioId: id);
+    if (!mounted) return;
+    if (ficha == null || attendanceModel.atendimento == null) {
+      final error = attendanceModel.errorMessage ?? attendanceModel.specialtyErrorMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error ?? 'Falha ao iniciar a avaliacao de Semiologia.')),
+      );
+      return;
+    }
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => FormularioSemiologiaView(
+          paciente: paciente,
+          atendimentoId: attendanceModel.atendimento!.id,
+          ficha: ficha,
+        ),
+      ),
+    );
+    if (mounted && changed == true) {
+      await context.read<PacienteViewModel>().loadProntuario(widget.prontuario.pacienteId);
+      await context.read<AtendimentoViewModel>().loadMyAttendances();
     }
   }
 }
