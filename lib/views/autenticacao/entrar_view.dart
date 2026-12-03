@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/storage/local_prefs.dart';
+import '../../core/constants/app_info.dart';
 import '../../core/theme/app_theme.dart';
 import '../../ui/components/app_notice.dart';
 import '../../ui/components/app_responsive.dart';
@@ -14,8 +15,6 @@ import 'recuperar_senha_view.dart';
 import 'widgets/login_marca.dart';
 
 const _rememberedEmailKey = 'remembered_email';
-const _appVersion = 'Versão 1.0.0';
-
 /// Só em desenvolvimento e com `--dart-define=CONTAS_TESTE=true`.
 const _showTestAccounts = kDebugMode && bool.fromEnvironment('CONTAS_TESTE');
 
@@ -162,7 +161,7 @@ class _LoginViewState extends State<EntrarView> {
                             padding: EdgeInsets.symmetric(
                               vertical: AppSpacing.xl,
                             ),
-                            child: RodapeLogin(versao: _appVersion),
+                            child: RodapeLogin(versao: appVersion),
                           ),
                         ],
                       ),
@@ -205,7 +204,7 @@ class _LoginViewState extends State<EntrarView> {
   Widget _footer() => Padding(
     padding: const EdgeInsets.only(top: AppSpacing.lg),
     child: Text(
-      _appVersion,
+      appVersion,
       style: Theme.of(
         context,
       ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary),

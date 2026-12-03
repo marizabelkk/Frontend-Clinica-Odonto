@@ -10,7 +10,7 @@ import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/administracao_usuarios_view_model.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import '../aluno/perfil_aluno_view.dart' show nomePerfil;
+import '../perfil/perfil_view.dart' show nomePerfil;
 import '../autenticacao/widgets/estrutura_autenticacao.dart'
     show BotaoMostrarSenha;
 
