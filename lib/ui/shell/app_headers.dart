@@ -97,7 +97,8 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
       automaticallyImplyLeading: false,
       leading: canPop ? const _BackArrow(color: Colors.white) : null,
       titleSpacing: canPop ? 0 : AppSpacing.lg,
-      title: Text(title),
+      // Com texto ampliado, o título encolhe em vez de ser cortado.
+      title: FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
       actions: actions,
       bottom: subtitle == null
           ? null

@@ -150,7 +150,7 @@ void main() {
       await _pacientes(tester);
       await tester.tap(find.text('Maria Antonieta de Albuquerque'));
       await tester.pumpAndSettle();
-      expect(find.text('Editar paciente'), findsOneWidget);
+      expect(find.textContaining('Editar paciente'), findsOneWidget);
       // na edição o CPF aparece completo
       expect(find.text('12345678912'), findsOneWidget);
       _semDadosClinicos(adapter);
@@ -191,11 +191,170 @@ void main() {
     expect(find.text('Paciente 60', skipOffstage: false), findsOneWidget);
     expect(find.text('Mostrar mais'), findsNothing);
   });
+
+  for (final largura in [360.0, 768.0, 1024.0, 1440.0]) {
+    testWidgets('formulário cabe em $largura, claro e escuro, a 130%', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final adapter = await _entrar(tester, largura);
+      await _pacientes(tester);
+      final tema = tester
+          .element(find.text('Permissões da Recepção'))
+          .read<TemaViewModel>();
+      await tester.tap(find.textContaining(RegExp('Cadastrar (novo )?pac')));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 2; i++) {
+        expect(tester.takeException(), isNull);
+        expect(find.byType(AppTextField), findsNWidgets(6));
+        expect(find.text('Responsável'), findsNothing);
+        expect(find.text('Endereço'), findsNothing);
+        final nome = tester.getTopLeft(find.text('Nome completo *'));
+        final cpf = tester.getTopLeft(find.text('CPF *'));
+        expect(nome.dy == cpf.dy, largura >= 1024);
+        tema.toggle();
+        await tester.pumpAndSettle();
+      }
+      // botão sempre visível; nada é enviado sem os obrigatórios
+      await tester.tap(find.text('Cadastrar paciente').last);
+      await tester.pumpAndSettle();
+      for (final erro in [
+        'Informe o nome completo.',
+        'Informe o CPF.',
+        'Informe a data de nascimento.',
+        'Informe sexo/gênero.',
+        'Informe o celular.',
+      ]) {
+        expect(find.text(erro), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+      expect(
+        adapter.requests.where(
+          (r) => r.path == 'pacientes' && r.method == 'POST',
+        ),
+        isEmpty,
+      );
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Permissões da Recepção'), findsOneWidget);
+    });
+  }
+
+  testWidgets('cadastro envia só os 6 campos', (tester) async {
+    final adapter = await _entrar(tester, 1440);
+    await _pacientes(tester);
+    await tester.tap(find.text('Cadastrar paciente').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cadastrar paciente').last);
+    await tester.pumpAndSettle();
+    final campos = find.byType(TextFormField);
+    for (final (i, texto) in [
+      (0, 'Ana Lima'),
+      (1, '111.222.333-44'),
+      (2, 'RG1'),
+      (4, 'Feminino'),
+      (5, '81911112222'),
+    ]) {
+      await tester.enterText(campos.at(i), texto);
+    }
+    await tester.tap(campos.at(3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Informe a data de nascimento.'), findsNothing);
+    await tester.tap(find.text('Cadastrar paciente').last);
+    await tester.pumpAndSettle();
+    final hoje = DateTime.now();
+    final nascimento = DateTime(hoje.year - 18, hoje.month, hoje.day);
+    expect(
+      adapter.requests
+          .singleWhere((r) => r.method == 'POST' && r.path == 'pacientes')
+          .data,
+      {
+        'nome_completo': 'Ana Lima',
+        'cpf': '11122233344',
+        'rg': 'RG1',
+        'data_nascimento': nascimento.toIso8601String().substring(0, 10),
+        'sexo': 'Feminino',
+        'celular': '81911112222',
+      },
+    );
+    expect(find.text('Paciente cadastrado com sucesso.'), findsOneWidget);
+  });
+
+  testWidgets('edição só exige o nome e envia os mesmos campos', (
+    tester,
+  ) async {
+    final adapter = await _entrar(tester, 1440);
+    await _pacientes(tester);
+    await tester.tap(find.text('Maria Antonieta de Albuquerque'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nome completo *'), findsOneWidget);
+    for (final campo in [
+      'CPF',
+      'Data de nascimento',
+      'Sexo/gênero',
+      'Celular',
+    ]) {
+      expect(find.text('$campo *'), findsNothing);
+    }
+    await tester.tap(find.text('Salvar alterações'));
+    await tester.pumpAndSettle();
+    final put = adapter.requests.singleWhere((r) => r.method == 'PUT');
+    expect(put.path, 'pacientes/1');
+    expect(put.data, {
+      'nome_completo': 'Maria Antonieta de Albuquerque',
+      'cpf': '12345678912',
+      'rg': null,
+      'data_nascimento': '2008-09-10',
+      'sexo': 'Feminino',
+      'celular': '81999998888',
+    });
+    expect(find.text('Cadastro atualizado.'), findsOneWidget);
+    _semDadosClinicos(adapter, editou: true);
+  });
+
+  testWidgets('cada erro fica só na sua tela', (tester) async {
+    final adapter = await _entrar(tester, 1440);
+    await _pacientes(tester);
+    adapter.recusarSalvar = true;
+    await tester.tap(find.text('Maria Antonieta de Albuquerque'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar alterações'));
+    await tester.pumpAndSettle();
+    expect(find.text('CPF já cadastrado no sistema.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    expect(find.text('CPF já cadastrado no sistema.'), findsNothing);
+    expect(find.text('Maria Antonieta de Albuquerque'), findsOneWidget);
+
+    // erro da lista não entra no formulário e continua na lista
+    adapter.falhar = true;
+    await tester.enterText(find.byType(AppSearchField), 'Ana');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Tentar novamente'), findsOneWidget);
+    await tester.tap(find.text('Cadastrar paciente').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppNotice), findsNothing);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tentar novamente'), findsOneWidget);
+  });
 }
 
-void _semDadosClinicos(_Adapter adapter) {
+void _semDadosClinicos(_Adapter adapter, {bool editou = false}) {
   final rotas = adapter.requests.map((r) => r.path).toSet();
-  expect(rotas.difference({'auth/login', 'usuarios/me', 'pacientes'}), isEmpty);
+  expect(
+    rotas.difference({
+      'auth/login',
+      'usuarios/me',
+      'pacientes',
+      if (editou) 'pacientes/1',
+    }),
+    isEmpty,
+  );
 }
 
 Future<void> _menu(WidgetTester tester, String nome) async {
@@ -258,7 +417,7 @@ class _Adapter implements HttpClientAdapter {
   _Adapter({this.extras = 6});
 
   final int extras;
-  bool falhar = false, recusarExclusao = true;
+  bool falhar = false, recusarExclusao = true, recusarSalvar = false;
   final List<RequestOptions> requests = [];
 
   static const _rita = {
@@ -278,19 +437,20 @@ class _Adapter implements HttpClientAdapter {
       'data_nascimento': '2008-09-10',
       'sexo': 'Feminino',
       'celular': '81999998888',
-      'criado_em': DateTime.now()
-          .toUtc()
-          .toIso8601String()
-          .replaceFirst('Z', ''),
+      'criado_em': DateTime.now().toUtc().toIso8601String().replaceFirst(
+        'Z',
+        '',
+      ),
     },
     for (var i = 1; i <= extras; i++)
       {
         'id': 100 + i,
         'nome_completo': 'Paciente $i',
-        'criado_em': DateTime.utc(2025, 1, 1)
-            .subtract(Duration(days: i))
-            .toIso8601String()
-            .replaceFirst('Z', ''),
+        'criado_em': DateTime.utc(
+          2025,
+          1,
+          1,
+        ).subtract(Duration(days: i)).toIso8601String().replaceFirst('Z', ''),
       },
   ];
 
@@ -309,6 +469,10 @@ class _Adapter implements HttpClientAdapter {
       ('GET', 'usuarios/me') => (200, _rita),
       ('GET', 'pacientes') =>
         falhar ? (500, {'detail': 'erro'}) : (200, _lista),
+      ('POST', 'pacientes') || ('PUT', 'pacientes/1') =>
+        recusarSalvar
+            ? (409, {'detail': 'CPF já cadastrado no sistema.'})
+            : (200, {..._lista.first, 'paciente_id': 1}),
       ('DELETE', _) =>
         recusarExclusao
             ? (409, {'detail': 'Tem atendimentos.'})

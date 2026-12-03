@@ -25,6 +25,7 @@ class AppTextField extends StatelessWidget {
     this.autofillHints,
     this.inputFormatters,
     this.validator,
+    this.autovalidateMode,
     this.onChanged,
     this.onFieldSubmitted,
     this.onTap,
@@ -47,6 +48,7 @@ class AppTextField extends StatelessWidget {
   final Iterable<String>? autofillHints;
   final List<TextInputFormatter>? inputFormatters;
   final FormFieldValidator<String>? validator;
+  final AutovalidateMode? autovalidateMode;
   final ValueChanged<String>? onChanged, onFieldSubmitted;
   final VoidCallback? onTap;
 
@@ -86,6 +88,7 @@ class AppTextField extends StatelessWidget {
           autofillHints: autofillHints,
           inputFormatters: inputFormatters,
           validator: validator,
+          autovalidateMode: autovalidateMode,
           onChanged: onChanged,
           onFieldSubmitted: onFieldSubmitted,
           onTap: onTap,

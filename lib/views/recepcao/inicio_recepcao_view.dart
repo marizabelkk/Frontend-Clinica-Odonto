@@ -53,19 +53,12 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
       AppShellScope.of(context).select(AppDestination.pacientes);
 
   Future<void> _cadastrar() async {
-    // O formulário usa o mesmo estado: não pode mostrar o erro da lista.
-    context.read<PacienteViewModel>().clearError();
     final criado = await Navigator.of(context).push<PacienteModel>(
       MaterialPageRoute<PacienteModel>(
         builder: (_) => const CadastrarPacienteView(),
       ),
     );
-    if (!mounted) return;
-    if (criado != null) {
-      _abrirPacientes();
-    } else if (_pediuDados) {
-      await _recarregar();
-    }
+    if (mounted && criado != null) _abrirPacientes();
   }
 
   @override

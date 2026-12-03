@@ -82,15 +82,14 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
   }
 
   Future<void> _abrirFormulario([PacienteModel? paciente]) async {
-    _model.clearError();
     final salvo = await Navigator.of(context).push<PacienteModel>(
       MaterialPageRoute<PacienteModel>(
         builder: (_) => CadastrarPacienteView(paciente: paciente),
       ),
     );
-    if (!mounted) return;
-    await _recarregar();
     if (!mounted || salvo == null) return;
+    await _recarregar();
+    if (!mounted) return;
     showAppSnackBar(
       context,
       paciente == null

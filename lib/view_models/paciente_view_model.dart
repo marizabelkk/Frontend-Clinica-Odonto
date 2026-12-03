@@ -13,6 +13,7 @@ class PacienteViewModel extends ChangeNotifier {
   PacienteModel? _pacienteAtual;
   ProntuarioModel? _prontuario;
   String? _errorMessage;
+  String? _saveErrorMessage;
   bool _isLoading = false;
   bool _isCreating = false;
   bool _isDeleting = false;
@@ -21,6 +22,9 @@ class PacienteViewModel extends ChangeNotifier {
   PacienteModel? get pacienteAtual => _pacienteAtual;
   ProntuarioModel? get prontuario => _prontuario;
   String? get errorMessage => _errorMessage;
+
+  /// Erro do formulário, separado do erro da lista e do prontuário.
+  String? get saveErrorMessage => _saveErrorMessage;
   bool get isLoading => _isLoading;
   bool get isCreating => _isCreating;
   bool get isDeleting => _isDeleting;
@@ -54,7 +58,7 @@ class PacienteViewModel extends ChangeNotifier {
 
   Future<PacienteModel?> createPatient(PacienteModel paciente) async {
     _isCreating = true;
-    _errorMessage = null;
+    _saveErrorMessage = null;
     notifyListeners();
 
     try {
@@ -66,7 +70,7 @@ class PacienteViewModel extends ChangeNotifier {
       }
       return created;
     } catch (error) {
-      _errorMessage = PacienteRepository.userMessageFor(error);
+      _saveErrorMessage = PacienteRepository.userMessageFor(error);
       return null;
     } finally {
       _isCreating = false;
@@ -76,12 +80,12 @@ class PacienteViewModel extends ChangeNotifier {
 
   Future<PacienteModel?> updatePatient(PacienteModel paciente) async {
     _isCreating = true;
-    _errorMessage = null;
+    _saveErrorMessage = null;
     notifyListeners();
     try {
       return await repository.updatePatient(paciente);
     } catch (error) {
-      _errorMessage = PacienteRepository.userMessageFor(error);
+      _saveErrorMessage = PacienteRepository.userMessageFor(error);
       return null;
     } finally {
       _isCreating = false;

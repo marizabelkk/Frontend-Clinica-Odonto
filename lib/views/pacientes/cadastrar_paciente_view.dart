@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../models/paciente_model.dart';
+import '../../ui/components/components.dart';
+import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/paciente_view_model.dart';
-import '../../widgets/cabecalho_pagina_aluno.dart';
+import '../../widgets/botao_alternar_tema.dart';
+import '../autenticacao/widgets/estrutura_autenticacao.dart' show BotaoEnviar;
 
 class CadastrarPacienteView extends StatefulWidget {
-  const CadastrarPacienteView({
-    this.paciente,
-    super.key,
-  });
+  const CadastrarPacienteView({this.paciente, super.key});
 
   final PacienteModel? paciente;
 
@@ -26,8 +27,13 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
   final _rgController = TextEditingController();
   final _sexController = TextEditingController();
   final _cellphoneController = TextEditingController();
+  final _birthDateController = TextEditingController();
+  final _errorKey = GlobalKey();
   DateTime? _birthDate;
   bool _didSubmit = false;
+  String? _error;
+
+  bool get _editing => widget.paciente != null;
 
   @override
   void initState() {
@@ -40,7 +46,7 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
     _sexController.text = paciente.sexo ?? '';
     _cellphoneController.text = paciente.celular ?? '';
     final date = DateTime.tryParse(paciente.dataNascimento ?? '');
-    if (date != null) _birthDate = date;
+    if (date != null) _setBirthDate(date);
   }
 
   @override
@@ -50,7 +56,13 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
     _rgController.dispose();
     _sexController.dispose();
     _cellphoneController.dispose();
+    _birthDateController.dispose();
     super.dispose();
+  }
+
+  void _setBirthDate(DateTime date) {
+    _birthDate = date;
+    _birthDateController.text = _dateForDisplay(date);
   }
 
   Future<void> _chooseBirthDate() async {
@@ -62,17 +74,16 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
       lastDate: now,
       helpText: 'Data de nascimento',
     );
-    if (selected != null) setState(() => _birthDate = selected);
+    if (selected != null && mounted) setState(() => _setBirthDate(selected));
   }
 
   Future<void> _submit() async {
-    setState(() => _didSubmit = true);
+    setState(() {
+      _didSubmit = true;
+      _error = null;
+    });
     if (!_formKey.currentState!.validate()) return;
     final birthDate = _birthDate;
-    if (birthDate == null && widget.paciente == null) {
-      setState(() {});
-      return;
-    }
 
     final paciente = PacienteModel(
       nomeCompleto: _nameController.text.trim(),
@@ -97,168 +108,217 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
               celular: paciente.celular,
             ),
           );
-    if (!mounted || saved == null) return;
-    Navigator.of(context).pop(saved);
+    if (!mounted) return;
+    if (saved != null) {
+      Navigator.of(context).pop(saved);
+      return;
+    }
+    setState(() => _error = model.saveErrorMessage);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final errorContext = _errorKey.currentContext;
+      if (errorContext != null) Scrollable.ensureVisible(errorContext);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final expanded = context.isExpanded;
+    final title = _editing ? 'Editar paciente' : 'Cadastrar novo paciente';
     return AppOpenForm(
       child: Scaffold(
-      backgroundColor: EstiloPaginaAluno.background(context),
-      body: Theme(
-        data: EstiloPaginaAluno.readableTheme(context),
-        child: Column(
-          children: [
-            CabecalhoPaginaAluno(
-              title: widget.paciente == null
-                  ? 'Cadastrar novo paciente'
-                  : 'Editar paciente',
-              subtitle: widget.paciente == null
-                  ? 'Preencha os dados para criar o cadastro e o prontuário.'
-                  : 'Atualize os dados cadastrais do paciente.',
-            ),
-            Expanded(
-              child: SafeArea(
-                child: Form(
-                  key: _formKey,
-                  child: ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      Text(
-                        'Dados pessoais',
-                        style: Theme.of(context).textTheme.titleLarge,
+        appBar: expanded
+            ? AppTopBar(
+                title: title,
+                parentTitle: 'Pacientes',
+                themeButton: const BotaoAlternarTema(),
+              )
+            : PageHeader(
+                title: title,
+                actions: [
+                  if (!context.isCompact)
+                    const BotaoAlternarTema(color: Colors.white),
+                ],
+              ),
+        body: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(
+                    expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
+                  ),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppSpacing.maxContentWidth,
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'O cadastro cria também o prontuário do paciente.',
-                      ),
-                      const SizedBox(height: 20),
-                      TextFormField(
-                        controller: _nameController,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Nome completo *',
-                        ),
-                        validator: _required('Informe o nome completo.'),
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _cpfController,
-                        keyboardType: TextInputType.number,
-                        textInputAction: TextInputAction.next,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'CPF *',
-                          hintText: 'Somente números',
-                        ),
-                        validator: _requiredForCreation('Informe o CPF.'),
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _rgController,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(labelText: 'RG'),
-                      ),
-                      const SizedBox(height: 14),
-                      InkWell(
-                        onTap: _chooseBirthDate,
-                        child: InputDecorator(
-                          decoration: InputDecoration(
-                            labelText: 'Data de nascimento *',
-                            errorText:
-                                widget.paciente == null &&
-                                    _birthDate == null &&
-                                    _didSubmit
-                                ? 'Informe a data de nascimento.'
-                                : null,
-                            suffixIcon: const Icon(
-                              Icons.calendar_month_outlined,
-                            ),
-                          ),
-                          child: Text(
-                            _birthDate == null
-                                ? 'Selecione a data'
-                                : _dateForDisplay(_birthDate!),
-                            style: TextStyle(
-                              color: _birthDate == null
-                                  ? Theme.of(context).hintColor
-                                  : null,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _sexController,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Sexo/gênero *',
-                          hintText: 'Conforme informado pelo paciente',
-                        ),
-                        validator: _requiredForCreation('Informe sexo/gênero.'),
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _cellphoneController,
-                        keyboardType: TextInputType.phone,
-                        textInputAction: TextInputAction.done,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'Celular *',
-                          hintText: 'DDD e número, somente números',
-                        ),
-                        validator: _requiredForCreation('Informe o celular.'),
-                      ),
-                      const SizedBox(height: 18),
-                      Consumer<PacienteViewModel>(
-                        builder: (context, model, _) {
-                          if (model.errorMessage == null) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: Text(
-                              model.errorMessage!,
-                              style: TextStyle(color: colors.error),
-                            ),
-                          );
-                        },
-                      ),
-                      Consumer<PacienteViewModel>(
-                        builder: (context, model, _) => ElevatedButton(
-                          onPressed: model.isCreating ? null : _submit,
-                          child: model.isCreating
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(
-                                  widget.paciente == null
-                                      ? 'Cadastrar paciente'
-                                      : 'Salvar alterações',
-                                ),
-                        ),
-                      ),
-                    ],
+                      child: Form(key: _formKey, child: _sections(expanded)),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+              _actions(expanded),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _sections(bool expanded) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        _editing
+            ? 'Atualize os dados cadastrais do paciente.'
+            : 'Preencha os dados para criar o cadastro e o prontuário.',
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary),
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      AppCard(
+        title: 'Dados pessoais',
+        child: _fields(expanded, [
+          AppTextField(
+            label: 'Nome completo',
+            hint: 'Maria Souza',
+            icon: Icons.person_outline,
+            required: true,
+            controller: _nameController,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            validator: _required('Informe o nome completo.'),
+          ),
+          AppTextField(
+            label: 'CPF',
+            hint: 'Somente números',
+            icon: Icons.badge_outlined,
+            required: !_editing,
+            controller: _cpfController,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.next,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            validator: _requiredForCreation('Informe o CPF.'),
+          ),
+          AppTextField(
+            label: 'RG',
+            icon: Icons.credit_card,
+            controller: _rgController,
+            textInputAction: TextInputAction.next,
+          ),
+          AppTextField(
+            label: 'Data de nascimento',
+            hint: 'Selecione a data',
+            icon: Icons.cake_outlined,
+            required: !_editing,
+            readOnly: true,
+            controller: _birthDateController,
+            onTap: _chooseBirthDate,
+            suffix: IconButton(
+              tooltip: 'Abrir calendário',
+              onPressed: _chooseBirthDate,
+              icon: const Icon(Icons.calendar_month_outlined, size: 20),
+            ),
+            // O erro some assim que a data é escolhida.
+            autovalidateMode: _didSubmit
+                ? AutovalidateMode.always
+                : AutovalidateMode.disabled,
+            validator: _requiredForCreation('Informe a data de nascimento.'),
+          ),
+          AppTextField(
+            label: 'Sexo/gênero',
+            hint: 'Conforme informado pelo paciente',
+            icon: Icons.wc,
+            required: !_editing,
+            controller: _sexController,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            validator: _requiredForCreation('Informe sexo/gênero.'),
+          ),
+        ]),
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      AppCard(
+        title: 'Contato',
+        child: _fields(expanded, [
+          AppTextField(
+            label: 'Celular',
+            hint: 'DDD e número, somente números',
+            icon: Icons.phone_outlined,
+            required: !_editing,
+            controller: _cellphoneController,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            validator: _requiredForCreation('Informe o celular.'),
+          ),
+        ]),
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: AppSpacing.lg),
+        Semantics(
+          key: _errorKey,
+          liveRegion: true,
+          child: AppNotice.error(title: _error!),
+        ),
+      ],
+    ],
+  );
+
+  /// Duas colunas no computador; uma nas telas menores.
+  Widget _fields(bool expanded, List<Widget> fields) {
+    final columns = expanded ? 2 : 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.lg,
+      children: [
+        for (var i = 0; i < fields.length; i += columns)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpacing.lg,
+            children: [
+              for (var j = i; j < i + columns; j++)
+                Expanded(
+                  child: j < fields.length
+                      ? fields[j]
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _actions(bool expanded) {
+    final scheme = Theme.of(context).colorScheme;
+    final cancel = OutlinedButton(
+      onPressed: () => Navigator.of(context).pop(),
+      child: const Text('Cancelar', textAlign: TextAlign.center),
+    );
+    final save = BotaoEnviar(
+      label: _editing ? 'Salvar alterações' : 'Cadastrar paciente',
+      loading: context.watch<PacienteViewModel>().isCreating,
+      onPressed: _submit,
+    );
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
+        vertical: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        spacing: AppSpacing.md,
+        children: context.isCompact
+            ? [Expanded(flex: 2, child: cancel), Expanded(flex: 3, child: save)]
+            : [cancel, save],
       ),
     );
   }
@@ -267,7 +327,7 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
       (value) => value == null || value.trim().isEmpty ? message : null;
 
   FormFieldValidator<String>? _requiredForCreation(String message) =>
-      widget.paciente == null ? _required(message) : null;
+      _editing ? null : _required(message);
 
   String _dateForApi(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'
