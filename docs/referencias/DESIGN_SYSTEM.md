@@ -502,7 +502,7 @@ Regras:
 - Header `navy` com base curva (raio elíptico de 44).
 - Logo de 84, "Clínica Odonto" (30/700), "Prontuário Digital" (15), traço `gold` de 40×3.
 - Campos e botão com altura 52; título do formulário 26/700.
-- Rodapé: link "Precisa de ajuda? Fale com o suporte" + "Versão x.y.z".
+- Rodapé: "Versão x.y.z".
 
 **Desktop (`expanded`):**
 - **Painel esquerdo** `navy` (46% da largura) com:
@@ -780,7 +780,8 @@ Marque cada item ao migrar uma tela:
 - [ ] "Sair" só nos locais da regra 6.9, com confirmação.
 - [ ] Botão primário único.
 - [ ] Ícones via `AppIconCircle` em `navyLight`.
-- [ ] Testado em 360px, 768px e 1440px, nos modos claro e escuro.
+- [ ] No desktop, conteúdo no meio da área à direita do menu, com sobra igual dos dois lados.
+- [ ] Testado em 360px, 768px, 1440px e 1920px, nos modos claro e escuro.
 
 ### Ordem sugerida
 

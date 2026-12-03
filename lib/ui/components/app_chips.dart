@@ -23,16 +23,14 @@ class AppStatusChip extends StatelessWidget {
 
 /// Código, matrícula, número de ficha ou perfil.
 class AppIdChip extends StatelessWidget {
-  const AppIdChip(this.label, {this.icon, super.key});
+  const AppIdChip(this.label, {super.key});
 
   final String label;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return _Pill(
-      icon: icon,
       label: label,
       foreground: scheme.onSurface,
       background: scheme.surface,

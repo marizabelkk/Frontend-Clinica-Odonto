@@ -1,324 +1,323 @@
 part of '../revisar_fichas_view.dart';
 
-// Barra superior
-// ---------------------------------------------------------------------------
+class _CartaoPaciente extends StatelessWidget {
+  const _CartaoPaciente({
+    required this.info,
+    required this.status,
+    required this.onProntuario,
+  });
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.p, required this.compact, required this.status, required this.onSearch});
-  final _P p;
-  final bool compact;
+  final _Info info;
   final String status;
-  final VoidCallback onSearch;
+  final VoidCallback onProntuario;
 
   @override
   Widget build(BuildContext context) {
-    final fg = Theme.of(context).colorScheme.onSurface;
-    return Row(children: [
-      if (compact)
-        IconButton(
-          tooltip: 'Voltar',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: Icon(Icons.chevron_left, color: p.title),
-        )
-      else ...[
-        TextButton.icon(
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.chevron_left),
-          label: const Text('Voltar'),
-          style: TextButton.styleFrom(foregroundColor: p.title),
-        ),
-        Container(width: 1, height: 34, margin: const EdgeInsets.symmetric(horizontal: 12), color: p.line),
-      ],
-      Expanded(
-        child: Row(children: [
-          Flexible(
-            child: Text('Revisão de ficha', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: compact ? 20 : 27, fontWeight: FontWeight.w800, letterSpacing: -.5)),
+    final text = Theme.of(context).textTheme;
+    final secundario = text.bodySmall!.copyWith(
+      color: context.brand.textSecondary,
+    );
+    Widget dado(String rotulo, String valor, [String extra = '']) =>
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 130),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(rotulo, style: secundario),
+              const SizedBox(height: AppSpacing.xs),
+              Text(valor, style: text.labelLarge),
+              if (extra.isNotEmpty) Text(extra, style: secundario),
+            ],
           ),
-          // em telas estreitas o status aparece apenas no painel da ficha
-          if (!compact) ...[
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: p.yellowSoft, borderRadius: BorderRadius.circular(6), border: Border.all(color: AppTheme.gold)),
-              child: Text(status, style: TextStyle(color: p.dark ? AppTheme.gold : AppTheme.navy, fontSize: 11, fontWeight: FontWeight.w800)),
+        );
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppAvatar(
+                info.nome,
+                size: context.isCompact
+                    ? AppAvatarSize.medium
+                    : AppAvatarSize.large,
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(info.nome, style: text.titleLarge),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      [
+                        info.cpf,
+                        info.nascimentoEIdade,
+                        info.sexo,
+                      ].where((e) => e.isNotEmpty).join(' · '),
+                      style: secundario,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _StatusFicha(status),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          const Divider(),
+          const SizedBox(height: AppSpacing.lg),
+          Wrap(
+            spacing: AppSpacing.xxl,
+            runSpacing: AppSpacing.lg,
+            children: [
+              dado('Tipo de ficha', info.tipo, info.subtipo),
+              dado(
+                'Aluno responsável',
+                info.alunoNome,
+                info.alunoMatricula.isEmpty
+                    ? ''
+                    : 'Matrícula: ${info.alunoMatricula}',
+              ),
+              dado('Enviada em', info.enviadaEm),
+              dado('Código do atendimento', info.atendimento),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonal(
+              onPressed: onProntuario,
+              child: const Text('Ver prontuário completo'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusFicha extends StatelessWidget {
+  const _StatusFicha(this.status);
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) => switch (status) {
+    'AGUARDANDO_APROVACAO' => const AppStatusChip(FichaStatus.aguardando),
+    'CORRECAO_SOLICITADA' => const AppStatusChip(FichaStatus.correcao),
+    'APROVADA' => const AppStatusChip(FichaStatus.aprovada),
+    _ => AppIdChip(statusFichaLabel(status)),
+  };
+}
+
+class _SecoesFicha extends StatelessWidget {
+  const _SecoesFicha({
+    required this.secoes,
+    required this.keys,
+    required this.fechadas,
+    required this.onAlternar,
+    required this.onIrPara,
+  });
+
+  final List<_Secao> secoes;
+  final List<GlobalKey> keys;
+  final Set<int> fechadas;
+  final ValueChanged<int> onAlternar, onIrPara;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Align(
+        alignment: Alignment.centerRight,
+        child: _MenuSecoes(secoes: secoes, onEscolher: onIrPara),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      for (final (i, secao) in secoes.indexed)
+        Padding(
+          key: keys[i],
+          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+          child: _SecaoCard(
+            numero: i + 1,
+            secao: secao,
+            aberta: !fechadas.contains(i),
+            onAlternar: () => onAlternar(i),
+          ),
+        ),
+    ],
+  );
+}
+
+class _MenuSecoes extends StatelessWidget {
+  const _MenuSecoes({required this.secoes, required this.onEscolher});
+
+  final List<_Secao> secoes;
+  final ValueChanged<int> onEscolher;
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = context.brand.royal;
+    return PopupMenuButton<int>(
+      tooltip: 'Ir para seção',
+      onSelected: onEscolher,
+      itemBuilder: (context) => [
+        for (final (i, secao) in secoes.indexed)
+          PopupMenuItem(
+            value: i,
+            child: Row(
+              children: [
+                Icon(
+                  secao.filled
+                      ? Icons.check_circle_outline
+                      : Icons.radio_button_unchecked,
+                  size: 20,
+                  color: context.brand.textSecondary,
+                  semanticLabel: secao.filled ? 'Preenchida' : 'Vazia',
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: Text('${i + 1}. ${secao.title}')),
+              ],
+            ),
+          ),
+      ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                'Ir para seção',
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge!.copyWith(color: cor),
+              ),
+            ),
+            Icon(Icons.expand_more, size: 20, color: cor),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SecaoCard extends StatelessWidget {
+  const _SecaoCard({
+    required this.numero,
+    required this.secao,
+    required this.aberta,
+    required this.onAlternar,
+  });
+
+  final int numero;
+  final _Secao secao;
+  final bool aberta;
+  final VoidCallback onAlternar;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final inset = context.isExpanded ? 20.0 : AppSpacing.lg;
+    final campos = secao.preenchidos;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: aberta,
+            child: InkWell(
+              onTap: onAlternar,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: inset,
+                  vertical: AppSpacing.lg,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$numero. ${secao.title}',
+                        style: text.titleLarge,
+                      ),
+                    ),
+                    Icon(
+                      aberta ? Icons.expand_less : Icons.expand_more,
+                      color: context.brand.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (aberta) ...[
+            const Divider(),
+            Padding(
+              padding: EdgeInsets.all(inset),
+              child: campos.isEmpty
+                  ? Text(
+                      'Nenhuma informação cadastrada',
+                      style: text.bodyMedium!.copyWith(
+                        color: context.brand.textSecondary,
+                      ),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpacing.lg,
+                      children: [
+                        for (final campo in campos)
+                          _Campo(rotulo: campo.key, valor: campo.value),
+                      ],
+                    ),
             ),
           ],
-        ]),
+        ],
       ),
-      if (!compact)
-        SizedBox(
-          width: 300,
-          height: 44,
-          child: OutlinedButton.icon(
-            onPressed: onSearch,
-            icon: const Icon(Icons.search),
-            label: const Align(alignment: Alignment.centerLeft, child: Text('Buscar paciente por nome, CPF ou código...', overflow: TextOverflow.ellipsis)),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: p.navy,
-              side: BorderSide(color: p.line),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-          ),
-        ),
-      const BotaoAlternarTema(),
-    ]);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Cartão do paciente
-// ---------------------------------------------------------------------------
-
-class _PatientCard extends StatelessWidget {
-  const _PatientCard({required this.p, required this.info, required this.onRecord});
-  final _P p;
-  final _Info info;
-  final VoidCallback onRecord;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = Theme.of(context).colorScheme.onSurface;
-
-    Widget meta(String label, String value, [String? sub]) => Padding(
-          padding: const EdgeInsets.only(right: 28),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(color: p.muted, fontSize: 11)),
-            const SizedBox(height: 8),
-            Text(value, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 14)),
-            if (sub != null && sub.isNotEmpty) ...[const SizedBox(height: 4), Text(sub, style: TextStyle(color: p.muted, fontSize: 12))],
-          ]),
-        );
-
-    final details = [info.nascimentoEIdade, info.sexo].where((e) => e.isNotEmpty).join('  •  ');
-
-    final identity = Row(mainAxisSize: MainAxisSize.min, children: [
-      CircleAvatar(
-        radius: 34,
-        backgroundColor: p.dark ? const Color(0xFF0A356D) : const Color(0xFFE4ECFB),
-        foregroundColor: p.dark ? const Color(0xFFD5E5FF) : const Color(0xFF1D4ED8),
-        child: Text(info.iniciais, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24)),
-      ),
-      const SizedBox(width: 16),
-      Flexible(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(info.nome, style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 19)),
-          const SizedBox(height: 4),
-          Text([info.cpf, details].where((e) => e.isNotEmpty).join('  •  '), style: TextStyle(color: p.muted, fontSize: 12)),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: onRecord,
-            icon: const Icon(Icons.arrow_forward, size: 16),
-            label: const Text('Ver prontuário completo'),
-            iconAlignment: IconAlignment.end,
-            style: OutlinedButton.styleFrom(foregroundColor: p.title, side: BorderSide(color: p.title.withValues(alpha: .6)), minimumSize: const Size(0, 36)),
-          ),
-        ]),
-      ),
-    ]);
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: p.card, border: Border.all(color: p.line), borderRadius: BorderRadius.circular(14)),
-      child: LayoutBuilder(builder: (context, box) {
-        final metas = Wrap(runSpacing: 16, children: [
-          meta('Tipo de ficha', info.tipo, info.subtipo),
-          meta('Aluno responsável', info.alunoNome, info.alunoMatricula.isEmpty ? null : 'Matrícula: ${info.alunoMatricula}'),
-          meta('Enviada em', info.enviadaEm),
-          meta('Código do atendimento', info.atendimento),
-        ]);
-        if (box.maxWidth < 980) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [identity, const SizedBox(height: 18), metas]);
-        }
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 5, child: identity),
-          Container(width: 1, height: 84, margin: const EdgeInsets.symmetric(horizontal: 20), color: p.line),
-          Expanded(flex: 6, child: metas),
-        ]);
-      }),
     );
   }
 }
 
-// ---------------------------------------------------------------------------
-// Abas
-// ---------------------------------------------------------------------------
+class _Campo extends StatelessWidget {
+  const _Campo({required this.rotulo, required this.valor});
 
-class _TabsBar extends StatelessWidget {
-  const _TabsBar({required this.p, required this.tabs, required this.selected, required this.onSelect});
-  final _P p;
-  final List<String> tabs;
-  final int selected;
-  final ValueChanged<int> onSelect;
+  final String rotulo;
+  final Object? valor;
 
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (var i = 0; i < tabs.length; i++)
-              InkWell(
-                onTap: () => onSelect(i),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: i == selected ? AppTheme.gold : Colors.transparent, width: 3))),
-                  child: Text(tabs[i], style: TextStyle(color: i == selected ? p.navy : p.muted, fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500)),
-                ),
-              ),
-          ]),
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final v = valor;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          rotulo,
+          style: text.labelMedium!.copyWith(color: context.brand.textSecondary),
         ),
-      );
-}
-
-// ---------------------------------------------------------------------------
-// Lista lateral de seções
-// ---------------------------------------------------------------------------
-
-class _SectionsList extends StatelessWidget {
-  const _SectionsList({required this.p, required this.sections, required this.active, required this.onTap});
-  final _P p;
-  final List<_Secao> sections;
-  final int active;
-  final ValueChanged<int> onTap;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: p.card, border: Border.all(color: p.line), borderRadius: BorderRadius.circular(14)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
-            child: Text('Seções da ficha', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
-          ),
-          for (var i = 0; i < sections.length; i++)
+        const SizedBox(height: AppSpacing.xs),
+        if (v is Map)
+          for (final e in v.entries)
             Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Material(
-                color: i == active ? p.yellowSoft : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-                child: InkWell(
-                  onTap: () => onTap(i),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: i == active ? AppTheme.gold : Colors.transparent),
-                    ),
-                    child: Row(children: [
-                      Icon(sections[i].filled ? Icons.check_circle_outline : Icons.radio_button_unchecked, size: 20, color: sections[i].filled ? p.green : p.muted),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text('${i + 1}. ${sections[i].title}', style: TextStyle(color: i == active ? p.navy : p.muted, fontSize: 13, fontWeight: i == active ? FontWeight.w700 : FontWeight.w500)),
-                      ),
-                    ]),
-                  ),
-                ),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Text(
+                '${_humanize(e.key.toString())}: ${_resposta(e.value)}',
+                style: text.bodyLarge,
               ),
-            ),
-        ]),
-      );
-}
-
-// ---------------------------------------------------------------------------
-// Cartão de seção + campos
-// ---------------------------------------------------------------------------
-
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.p, required this.index, required this.section, required this.expanded, required this.onToggle});
-  final _P p;
-  final int index;
-  final _Secao section;
-  final bool expanded;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final populated = section.fields.entries.where((e) => e.value != null && (e.value is! String || (e.value as String).trim().isNotEmpty)).toList();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(color: p.card, border: Border.all(color: p.line), borderRadius: BorderRadius.circular(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        InkWell(
-          onTap: onToggle,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
-            child: Row(children: [
-              Expanded(child: Text('$index.  ${section.title}', style: TextStyle(color: p.title, fontWeight: FontWeight.w700, fontSize: 16))),
-              Icon(expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, color: p.title),
-            ]),
-          ),
-        ),
-        if (expanded)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: populated.isEmpty
-                ? Text('Nenhuma informação registrada nesta seção.', style: TextStyle(color: p.muted))
-                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    for (final e in populated) _Field(p: p, label: e.key, value: e.value),
-                  ]),
-          ),
-      ]),
-    );
-  }
-}
-
-class _Field extends StatelessWidget {
-  const _Field({required this.p, required this.label, required this.value});
-  final _P p;
-  final String label;
-  final Object? value;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = Theme.of(context).colorScheme.onSurface;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13)),
-        const SizedBox(height: 8),
-        _valueView(context),
-      ]),
+            )
+        else
+          SelectableText(_resposta(v), style: text.bodyLarge),
+      ],
     );
   }
 
-  Widget _valueView(BuildContext context) {
-    final v = value;
-    if (v is Map) {
-      return Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final e in v.entries) _AnswerChip(p: p, label: _humanize(e.key.toString()), value: e.value),
-      ]);
-    }
-    if (v is bool) return Wrap(children: [_AnswerChip(p: p, label: null, value: v)]);
-    final text = v is List ? v.map((i) => i.toString()).join(', ') : v.toString().trim();
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: p.field, border: Border.all(color: p.line), borderRadius: BorderRadius.circular(8)),
-      child: SelectableText(text, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13.5, height: 1.45)),
-    );
-  }
-}
-
-class _AnswerChip extends StatelessWidget {
-  const _AnswerChip({required this.p, required this.label, required this.value});
-  final _P p;
-  final String? label;
-  final Object? value;
-
-  @override
-  Widget build(BuildContext context) {
-    final yes = value == true;
-    final text = value is bool ? (yes ? 'Sim' : 'Não') : (value?.toString() ?? 'Não informado');
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: yes ? p.green.withValues(alpha: .12) : p.soft,
-        border: Border.all(color: yes ? p.green.withValues(alpha: .5) : p.line),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(label == null ? text : '$label: $text', style: TextStyle(color: yes ? p.green : p.muted, fontSize: 12, fontWeight: yes ? FontWeight.w700 : FontWeight.w500)),
-    );
-  }
+  static String _resposta(Object? valor) => switch (valor) {
+    null => 'Não informado',
+    true => 'Sim',
+    false => 'Não',
+    final List<Object?> itens => itens.join(', '),
+    _ => valor.toString().trim(),
+  };
 }

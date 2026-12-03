@@ -103,14 +103,6 @@ class _LoginViewState extends State<EntrarView> {
     ),
   );
 
-  void _openHelp() => ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(
-      content: Text(
-        'Entre em contato com o suporte da clínica para obter ajuda.',
-      ),
-    ),
-  );
-
   void _fillTestAccount(String email, String senha) {
     setState(() {
       _emailController.text = email;
@@ -210,22 +202,14 @@ class _LoginViewState extends State<EntrarView> {
     ),
   );
 
-  Widget _footer() => Column(
-    children: [
-      TextButton(
-        onPressed: _openHelp,
-        child: const Text(
-          'Precisa de ajuda? Fale com o suporte',
-          textAlign: TextAlign.center,
-        ),
-      ),
-      Text(
-        _appVersion,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary),
-      ),
-    ],
+  Widget _footer() => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.lg),
+    child: Text(
+      _appVersion,
+      style: Theme.of(
+        context,
+      ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary),
+    ),
   );
 
   /// Campos e botão um pouco maiores, só no login.
@@ -285,7 +269,7 @@ class _LoginViewState extends State<EntrarView> {
             SizedBox(height: gap),
             AppTextField(
               label: 'E-mail institucional',
-              hint: 'nome@uninassau.edu.br',
+              hint: 'matrícula@sempreuninassau.com.br',
               icon: Icons.mail_outline,
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,

@@ -10,7 +10,6 @@ class PacienteViewModel extends ChangeNotifier {
   final PacienteRepository repository;
 
   List<PacienteModel> _pacientes = const [];
-  PacienteModel? _pacienteAtual;
   ProntuarioModel? _prontuario;
   String? _errorMessage;
   String? _saveErrorMessage;
@@ -19,7 +18,6 @@ class PacienteViewModel extends ChangeNotifier {
   bool _isDeleting = false;
 
   List<PacienteModel> get pacientes => _pacientes;
-  PacienteModel? get pacienteAtual => _pacienteAtual;
   ProntuarioModel? get prontuario => _prontuario;
   String? get errorMessage => _errorMessage;
 
@@ -120,9 +118,7 @@ class PacienteViewModel extends ChangeNotifier {
 
     try {
       _prontuario = await repository.getProntuario(pacienteId);
-      _pacienteAtual = _prontuario!.paciente;
     } catch (error) {
-      _pacienteAtual = null;
       _errorMessage = PacienteRepository.userMessageFor(error);
     } finally {
       _isLoading = false;

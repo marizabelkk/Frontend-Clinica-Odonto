@@ -106,26 +106,7 @@ Widget _gallery() => Column(
         ],
       ),
     ),
-    DefaultTabController(
-      length: 4,
-      child: AppTabBar(
-        isScrollable: false,
-        tabs: [
-          for (final label in [
-            'Resumo',
-            'Avaliação inicial',
-            'Atendimentos',
-            'Odontogramas',
-          ])
-            AppTab.icon(
-              label,
-              icon: Icons.assignment_outlined,
-              activeIcon: Icons.assignment,
-            ),
-        ],
-      ),
-    ),
-    const AppIdChip('Código: 000002', icon: Icons.tag),
+    const AppIdChip('Código: 000002'),
     const AppAvatar('Ana Souza', size: AppAvatarSize.small),
     const AppEmptyState(icon: Icons.group, title: 'Nenhum paciente encontrado'),
     const AppListSkeleton(),

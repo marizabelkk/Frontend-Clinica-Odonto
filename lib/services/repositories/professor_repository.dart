@@ -21,9 +21,6 @@ class ProfessorRepository {
     query: {'status': status.apiValue},
   );
 
-  Future<List<AtendimentoModel>> listAttendances() =>
-      _list('atendimentos', AtendimentoModel.fromJson);
-
   Future<List<PacienteModel>> listPatients() =>
       _list('pacientes', PacienteModel.fromJson);
 

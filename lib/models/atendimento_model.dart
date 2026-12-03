@@ -70,12 +70,6 @@ class MeuAtendimentoModel {
   final AtendimentoModel atendimento;
   final StatusFicha? status;
   final PacienteModel? paciente;
-
-  MeuAtendimentoModel copyWithPaciente(PacienteModel? value) => MeuAtendimentoModel(
-    atendimento: atendimento,
-    status: status,
-    paciente: value,
-  );
 }
 
 class SinaisVitaisModel {

@@ -18,7 +18,6 @@ class AutenticacaoViewModel extends ChangeNotifier {
   String? get accessToken => _accessToken;
   String? get errorMessage => _errorMessage;
   bool get isLoading => _isLoading;
-  bool get isAuthenticated => _usuario != null && _accessToken != null;
   PerfilUsuario? get perfil => _usuario?.perfil;
 
   Future<bool> login({required String email, required String senha}) async {

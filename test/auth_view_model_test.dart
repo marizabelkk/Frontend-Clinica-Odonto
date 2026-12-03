@@ -40,7 +40,7 @@ void main() {
     );
 
     expect(success, isTrue, reason: viewModel.errorMessage);
-    expect(viewModel.isAuthenticated, isTrue);
+    expect(viewModel.usuario, isNotNull);
     expect(viewModel.perfil, PerfilUsuario.professor);
     expect(viewModel.accessToken, 'jwt-token');
     expect(tokenStore.accessToken, 'jwt-token');

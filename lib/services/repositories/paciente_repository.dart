@@ -50,19 +50,6 @@ class PacienteRepository {
     return PacienteModel.fromJson(data);
   }
 
-  Future<PacienteModel> getPatient(int id) async {
-    final response = await apiClient.dio.get<Map<String, dynamic>>(
-      'pacientes/$id',
-    );
-    final data = response.data;
-    if (data == null) {
-      throw const FormatException(
-        'A API retornou uma resposta vazia para o paciente.',
-      );
-    }
-    return PacienteModel.fromJson(data);
-  }
-
   Future<PacienteModel> updatePatient(PacienteModel paciente) async {
     final id = paciente.pacienteId;
     if (id == null) {

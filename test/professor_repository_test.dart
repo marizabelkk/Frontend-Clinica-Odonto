@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:ondonto_uninassau/core/theme/app_theme.dart';
 import 'package:ondonto_uninassau/core/network/api_client.dart';
 import 'package:ondonto_uninassau/core/network/auth_token_store.dart';
 import 'package:ondonto_uninassau/models/professor_ficha_model.dart';
@@ -100,6 +101,7 @@ void main() {
           child: ChangeNotifierProvider(
             create: (_) => TemaViewModel(),
             child: MaterialApp(
+              theme: AppTheme.lightTheme,
               home: Builder(
                 builder: (context) => Scaffold(
                   body: Center(
@@ -122,9 +124,25 @@ void main() {
 
     await tester.tap(find.text('Abrir revisão'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Detalhar o diagnóstico.');
-    await tester.ensureVisible(find.text('Devolver para correção'));
-    await tester.tap(find.text('Devolver para correção'));
+    // sem espaço para o painel: a barra de baixo abre a decisão
+    await tester.tap(find.text('Solicitar correção'));
+    await tester.pumpAndSettle();
+    final enviar = find.text('Enviar para correção');
+    await tester.ensureVisible(enviar);
+    await tester.tap(enviar);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Escreva o que o aluno precisa corrigir.'),
+      findsOneWidget,
+    );
+    expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+    await tester.enterText(
+      find.byType(TextField).last,
+      'Detalhar o diagnóstico.',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(enviar);
+    await tester.tap(enviar);
     await tester.pumpAndSettle();
 
     final decision = adapter.requests.singleWhere(
@@ -165,7 +183,10 @@ void main() {
           ),
           child: ChangeNotifierProvider(
             create: (_) => TemaViewModel(),
-            child: const MaterialApp(home: RevisarFichasView()),
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const RevisarFichasView(),
+            ),
           ),
         ),
       ),
@@ -173,7 +194,7 @@ void main() {
 
     await tester.pumpAndSettle(); // decisões, histórico e sinais vitais
 
-    expect(find.text('Revisão de ficha'), findsOneWidget);
+    expect(find.text('Revisar ficha'), findsOneWidget);
     expect(find.textContaining('Queixa e'), findsOneWidget);
     expect(find.text('Medicamentos e alergias'), findsOneWidget);
     expect(find.textContaining('odontol'), findsOneWidget);

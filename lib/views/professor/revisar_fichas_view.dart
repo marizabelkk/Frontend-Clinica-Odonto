@@ -3,45 +3,22 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/api_date.dart';
+import '../../core/utils/paciente_formato.dart';
 import '../../models/atendimento_model.dart';
 import '../../models/ficha_revisao_model.dart';
 import '../../models/professor_ficha_model.dart';
+import '../../ui/components/components.dart';
 import '../../ui/shell/app_destinations.dart';
+import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/professor_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
 import '../odontograma/odontograma_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
-part 'widgets/revisao_ficha_content.dart';
 part 'widgets/painel_decisao_ficha.dart';
+part 'widgets/revisao_ficha_content.dart';
 part 'widgets/revisao_ficha_historico.dart';
-
-// ---------------------------------------------------------------------------
-// Paleta (mesma das telas Início e Pendências)
-// ---------------------------------------------------------------------------
-
-class _P {
-  _P(this.dark);
-  final bool dark;
-
-  static _P of(BuildContext context) => _P(Theme.of(context).brightness == Brightness.dark);
-
-  Color get page => dark ? AppTheme.darkBackground : const Color(0xFFF7F8FA);
-  Color get card => dark ? AppTheme.darkSurface : Colors.white;
-  Color get line => dark ? const Color(0xFF263A56) : const Color(0xFFE1E5EB);
-  Color get muted => dark ? const Color(0xFFB9C7DD) : const Color(0xFF52647E);
-  Color get soft => dark ? const Color(0xFF14243A) : const Color(0xFFEEF3FC);
-  Color get field => dark ? const Color(0xFF101D30) : const Color(0xFFFAFBFE);
-  Color get navy => dark ? const Color(0xFFD6E4FA) : AppTheme.navy;
-  Color get title => dark ? const Color(0xFF9DBBFF) : const Color(0xFF1D4ED8);
-  Color get yellowSoft => dark ? AppTheme.gold.withValues(alpha: .18) : const Color(0xFFFDEFB8);
-  Color get green => const Color(0xFF16813A);
-}
-
-// ---------------------------------------------------------------------------
-// Tela
-// ---------------------------------------------------------------------------
 
 class RevisarFichasView extends StatefulWidget {
   const RevisarFichasView({super.key});
@@ -51,24 +28,27 @@ class RevisarFichasView extends StatefulWidget {
 }
 
 class _RevisarFichasViewState extends State<RevisarFichasView>
-    with AppTabAware {
-  final TextEditingController _obs = TextEditingController();
+    with AppTabAware, SingleTickerProviderStateMixin {
+  /// Com menos espaço que isto, a decisão vai para a barra de baixo.
+  static const _larguraComPainel = 1000.0;
+  static const _larguraPainel = 360.0;
+
+  final _obs = TextEditingController();
+  final _obsErro = ValueNotifier<String?>(null);
   final List<GlobalKey> _keys = List.generate(12, (_) => GlobalKey());
-  final Set<int> _collapsedSections = {};
+  final Set<int> _fechadas = {};
+  late final _tabs = TabController(length: 3, vsync: this);
 
   /// Ficha desta tela: a decisão nunca vale para outra.
   ProfessorFichaModel? _ficha;
-
-  int _tab = 0;
-  int _activeSection = 0;
-  String? _obsError;
-
-  static const _tabs = ['Ficha preenchida', 'Odontograma', 'Histórico de versões'];
 
   @override
   void initState() {
     super.initState();
     _ficha = context.read<ProfessorViewModel>().selected;
+    _tabs.addListener(() {
+      if (!_tabs.indexIsChanging) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<ProfessorViewModel>().loadDetails();
     });
@@ -77,6 +57,8 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
   @override
   void dispose() {
     _obs.dispose();
+    _obsErro.dispose();
+    _tabs.dispose();
     super.dispose();
   }
 
@@ -90,173 +72,251 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
     }
   }
 
-  void _openSearch() =>
+  void _abrirProntuario(Object? pacienteId) {
+    if (pacienteId is! int) {
       AppShellScope.of(context).select(AppDestination.pacientes);
-
-  void _openRecord(Object? pacienteId) {
-    if (pacienteId is! int) return _openSearch();
+      return;
+    }
     Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => ProntuarioView(pacienteId: pacienteId)),
+      MaterialPageRoute<void>(
+        builder: (_) => ProntuarioView(pacienteId: pacienteId),
+      ),
     );
   }
 
-  void _goToSection(int index) {
-    setState(() {
-      _activeSection = index;
-      _collapsedSections.remove(index);
+  void _irParaSecao(int index) {
+    setState(() => _fechadas.remove(index));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final secao = _keys[index].currentContext;
+      if (secao == null) return;
+      Scrollable.ensureVisible(
+        secao,
+        duration: const Duration(milliseconds: 300),
+        alignment: .05,
+      );
     });
-    final ctx = _keys[index].currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300), alignment: .05);
-    }
   }
 
-  Future<void> _decide(DecisaoProfessor decision) async {
+  Future<void> _decidir(DecisaoProfessor decisao) async {
     final model = context.read<ProfessorViewModel>();
     if (model.selected?.id != _ficha?.id) return;
-    final observation = _obs.text.trim();
+    final observacao = _obs.text.trim();
 
-    if (decision == DecisaoProfessor.correcaoSolicitada) {
-      if (observation.isEmpty) {
-        setState(() => _obsError = 'A observação é obrigatória para devolver a ficha.');
+    if (decisao == DecisaoProfessor.correcaoSolicitada) {
+      if (observacao.isEmpty) {
+        _obsErro.value = 'Escreva o que o aluno precisa corrigir.';
         return;
       }
-      setState(() => _obsError = null);
+      _obsErro.value = null;
     } else {
-      final confirmed = await showDialog<bool>(
+      final confirmou = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Aprovar ficha?'),
-          content: const Text('A ficha será finalizada conforme as regras do sistema.'),
+          content: const Text(
+            'A ficha será finalizada conforme as regras do sistema.',
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Aprovar')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Aprovar'),
+            ),
           ],
         ),
       );
-      if (confirmed != true || !mounted) return;
+      if (confirmou != true || !mounted) return;
     }
 
-    final success = await model.decide(
-      decisao: decision,
-      observacao: observation.isEmpty ? null : observation,
+    final salvou = await model.decide(
+      decisao: decisao,
+      observacao: observacao.isEmpty ? null : observacao,
     );
-    if (!mounted) return;
-    if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(decision == DecisaoProfessor.aprovada ? 'Ficha aprovada.' : 'Correção solicitada.')),
-      );
-      Navigator.of(context).pop();
-    }
+    if (!mounted || !salvou) return;
+    showAppSnackBar(
+      context,
+      decisao == DecisaoProfessor.aprovada
+          ? 'Ficha aprovada.'
+          : 'Correção solicitada.',
+    );
+    // No celular, o painel de decisão está aberto por cima desta tela.
+    final tela = ModalRoute.of(context);
+    Navigator.of(context)
+      ..popUntil((rota) => rota == tela)
+      ..pop();
   }
 
+  void _abrirDecisao(DecisaoProfessor decisao) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => _DecisaoSheet(
+      decisao: decisao,
+      observacao: _obs,
+      erro: _obsErro,
+      onConfirmar: () => _decidir(decisao),
+    ),
+  );
+
   @override
-  Widget build(BuildContext context) {
-    final p = _P.of(context);
-    final compact = MediaQuery.sizeOf(context).width < 760;
+  Widget build(BuildContext context) => AppOpenForm(
+    enabled: _ficha?.status == 'AGUARDANDO_APROVACAO',
+    child: Scaffold(
+      appBar: context.isExpanded
+          ? const AppTopBar(
+              title: 'Revisar ficha',
+              parentTitle: 'Revisões',
+              themeButton: BotaoAlternarTema(),
+            )
+          : PageHeader(
+              title: 'Revisar ficha',
+              actions: [
+                if (!context.isCompact)
+                  const BotaoAlternarTema(color: Colors.white),
+              ],
+            ),
+      body: SafeArea(top: false, child: _corpo(context)),
+    ),
+  );
 
-    return AppOpenForm(
-      enabled: _ficha?.status == 'AGUARDANDO_APROVACAO',
-      child: Scaffold(
-        backgroundColor: p.page,
-        body: SafeArea(
-            child: Consumer<ProfessorViewModel>(builder: (context, model, _) {
-              // Outra ficha pode ter sido aberta em outro destino do menu.
-              final ficha = model.selected?.id == _ficha?.id
-                  ? model.selected
-                  : null;
-              if (ficha == null) {
-                return Center(child: Text(model.errorMessage ?? 'Ficha indisponível.', style: TextStyle(color: p.muted)));
-              }
-              final data = ficha.data;
-              final info = _Info(data);
-              final status = statusFichaLabel(ficha.status);
-              final pendente = ficha.status == 'AGUARDANDO_APROVACAO';
-              final details = model.details;
-              final sections = info.sections(details?.sinaisVitais);
-
-              return SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(compact ? 14 : 26, 14, compact ? 14 : 26, 28),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1360),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      _TopBar(
-                        p: p,
-                        compact: compact,
-                        status: switch (ficha.status) {
-                          'APROVADA' => 'APROVADA',
-                          'CORRECAO_SOLICITADA' => 'DEVOLVIDA',
-                          _ => 'PENDENTE',
-                        },
-                        onSearch: _openSearch,
-                      ),
-                      const SizedBox(height: 14),
-                      _PatientCard(p: p, info: info, onRecord: () => _openRecord(info.paciente['id'])),
-                      const SizedBox(height: 16),
-                      _TabsBar(p: p, tabs: _tabs, selected: _tab, onSelect: (i) => setState(() => _tab = i)),
-                      const SizedBox(height: 16),
-                      LayoutBuilder(builder: (context, box) {
-                        final wide = box.maxWidth >= 1100;
-                        final panel = !pendente
-                            ? _ReviewSummaryPanel(p: p, status: status, decisions: details?.decisoes)
-                            : _DecisionPanel(
-                          p: p,
-                          model: model,
-                          status: status,
-                          controller: _obs,
-                          errorText: _obsError,
-                          onApprove: () => _decide(DecisaoProfessor.aprovada),
-                          onReturn: () => _decide(DecisaoProfessor.correcaoSolicitada),
-                          onCancel: () => Navigator.of(context).maybePop(),
-                          onChanged: () {
-                            if (_obsError != null) setState(() => _obsError = null);
-                          },
-                        );
-
-                        if (_tab != 0) {
-                          final tabContent = _tab == 1
-                              ? _OdontogramCard(p: p, info: info)
-                              : _HistoryCard(p: p, history: details?.historico, decisions: details?.decisoes);
-                          return wide
-                              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: tabContent), const SizedBox(width: 16), SizedBox(width: 340, child: panel)])
-                              : Column(children: [tabContent, const SizedBox(height: 16), panel]);
-                        }
-
-                        final content = Column(children: [
-                          for (var i = 0; i < sections.length; i++)
-                            KeyedSubtree(
-                              key: _keys[i],
-                              child: _SectionCard(
-                                p: p,
-                                index: i + 1,
-                                section: sections[i],
-                                expanded: !_collapsedSections.contains(i),
-                                onToggle: () => setState(() {
-                                  if (!_collapsedSections.add(i)) _collapsedSections.remove(i);
-                                }),
-                              ),
-                            ),
-                        ]);
-
-                        if (!wide) return Column(children: [content, const SizedBox(height: 4), panel]);
-
-                        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          SizedBox(width: 250, child: _SectionsList(p: p, sections: sections, active: _activeSection, onTap: _goToSection)),
-                          const SizedBox(width: 16),
-                          Expanded(child: content),
-                          const SizedBox(width: 16),
-                          SizedBox(width: 340, child: panel),
-                        ]);
-                      }),
-                    ]),
-                  ),
-                ),
-              );
-            }),
-          ),
+  Widget _corpo(BuildContext context) {
+    final model = context.watch<ProfessorViewModel>();
+    // Outra ficha pode ter sido aberta em outro destino do menu.
+    final ficha = model.selected?.id == _ficha?.id
+        ? model.selected
+        : model.isSubmittingDecision
+        ? _ficha
+        : null;
+    if (ficha == null) {
+      return Center(
+        child: AppEmptyState(
+          icon: Icons.description_outlined,
+          title: model.errorMessage ?? 'Ficha indisponível.',
         ),
       );
+    }
+    final pendente = ficha.status == 'AGUARDANDO_APROVACAO';
+    return LayoutBuilder(
+      builder: (context, box) {
+        final comPainel = box.maxWidth >= _larguraComPainel;
+        final margem = context.isExpanded
+            ? AppSpacing.pageExpanded
+            : AppSpacing.pageCompact;
+        final resumo = _ResumoDecisao(decisoes: model.details?.decisoes);
+        final rolagem = SingleChildScrollView(
+          padding: EdgeInsets.all(margem),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: comPainel ? _larguraPainel + AppSpacing.xl : 0,
+                ),
+                child: _ficharia(
+                  ficha,
+                  model.details,
+                  topo: comPainel || pendente ? null : resumo,
+                ),
+              ),
+            ),
+          ),
+        );
+        if (!comPainel) {
+          return Column(
+            children: [
+              Expanded(child: rolagem),
+              if (pendente)
+                _BarraDecisao(
+                  ocupado: model.isSubmittingDecision,
+                  onEscolher: _abrirDecisao,
+                ),
+            ],
+          );
+        }
+        return Stack(
+          children: [
+            rolagem,
+            // Fica parado enquanto a ficha rola por baixo.
+            Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: margem),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSpacing.maxContentWidth,
+                  ),
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: SizedBox(
+                      width: _larguraPainel,
+                      child: SingleChildScrollView(
+                        primary: false,
+                        padding: EdgeInsets.symmetric(vertical: margem),
+                        child: pendente
+                            ? _PainelDecisao(
+                                observacao: _obs,
+                                erro: _obsErro,
+                                onDecidir: _decidir,
+                              )
+                            : resumo,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _ficharia(
+    ProfessorFichaModel ficha,
+    FichaDetalhesModel? details, {
+    Widget? topo,
+  }) {
+    final info = _Info(ficha.data);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CartaoPaciente(
+          info: info,
+          status: ficha.status,
+          onProntuario: () => _abrirProntuario(info.paciente['id']),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        if (topo != null) ...[topo, const SizedBox(height: AppSpacing.lg)],
+        AppTabBar(
+          controller: _tabs,
+          tabs: const [
+            AppTab('Ficha preenchida'),
+            AppTab('Odontograma'),
+            AppTab('Histórico de versões'),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        switch (_tabs.index) {
+          1 => _OdontogramaCard(info: info),
+          2 => _HistoricoCard(details: details),
+          _ => _SecoesFicha(
+            secoes: info.sections(details?.sinaisVitais),
+            keys: _keys,
+            fechadas: _fechadas,
+            onAlternar: (i) => setState(() {
+              if (!_fechadas.add(i)) _fechadas.remove(i);
+            }),
+            onIrPara: _irParaSecao,
+          ),
+        },
+      ],
+    );
   }
 }
 
@@ -269,27 +329,31 @@ class _Secao {
   final String title;
   final Map<String, dynamic> fields;
 
-  bool get filled => fields.values.any((v) => v != null && (v is! String || v.trim().isNotEmpty));
+  List<MapEntry<String, dynamic>> get preenchidos => [
+    for (final e in fields.entries)
+      if (e.value != null &&
+          (e.value is! String || (e.value as String).trim().isNotEmpty))
+        e,
+  ];
+
+  bool get filled => preenchidos.isNotEmpty;
 }
 
 class _Info {
   _Info(this.data);
   final Map<String, dynamic> data;
 
-  Map<String, dynamic> _map(Object? v) => v is Map ? Map<String, dynamic>.from(v) : const <String, dynamic>{};
+  Map<String, dynamic> _map(Object? v) =>
+      v is Map ? Map<String, dynamic>.from(v) : const <String, dynamic>{};
 
   Map<String, dynamic> get paciente => _map(data['paciente']);
-  Map<String, dynamic> get aluno => _map(data['aluno'] ?? data['aluno_responsavel']);
+  Map<String, dynamic> get aluno =>
+      _map(data['aluno'] ?? data['aluno_responsavel']);
   Map<String, dynamic> get semiologia => _map(data['semiologia']);
 
   String get nome => paciente['nome_completo']?.toString() ?? 'Paciente';
 
-  String get iniciais => nome.trim().split(RegExp(r'\s+')).take(2).map((s) => s.isEmpty ? '' : s[0].toUpperCase()).join();
-
-  String get cpf {
-    final d = (paciente['cpf']?.toString() ?? '').replaceAll(RegExp(r'\D'), '');
-    return d.length < 2 ? 'CPF não informado' : 'CPF: ***.***.***-${d.substring(d.length - 2)}';
-  }
+  String get cpf => 'CPF ${mascararCpf(paciente['cpf']?.toString())}';
 
   String get nascimentoEIdade {
     final raw = paciente['data_nascimento']?.toString();
@@ -303,22 +367,32 @@ class _Info {
   }
 
   String get sexo => switch (paciente['sexo']?.toString().toUpperCase()) {
-        'F' || 'FEMININO' => 'Feminino',
-        'M' || 'MASCULINO' => 'Masculino',
-        _ => '',
-      };
+    'F' || 'FEMININO' => 'Feminino',
+    'M' || 'MASCULINO' => 'Masculino',
+    _ => '',
+  };
 
-  String get tipo => data['tipo'] == 'SEMIOLOGIA' ? 'Semiologia' : _humanize(data['tipo']?.toString() ?? 'Ficha');
-  String get subtipo => (data['subtipo'] ?? data['procedimento'] ?? data['descricao'] ?? '').toString();
+  String get tipo => data['tipo'] == 'SEMIOLOGIA'
+      ? 'Semiologia'
+      : _humanize(data['tipo']?.toString() ?? 'Ficha');
+  String get subtipo =>
+      (data['subtipo'] ?? data['procedimento'] ?? data['descricao'] ?? '')
+          .toString();
   String get alunoNome => aluno['nome']?.toString() ?? '—';
-  String get alunoMatricula => (aluno['matricula'] ?? aluno['turma'] ?? '').toString();
+  String get alunoMatricula =>
+      (aluno['matricula'] ?? aluno['turma'] ?? '').toString();
 
   String get enviadaEm {
     final d = parseApiDate(data['enviada_em']);
     return d == null ? '—' : formatarDataHora(d);
   }
 
-  String get atendimento => (data['atendimento_codigo'] ?? (data['atendimento_id'] != null ? '#${data['atendimento_id']}' : '—')).toString();
+  String get atendimento =>
+      (data['atendimento_codigo'] ??
+              (data['atendimento_id'] != null
+                  ? '#${data['atendimento_id']}'
+                  : '—'))
+          .toString();
 
   List<_Secao> sections(List<SinaisVitaisModel>? vitals) {
     final s = semiologia;
@@ -341,12 +415,24 @@ class _Info {
         if (!known.contains(e.key)) _humanize(e.key): e.value,
     };
     return [
-      _Secao('Queixa e história atual', {'Queixa principal': s['queixa_principal'], 'História da doença atual': s['historia_doenca_atual']}),
-      _Secao('Histórico médico', {'Antecedentes familiares': s['antecedentes_familiares']}),
-      _Secao('Medicamentos e alergias', {'Medicamentos e alergias': s['medicamentos_alergias']}),
-      _Secao('Hábitos e história odontológica', {'Descrição registrada': s['habitos_historia_odontologica']}),
+      _Secao('Queixa e história atual', {
+        'Queixa principal': s['queixa_principal'],
+        'História da doença atual': s['historia_doenca_atual'],
+      }),
+      _Secao('Histórico médico', {
+        'Antecedentes familiares': s['antecedentes_familiares'],
+      }),
+      _Secao('Medicamentos e alergias', {
+        'Medicamentos e alergias': s['medicamentos_alergias'],
+      }),
+      _Secao('Hábitos e história odontológica', {
+        'Descrição registrada': s['habitos_historia_odontologica'],
+      }),
       _Secao('Exame físico e sinais vitais', _vitalFields(vitals)),
-      _Secao('Diagnóstico e plano', {'Diagnóstico': s['diagnostico'], 'Plano de tratamento': s['plano_tratamento']}),
+      _Secao('Diagnóstico e plano', {
+        'Diagnóstico': s['diagnostico'],
+        'Plano de tratamento': s['plano_tratamento'],
+      }),
       _Secao('Encaminhamento', {
         'Necessita encaminhamento': s['necessita_encaminhamento'],
         'Especialidade de destino': s['especialidade_encaminhamento_nome'],
@@ -362,9 +448,11 @@ class _Info {
 Map<String, dynamic> _vitalFields(List<SinaisVitaisModel>? records) {
   if (records == null || records.isEmpty) return const {};
   final v = records.last;
-  String? unit(num? value, String suffix) => value == null ? null : '$value $suffix';
+  String? unit(num? value, String suffix) =>
+      value == null ? null : '$value $suffix';
   return {
-    'Pressão arterial': v.pressaoSistolica == null && v.pressaoDiastolica == null
+    'Pressão arterial':
+        v.pressaoSistolica == null && v.pressaoDiastolica == null
         ? null
         : '${v.pressaoSistolica ?? '—'}/${v.pressaoDiastolica ?? '—'} mmHg',
     'Pulso': unit(v.pulso, 'bpm'),

@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/api_date.dart';
 import '../../models/atendimento_model.dart';
 import '../../models/ficha_semiologia_model.dart';
 import '../../models/usuario_model.dart';
+import '../../ui/components/components.dart';
 import '../../ui/shell/app_destinations.dart';
+import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/atendimento_view_model.dart';
 import '../../view_models/semiologia_view_model.dart';
@@ -14,48 +17,76 @@ import '../atendimentos/semiologia/formulario_semiologia_view.dart';
 import '../pacientes/cadastrar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
-// ---------------------------------------------------------------------------
-// Cores de apoio (apenas estética)
-// ---------------------------------------------------------------------------
-
-Color _heading(bool dark) => dark ? const Color(0xFFF3F6FC) : AppTheme.navy;
-Color _link(bool dark) => dark ? const Color(0xFF9DBBFF) : const Color(0xFF1D4ED8);
-Color _softFill(bool dark) => dark ? const Color(0xFF16304F) : const Color(0xFFE4ECFB);
-Color _softBox(bool dark) => dark ? const Color(0xFF12233A) : const Color(0xFFEEF3FC);
-
 class InicioAlunoView extends StatefulWidget {
-  const InicioAlunoView({
-    required this.usuario,
-    super.key,
-  });
+  const InicioAlunoView({required this.usuario, super.key});
+
   final UsuarioModel usuario;
 
   @override
   State<InicioAlunoView> createState() => _InicioAlunoViewState();
 }
 
-class _InicioAlunoViewState extends State<InicioAlunoView> with AppTabAware {
-  int _status = 0;
+class _InicioAlunoViewState extends State<InicioAlunoView>
+    with AppTabAware, SingleTickerProviderStateMixin {
+  /// Abas de status, na ordem da seção 6.16 do design system.
+  static const _abas = [
+    (
+      api: StatusFicha.rascunho,
+      status: FichaStatus.rascunho,
+      aba: 'Rascunho',
+      numero: 'Rascunhos',
+    ),
+    (
+      api: StatusFicha.aguardandoAprovacao,
+      status: FichaStatus.aguardando,
+      aba: 'Aguardando aprovação',
+      numero: 'Aguardando aprovação',
+    ),
+    (
+      api: StatusFicha.correcaoSolicitada,
+      status: FichaStatus.correcao,
+      aba: 'Correção solicitada',
+      numero: 'Correção solicitada',
+    ),
+    (
+      api: StatusFicha.aprovada,
+      status: FichaStatus.aprovada,
+      aba: 'Aprovadas',
+      numero: 'Aprovadas',
+    ),
+  ];
+
+  late final _tabs = TabController(length: _abas.length, vsync: this);
+  final _listaKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
+    _tabs.addListener(() {
+      if (!_tabs.indexIsChanging) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<AtendimentoViewModel>().loadMyAttendances();
+      if (mounted) _recarregar();
     });
   }
 
   @override
-  void onTabResumed() =>
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  void onTabResumed() => _recarregar();
+
+  Future<void> _recarregar() =>
       context.read<AtendimentoViewModel>().loadMyAttendances();
 
   void _openPatients() =>
       AppShellScope.of(context).select(AppDestination.pacientes);
 
   void _createPatient() => Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => const CadastrarPacienteView(),
-    ),
+    MaterialPageRoute<void>(builder: (_) => const CadastrarPacienteView()),
   );
 
   void _openAttendances() =>
@@ -86,9 +117,7 @@ class _InicioAlunoViewState extends State<InicioAlunoView> with AppTabAware {
     if (fichaId == null || patient == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Este atendimento ainda não tem ficha para editar.',
-          ),
+          content: Text('Este atendimento ainda não tem ficha para editar.'),
         ),
       );
       return;
@@ -118,117 +147,68 @@ class _InicioAlunoViewState extends State<InicioAlunoView> with AppTabAware {
     }
   }
 
-  void _guidance() => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Como iniciar um atendimento'),
-      content: const Text(
-        'Busque ou cadastre o paciente, abra o prontuário e inicie um novo atendimento por lá.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Entendi'),
-        ),
-      ],
-    ),
-  );
+  /// Os números do computador levam à aba do status.
+  void _abrirAba(int index) {
+    _tabs.animateTo(index);
+    Scrollable.ensureVisible(
+      _listaKey.currentContext!,
+      duration: const Duration(milliseconds: 300),
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final foreground = dark ? const Color(0xFFF3F6FC) : const Color(0xFF102B53);
-    final muted = dark ? const Color(0xFFB9C7DD) : const Color(0xFF52647E);
-    final page = dark ? const Color(0xFF071426) : const Color(0xFFF7F8FA);
-    final card = dark ? const Color(0xFF101E32) : Colors.white;
-    final line = dark ? const Color(0xFF263A56) : const Color(0xFFE1E5EB);
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 600;
-
+    final primeiroNome = widget.usuario.nome.split(' ').first;
+    final matricula = widget.usuario.matricula;
+    final linhaPerfil =
+        'Aluno(a) de Odontologia · Matrícula '
+        '${matricula?.isNotEmpty == true ? matricula : 'não informada'}';
+    final expanded = context.isExpanded, compact = context.isCompact;
+    AppSearchField busca({bool floating = false}) => AppSearchField(
+      readOnly: true,
+      floating: floating,
+      onTap: _openPatients,
+    );
     return Scaffold(
-      backgroundColor: page,
-      body: SafeArea(
-        bottom: false,
+      appBar: expanded
+          ? AppTopBar(
+              title: 'Olá, $primeiroNome!',
+              search: busca(),
+              themeButton: const BotaoAlternarTema(),
+            )
+          : compact
+          ? null
+          : PageHeader(
+              title: 'Olá, $primeiroNome!',
+              subtitle: linhaPerfil,
+              actions: const [BotaoAlternarTema(color: Colors.white)],
+            ),
+      body: SingleChildScrollView(
         child: Column(
           children: [
-            Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: _StudentHeader(
-                      usuario: widget.usuario,
-                      compact: compact,
-                      dark: dark,
-                      card: card,
-                      line: line,
-                      foreground: foreground,
-                      onSearch: _openPatients,
-                    ),
+            if (compact)
+              HeroHeader(
+                firstName: primeiroNome,
+                profileLine: linhaPerfil,
+                search: busca(floating: true),
+              ),
+            Padding(
+              padding: EdgeInsets.all(
+                expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSpacing.maxContentWidth,
                   ),
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      compact ? 14 : 28,
-                      14,
-                      compact ? 14 : 28,
-                      16,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1040),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _InfoBanner(
-                                dark: dark,
-                                foreground: foreground,
-                                muted: muted,
-                                line: line,
-                                onTap: _guidance,
-                              ),
-                              const SizedBox(height: 20),
-                              _SectionHeading(
-                                'Acesso rápido',
-                                foreground: foreground,
-                              ),
-                              const SizedBox(height: 10),
-                              _quickActions(
-                                compact,
-                                dark,
-                                foreground,
-                                muted,
-                                line,
-                                card,
-                              ),
-                              const SizedBox(height: 22),
-                              _appointmentsHeader(foreground, dark),
-                              const SizedBox(height: 10),
-                              _appointments(
-                                dark,
-                                foreground,
-                                muted,
-                                line,
-                                card,
-                              ),
-                              const SizedBox(height: 10),
-                              _seeAllBar(dark),
-                              const SizedBox(height: 16),
-                              _summary(dark, foreground, muted, line),
-                              const SizedBox(height: 12),
-                              _HelpCard(
-                                dark: dark,
-                                foreground: foreground,
-                                muted: muted,
-                                line: line,
-                                onTap: _guidance,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                  child: _conteudo(
+                    context.watch<AtendimentoViewModel>(),
+                    linhaPerfil,
+                    busca,
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -237,1053 +217,199 @@ class _InicioAlunoViewState extends State<InicioAlunoView> with AppTabAware {
     );
   }
 
-  Widget _quickActions(
-    bool compact,
-    bool dark,
-    Color fg,
-    Color muted,
-    Color line,
-    Color card,
+  Widget _conteudo(
+    AtendimentoViewModel model,
+    String linhaPerfil,
+    Widget Function() busca,
   ) {
-    final items = [
-      (
-        Icons.search,
-        'Buscar paciente',
-        'Consultar prontuário de um paciente',
-        _openPatients,
-      ),
-      (
-        Icons.person_add_alt_1_outlined,
-        'Cadastrar novo paciente',
-        'Adicionar paciente ao sistema',
-        _createPatient,
-      ),
-      (
-        Icons.medical_services_outlined,
-        'Novo atendimento',
-        'Iniciar atendimento para um paciente',
-        _openPatients,
-      ),
-      (
-        Icons.assignment_outlined,
-        'Minhas fichas',
-        'Rascunhos e correções',
-        _openAttendances,
-      ),
-    ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final count = constraints.maxWidth > 760 ? 4 : 2;
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: items.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: count,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            mainAxisExtent: 96,
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (context.isExpanded) ...[
+          Text(
+            linhaPerfil,
+            style: text.bodyMedium!.copyWith(
+              color: context.brand.textSecondary,
+            ),
           ),
-          itemBuilder: (context, index) {
-            final item = items[index];
-            return _QuickAction(
-              icon: item.$1,
-              title: item.$2,
-              subtitle: item.$3,
-              onTap: item.$4,
-              dark: dark,
-              foreground: fg,
-              muted: muted,
-              line: line,
-              card: card,
-            );
-          },
-        );
-      },
+          const SizedBox(height: AppSpacing.lg),
+          _numeros(model),
+          const SizedBox(height: AppSpacing.xl),
+        ] else if (!context.isCompact) ...[
+          busca(),
+          const SizedBox(height: AppSpacing.xl),
+        ],
+        const AppNotice(
+          title: 'Encontre o paciente primeiro',
+          message:
+              'Para iniciar um atendimento ou preencher uma ficha de Semiologia, busque o paciente ou cadastre um novo.',
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        Text('Acesso rápido', style: text.titleLarge),
+        const SizedBox(height: AppSpacing.md),
+        _acessoRapido(),
+        const SizedBox(height: AppSpacing.xl),
+        KeyedSubtree(key: _listaKey, child: _atendimentos(model)),
+      ],
     );
   }
 
-  Widget _appointmentsHeader(Color fg, bool dark) => Row(
+  Widget _numeros(AtendimentoViewModel model) {
+    final semDados =
+        model.myAttendances.isEmpty &&
+        (model.isLoadingMine || model.myAttendancesError != null);
+    return AppCardGrid(
+      children: [
+        for (final (i, aba) in _abas.indexed)
+          AppKpiCard.status(
+            status: aba.status,
+            value: semDados ? '—' : '${model.countForStatus(aba.api)}',
+            label: aba.numero,
+            onTap: () => _abrirAba(i),
+          ),
+      ],
+    );
+  }
+
+  Widget _acessoRapido() => AppCardGrid(
     children: [
-      Expanded(child: _SectionHeading('Meus atendimentos', foreground: fg)),
-      TextButton(
-        onPressed: _openAttendances,
-        style: TextButton.styleFrom(
-          foregroundColor: _link(dark),
-          padding: const EdgeInsets.only(left: 8, right: 0),
-        ),
-        child: const Text(
-          'Ver todos',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-        ),
+      AppQuickAction(
+        icon: Icons.search,
+        title: 'Buscar paciente',
+        description: 'Consultar prontuário de um paciente',
+        onTap: _openPatients,
       ),
-      Icon(Icons.chevron_right, color: _link(dark)),
+      AppQuickAction(
+        icon: Icons.person_add_alt_1_outlined,
+        title: 'Cadastrar novo paciente',
+        description: 'Adicionar paciente ao sistema',
+        onTap: _createPatient,
+      ),
+      AppQuickAction(
+        icon: Icons.medical_services_outlined,
+        title: 'Novo atendimento',
+        description: 'Iniciar atendimento para um paciente',
+        onTap: _openPatients,
+      ),
+      AppQuickAction(
+        icon: Icons.assignment_outlined,
+        title: 'Minhas fichas',
+        description: 'Rascunhos e correções',
+        onTap: _openAttendances,
+      ),
     ],
   );
 
-  /// Abas de status (mesma lógica dos antigos chips de filtro).
-  Widget _statusTabs(bool dark, Color fg, Color muted) {
-    const labels = [
-      'Rascunhos',
-      'Aguardando aprovação',
-      'Correção solicitada',
-      'Aprovados',
-    ];
-    const statuses = [
-      StatusFicha.rascunho,
-      StatusFicha.aguardandoAprovacao,
-      StatusFicha.correcaoSolicitada,
-      StatusFicha.aprovada,
-    ];
-    const countColors = [
-      Color(0xFF1D4ED8),
-      Color(0xFFDB8A00),
-      Color(0xFFD92332),
-      Color(0xFF16813A),
-    ];
-    return Consumer<AtendimentoViewModel>(
-      builder: (context, model, _) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              InkWell(
-                onTap: () => setState(() => _status = i),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: _status == i ? AppTheme.gold : Colors.transparent,
-                        width: 3,
-                      ),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        labels[i],
-                        style: TextStyle(
-                          color: _status == i ? _heading(dark) : muted,
-                          fontSize: 13,
-                          fontWeight: _status == i ? FontWeight.w800 : FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        constraints: const BoxConstraints(minWidth: 24),
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: _status == i
-                              ? countColors[i]
-                              : countColors[i].withValues(alpha: dark ? .22 : .14),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '${model.countForStatus(statuses[i])}',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: _status == i ? Colors.white : countColors[i],
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+  Widget _atendimentos(AtendimentoViewModel model) {
+    final aba = _abas[_tabs.index];
+    final itens = model.myAttendances
+        .where((item) => item.status == aba.api)
+        .take(5)
+        .toList();
+    final erro = model.isLoadingMine ? null : model.myAttendancesError;
+    final conteudo = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTabBar(
+          controller: _tabs,
+          tabs: [
+            for (final a in _abas)
+              AppTab.status(
+                a.aba,
+                a.status,
+                count: model.countForStatus(a.api),
               ),
           ],
         ),
-      ),
+        if (erro != null)
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: AppErrorState(title: erro, onRetry: _recarregar),
+          ),
+        if (model.isLoadingMine && itens.isEmpty)
+          const AppListSkeleton(itemCount: 2)
+        else if (itens.isNotEmpty)
+          _lista(itens, aba.status)
+        else if (erro == null)
+          const AppEmptyState(
+            icon: Icons.assignment_outlined,
+            title: 'Nenhum atendimento nesta etapa.',
+          ),
+      ],
+    );
+    return AppCard(
+      title: 'Meus atendimentos',
+      onAction: _openAttendances,
+      padding: EdgeInsets.zero,
+      child: conteudo,
     );
   }
 
-  Widget _appointments(
-    bool dark,
-    Color fg,
-    Color muted,
-    Color line,
-    Color card,
-  ) {
-    const statuses = [
-      StatusFicha.rascunho,
-      StatusFicha.aguardandoAprovacao,
-      StatusFicha.correcaoSolicitada,
-      StatusFicha.aprovada,
-    ];
-    return Consumer<AtendimentoViewModel>(
-      builder: (context, model, _) {
-        final records = model.myAttendances
-            .where((item) => item.status == statuses[_status])
-            .take(2)
-            .toList();
-        return Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: card,
-            border: Border.all(color: line),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: dark
-                ? null
-                : [
-                    BoxShadow(
-                      color: const Color(0xFF102B53).withValues(alpha: .04),
-                      blurRadius: 12,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-          ),
-          child: Column(
-            children: [
-              _statusTabs(dark, fg, muted),
-              Divider(height: 1, color: line),
-              if (model.isLoadingMine && records.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: LinearProgressIndicator(),
-                ),
-              if (model.myAttendancesError != null &&
-                  model.myAttendances.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    model.myAttendancesError!,
-                    style: TextStyle(color: muted),
-                  ),
-                ),
-              if (!model.isLoadingMine &&
-                  model.myAttendancesError == null &&
-                  records.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    'Nenhum atendimento nesta etapa.',
-                    style: TextStyle(color: muted),
-                  ),
-                ),
-              for (var i = 0; i < records.length; i++) ...[
-                _AppointmentRow(
-                  item: records[i],
-                  dark: dark,
-                  foreground: fg,
-                  muted: muted,
-                  onTap: () => _openPatientRecord(records[i]),
-                  onEdit: () => _editFromHome(records[i]),
-                ),
-                if (i < records.length - 1) Divider(height: 1, color: line),
-              ],
-            ],
-          ),
-        );
-      },
-    );
+  static String _nome(MeuAtendimentoModel item) =>
+      item.paciente?.nomeCompleto ?? 'Atendimento #${item.atendimento.id}';
+
+  static String _tipo(MeuAtendimentoModel item) =>
+      item.atendimento.especialidadeNome ?? 'Atendimento';
+
+  static String _data(MeuAtendimentoModel item) {
+    final data = item.atendimento.iniciadoEm;
+    return data == null
+        ? 'Data não informada'
+        : formatarDataHora(data.toLocal()).replaceFirst(' ', ' · ');
   }
 
-  Widget _seeAllBar(bool dark) => Material(
-    color: _softFill(dark),
-    borderRadius: BorderRadius.circular(12),
-    child: InkWell(
-      onTap: _openAttendances,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'Ver todos os meus atendimentos',
-              style: TextStyle(
-                color: _link(dark),
-                fontWeight: FontWeight.w800,
-                fontSize: 14.5,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Icon(Icons.chevron_right, color: _link(dark), size: 22),
-          ],
-        ),
-      ),
-    ),
-  );
+  Widget? _editar(MeuAtendimentoModel item) =>
+      item.status == StatusFicha.rascunho ||
+          item.status == StatusFicha.correcaoSolicitada
+      ? IconButton(
+          tooltip: 'Editar ficha',
+          onPressed: () => _editFromHome(item),
+          icon: const Icon(Icons.edit_outlined, size: 20),
+        )
+      : null;
 
-  Widget _summary(
-    bool dark,
-    Color fg,
-    Color muted,
-    Color line,
-  ) => Consumer<AtendimentoViewModel>(
-    builder: (context, model, _) => Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF0C1A2D) : Colors.white,
-        border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: dark
-            ? null
-            : [
-                BoxShadow(
-                  color: const Color(0xFF102B53).withValues(alpha: .04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Resumo dos meus atendimentos',
-                  style: TextStyle(
-                    color: _heading(dark),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              Text(
-                'Período: Este mês',
-                style: TextStyle(color: muted, fontSize: 12),
-              ),
-            ],
+  Widget _lista(List<MeuAtendimentoModel> itens, FichaStatus status) =>
+      AppDataTable<MeuAtendimentoModel>(
+        items: itens,
+        minTableWidth: 720,
+        embedded: true,
+        onRowTap: _openPatientRecord,
+        columns: [
+          AppDataColumn(
+            label: 'Paciente',
+            flex: 4,
+            cell: (_, item) => AppNameCell(_nome(item)),
           ),
-          const SizedBox(height: 12),
-          IntrinsicHeight(
-            child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _SummaryTile(
-                icon: Icons.description_outlined,
-                count: '${model.countThisMonth(StatusFicha.rascunho)}',
-                label: 'Rascunhos',
-                color: dark ? const Color(0xFF082B58) : const Color(0xFFE4ECFB),
-                accent: dark ? const Color(0xFF9DBBFF) : const Color(0xFF1D4ED8),
-              ),
-              _SummaryTile(
-                icon: Icons.access_time,
-                count:
-                    '${model.countThisMonth(StatusFicha.aguardandoAprovacao)}',
-                label: 'Aguardando aprovação',
-                color: dark ? const Color(0xFF45380A) : const Color(0xFFFFF3E0),
-                accent: const Color(0xFFEB9B00),
-              ),
-              _SummaryTile(
-                icon: Icons.reply,
-                count:
-                    '${model.countThisMonth(StatusFicha.correcaoSolicitada)}',
-                label: 'Correção solicitada',
-                color: dark ? const Color(0xFF44171D) : const Color(0xFFFFEEEE),
-                accent: const Color(0xFFD92332),
-              ),
-              _SummaryTile(
-                icon: Icons.check_circle_outline,
-                count: '${model.countThisMonth(StatusFicha.aprovada)}',
-                label: 'Aprovados',
-                color: dark ? const Color(0xFF103C2C) : const Color(0xFFE6F4EA),
-                accent: const Color(0xFF16813A),
-              ),
-            ],
+          AppDataColumn(
+            label: 'Tipo de ficha',
+            flex: 3,
+            cell: (_, item) => Text(_tipo(item)),
           ),
+          AppDataColumn(
+            label: 'Data',
+            flex: 3,
+            cell: (_, item) => Text(_data(item)),
+          ),
+          AppDataColumn(
+            label: 'Status',
+            flex: 4,
+            cell: (_, _) => AppStatusChip(status),
+          ),
+          AppDataColumn(
+            label: 'Ação',
+            flex: 2,
+            alignEnd: true,
+            cell: (_, item) => _editar(item) ?? const SizedBox.shrink(),
           ),
         ],
-      ),
-    ),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Cabeçalho azul arredondado, logo e busca sobreposta
-// ---------------------------------------------------------------------------
-
-class _StudentHeader extends StatelessWidget {
-  const _StudentHeader({
-    required this.usuario,
-    required this.compact,
-    required this.dark,
-    required this.card,
-    required this.line,
-    required this.foreground,
-    required this.onSearch,
-  });
-  final UsuarioModel usuario;
-  final bool compact;
-  final bool dark;
-  final Color card;
-  final Color line;
-  final Color foreground;
-  final VoidCallback onSearch;
-
-  @override
-  Widget build(BuildContext context) {
-    final horizontal = compact ? 16.0 : 34.0;
-    return SizedBox(
-      height: compact ? 232 : 278,
-      child: Stack(
-        children: [
-          // Fundo azul com cantos inferiores arredondados
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 30,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(30),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.asset(
-                    'assets/images/brand_background.png',
-                    fit: BoxFit.cover,
-                    alignment: Alignment.center,
-                  ),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF05285A)
-                          .withValues(alpha: dark ? .78 : .74),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Logo da Uninassau Odontologia
-          Positioned(
-            top: 44,
-            right: compact ? 16 : 60,
-            child: IgnorePointer(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: compact ? 150 : 220,
-                  maxHeight: compact ? 104 : 150,
-                ),
-                child: Image.asset(
-                  'assets/images/uninassau_odontologia_logo.png',
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ),
-          const Positioned(
-            top: 3,
-            right: 5,
-            child: BotaoAlternarTema(color: Colors.white),
-          ),
-          Positioned(
-            left: horizontal,
-            right: 16,
-            top: 58,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Olá, ${usuario.nome.split(' ').first}!',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: compact ? 31 : 40,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.6,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Aluno(a) de Odontologia',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .95),
-                    fontSize: compact ? 15 : 20,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Matrícula: ${usuario.matricula?.isNotEmpty == true ? usuario.matricula : 'não informada'}',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .95),
-                    fontSize: compact ? 14 : 19,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Busca sobreposta ao fundo azul
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1040),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 28),
-                  child: _SearchBanner(
-                    dark: dark,
-                    foreground: foreground,
-                    card: card,
-                    line: line,
-                    onTap: onSearch,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SearchBanner extends StatelessWidget {
-  const _SearchBanner({
-    required this.dark,
-    required this.foreground,
-    required this.card,
-    required this.line,
-    required this.onTap,
-  });
-  final bool dark;
-  final Color foreground;
-  final Color card;
-  final Color line;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: card,
-    elevation: 0,
-    borderRadius: BorderRadius.circular(16),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-        decoration: BoxDecoration(
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: dark
-              ? null
-              : [
-                  BoxShadow(
-                    color: const Color(0xFF102B53).withValues(alpha: .08),
-                    blurRadius: 14,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
+        listItemBuilder: (_, item) => AppListItem(
+          title: _nome(item),
+          line1: _tipo(item),
+          line2: _data(item),
+          status: status,
+          action: _editar(item),
+          onTap: () => _openPatientRecord(item),
         ),
-        child: Row(
-          children: [
-            Icon(Icons.search, color: _link(dark), size: 24),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Buscar paciente por nome, CPF ou código do prontuário',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: foreground.withValues(alpha: .75),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _InfoBanner extends StatelessWidget {
-  const _InfoBanner({
-    required this.dark,
-    required this.foreground,
-    required this.muted,
-    required this.line,
-    required this.onTap,
-  });
-  final bool dark;
-  final Color foreground;
-  final Color muted;
-  final Color line;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: _softBox(dark),
-    borderRadius: BorderRadius.circular(14),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 4, color: AppTheme.gold),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.info_outline, color: _link(dark), size: 26),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Encontre o paciente primeiro',
-                              style: TextStyle(
-                                color: _link(dark),
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Para iniciar um atendimento ou preencher uma ficha de Semiologia, busque o paciente ou cadastre um novo.',
-                              style: TextStyle(
-                                color: muted,
-                                fontSize: 12.5,
-                                height: 1.35,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: _link(dark)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.text, {required this.foreground});
-  final String text;
-  final Color foreground;
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Text(
-      text,
-      style: TextStyle(
-        color: _heading(dark),
-        fontSize: 20,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -.4,
-      ),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    required this.dark,
-    required this.foreground,
-    required this.muted,
-    required this.line,
-    required this.card,
-  });
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final bool dark;
-  final Color foreground;
-  final Color muted;
-  final Color line;
-  final Color card;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: dark ? const Color(0xFF111F34) : card,
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: dark
-              ? null
-              : [
-                  BoxShadow(
-                    color: const Color(0xFF102B53).withValues(alpha: .035),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: _softFill(dark),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: 26,
-                color: dark ? AppTheme.gold : AppTheme.navy,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _heading(dark),
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: muted, fontSize: 11.5, height: 1.2),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _AppointmentRow extends StatelessWidget {
-  const _AppointmentRow({
-    required this.item,
-    required this.dark,
-    required this.foreground,
-    required this.muted,
-    required this.onTap,
-    required this.onEdit,
-  });
-  final MeuAtendimentoModel item;
-  final bool dark;
-  final Color foreground;
-  final Color muted;
-  final VoidCallback onTap;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final patient = item.paciente;
-    final name = patient?.nomeCompleto ?? 'Atendimento #${item.atendimento.id}';
-    final parts = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .take(2);
-    final initials = parts.map((part) => part[0].toUpperCase()).join();
-    final status = item.status;
-    final editable =
-        status == StatusFicha.rascunho ||
-        status == StatusFicha.correcaoSolicitada;
-    final accent = dark ? AppTheme.gold : AppTheme.navy;
-    final statusColor = dark && status == StatusFicha.rascunho
-        ? AppTheme.gold
-        : _homeStatusColor(status);
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: _softFill(dark),
-              foregroundColor: dark ? const Color(0xFFD5E5FF) : AppTheme.navy,
-              child: Text(
-                initials.isEmpty ? '?' : initials,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 19,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    style: TextStyle(
-                      color: _heading(dark),
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: 13,
-                        color: accent,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          _attendanceDate(item.atendimento.iniciadoEm),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: muted, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Container(
-                        width: 9,
-                        height: 9,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF1D4ED8),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          item.atendimento.especialidadeNome ?? 'Atendimento',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: foreground,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: dark ? .18 : .1),
-                    border: Border.all(
-                      color: statusColor.withValues(alpha: .35),
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Text(
-                    _homeStatusLabel(status),
-                    style: TextStyle(
-                      color: statusColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (editable)
-                  IconButton(
-                    tooltip: 'Editar ficha',
-                    onPressed: onEdit,
-                    icon: Icon(Icons.edit_outlined, color: accent, size: 18),
-                    visualDensity: VisualDensity.compact,
-                  ),
-              ],
-            ),
-            Icon(Icons.chevron_right, color: _heading(dark)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-String _homeStatusLabel(StatusFicha? status) => switch (status) {
-  StatusFicha.rascunho => 'Rascunho',
-  StatusFicha.aguardandoAprovacao => 'Aguardando',
-  StatusFicha.correcaoSolicitada => 'Correção',
-  StatusFicha.aprovada => 'Aprovado',
-  null => 'Sem ficha',
-};
-
-Color _homeStatusColor(StatusFicha? status) => switch (status) {
-  StatusFicha.rascunho => const Color(0xFF1D4ED8),
-  StatusFicha.aguardandoAprovacao => const Color(0xFFDB8A00),
-  StatusFicha.correcaoSolicitada => const Color(0xFFD92332),
-  StatusFicha.aprovada => const Color(0xFF16813A),
-  null => const Color(0xFF7C8798),
-};
-
-String _attendanceDate(DateTime? value) {
-  if (value == null) return 'Data não informada';
-  final date = value.toLocal();
-  return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year} · ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-}
-
-class _SummaryTile extends StatelessWidget {
-  const _SummaryTile({
-    required this.icon,
-    required this.count,
-    required this.label,
-    required this.color,
-    required this.accent,
-  });
-  final IconData icon;
-  final String count;
-  final String label;
-  final Color color;
-  final Color accent;
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: Container(
-      margin: const EdgeInsets.symmetric(horizontal: 3),
-      padding: const EdgeInsets.fromLTRB(8, 10, 6, 10),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: accent, size: 22),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  count,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    height: 1,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            maxLines: 2,
-            style: TextStyle(
-              color: accent,
-              fontSize: 11,
-              height: 1.15,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _HelpCard extends StatelessWidget {
-  const _HelpCard({
-    required this.dark,
-    required this.foreground,
-    required this.muted,
-    required this.line,
-    required this.onTap,
-  });
-  final bool dark;
-  final Color foreground;
-  final Color muted;
-  final Color line;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: dark ? const Color(0xFF0F1D31) : Colors.white,
-    borderRadius: BorderRadius.circular(14),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          border: Border.all(color: line),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.support_agent,
-              color: dark ? const Color(0xFFD6E4FA) : AppTheme.navy,
-              size: 30,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Precisa de ajuda?',
-                    style: TextStyle(
-                      color: _heading(dark),
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Veja como iniciar um atendimento pelo prontuário do paciente.',
-                    style: TextStyle(color: muted, fontSize: 12, height: 1.25),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right,
-              color: dark ? const Color(0xFFD6E4FA) : AppTheme.navy,
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+      );
 }

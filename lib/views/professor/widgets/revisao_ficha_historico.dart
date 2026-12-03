@@ -1,199 +1,146 @@
 part of '../revisar_fichas_view.dart';
 
-/// Cartão base das abas e do painel de leitura da revisão.
-class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({
-    required this.p,
-    required this.title,
-    required this.children,
-  });
+class _OdontogramaCard extends StatelessWidget {
+  const _OdontogramaCard({required this.info});
 
-  final _P p;
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: p.card,
-      border: Border.all(color: p.line),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
-            fontWeight: FontWeight.w800,
-            fontSize: 16,
-          ),
-        ),
-        const SizedBox(height: 12),
-        ...children,
-      ],
-    ),
-  );
-}
-
-class _OdontogramCard extends StatelessWidget {
-  const _OdontogramCard({required this.p, required this.info});
-
-  final _P p;
   final _Info info;
 
   @override
   Widget build(BuildContext context) {
     final prontuarioId = info.paciente['prontuario_id'];
-    return _ReviewCard(
-      p: p,
+    return AppCard(
       title: 'Odontograma',
-      children: [
-        Text(
-          prontuarioId is int
-              ? 'Consulte o mapa odontológico e os registros do prontuário.'
-              : 'Esta ficha não informa o prontuário do paciente.',
-          style: TextStyle(color: p.muted),
-        ),
-        if (prontuarioId is int) ...[
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => OdontogramaView(
-                  prontuarioId: prontuarioId,
-                  pacienteNome: info.nome,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _TextoApoio(
+            prontuarioId is int
+                ? 'Consulte o mapa odontológico e os registros do prontuário.'
+                : 'Esta ficha não informa o prontuário do paciente.',
+          ),
+          if (prontuarioId is int) ...[
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton.tonal(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => OdontogramaView(
+                    prontuarioId: prontuarioId,
+                    pacienteNome: info.nome,
+                  ),
                 ),
               ),
+              child: const Text('Abrir odontograma'),
             ),
-            icon: const Icon(Icons.grid_view_rounded),
-            label: const Text('Abrir odontograma'),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
 
 /// Mudanças de status da ficha, com as observações de cada decisão.
-class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({
-    required this.p,
-    required this.history,
-    required this.decisions,
-  });
+class _HistoricoCard extends StatelessWidget {
+  const _HistoricoCard({required this.details});
 
-  final _P p;
-  final List<HistoricoFichaModel>? history;
-  final List<DecisaoRegistradaModel>? decisions;
+  final FichaDetalhesModel? details;
 
   @override
   Widget build(BuildContext context) {
-    final entries = history;
-    return _ReviewCard(
-      p: p,
+    final historico = details?.historico;
+    if (details == null) return const AppListSkeleton(itemCount: 2);
+    return AppCard(
       title: 'Histórico da ficha',
-      children: [
-        if (entries == null)
-          Text('Histórico indisponível no momento.', style: TextStyle(color: p.muted))
-        else if (entries.isEmpty)
-          Text('Nenhuma movimentação registrada.', style: TextStyle(color: p.muted))
-        else
-          for (final entry in entries.reversed)
-            _TimelineEntry(
-              p: p,
-              title: statusFichaLabel(entry.statusNovo),
-              author: entry.usuarioNome,
-              date: entry.criadoEm,
-            ),
-        for (final decision in decisions ?? const <DecisaoRegistradaModel>[])
-          if (decision.observacao?.isNotEmpty == true)
-            _TimelineEntry(
-              p: p,
-              title: 'Observação: ${decision.observacao}',
-              author: decision.professorNome,
-              date: decision.criadoEm,
-            ),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.lg,
+        children: [
+          if (historico == null)
+            const _TextoApoio('Histórico indisponível no momento.')
+          else if (historico.isEmpty)
+            const _TextoApoio('Nenhuma movimentação registrada.')
+          else
+            for (final item in historico.reversed)
+              _Movimentacao(
+                titulo: statusFichaLabel(item.statusNovo),
+                autor: item.usuarioNome,
+                data: item.criadoEm,
+              ),
+          for (final decisao
+              in details?.decisoes ?? const <DecisaoRegistradaModel>[])
+            if (decisao.observacao?.isNotEmpty == true)
+              _Movimentacao(
+                titulo: 'Comentário: ${decisao.observacao}',
+                autor: decisao.professorNome,
+                data: decisao.criadoEm,
+              ),
+        ],
+      ),
     );
   }
 }
 
-class _TimelineEntry extends StatelessWidget {
-  const _TimelineEntry({
-    required this.p,
-    required this.title,
-    this.author,
-    this.date,
-  });
+/// Última decisão, nas fichas que só podem ser lidas.
+class _ResumoDecisao extends StatelessWidget {
+  const _ResumoDecisao({required this.decisoes});
 
-  final _P p;
-  final String title;
-  final String? author;
-  final DateTime? date;
+  final List<DecisaoRegistradaModel>? decisoes;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Column(
+  Widget build(BuildContext context) {
+    final ultima = decisoes?.lastOrNull;
+    return AppCard(
+      title: 'Última decisão',
+      child: ultima == null
+          ? const _TextoApoio('Nenhuma decisão para exibir.')
+          : _Movimentacao(
+              titulo: ultima.observacao?.isNotEmpty == true
+                  ? ultima.observacao!
+                  : statusFichaLabel(ultima.decisao),
+              autor: ultima.professorNome,
+              data: ultima.criadoEm,
+            ),
+    );
+  }
+}
+
+class _Movimentacao extends StatelessWidget {
+  const _Movimentacao({required this.titulo, this.autor, this.data});
+
+  final String titulo;
+  final String? autor;
+  final DateTime? data;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final rodape = [
+      ?autor,
+      if (data != null) formatarDataHora(data!),
+    ].join(' · ');
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
-            fontWeight: FontWeight.w600,
+        Text(titulo, style: text.bodyLarge),
+        if (rodape.isNotEmpty)
+          Text(
+            rodape,
+            style: text.bodySmall!.copyWith(color: context.brand.textSecondary),
           ),
-        ),
-        Text(
-          [?author, if (date != null) formatarDataHora(date!)].join(' · '),
-          style: TextStyle(color: p.muted, fontSize: 12),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Painel de leitura para fichas que não estão aguardando decisão.
-class _ReviewSummaryPanel extends StatelessWidget {
-  const _ReviewSummaryPanel({
-    required this.p,
-    required this.status,
-    required this.decisions,
-  });
-
-  final _P p;
-  final String status;
-  final List<DecisaoRegistradaModel>? decisions;
-
-  @override
-  Widget build(BuildContext context) {
-    final last = decisions == null || decisions!.isEmpty
-        ? null
-        : decisions!.last;
-    return _ReviewCard(
-      p: p,
-      title: 'Status da ficha: $status',
-      children: [
-        if (last == null)
-          Text('Nenhuma decisão para exibir.', style: TextStyle(color: p.muted))
-        else
-          _TimelineEntry(
-            p: p,
-            title: last.observacao?.isNotEmpty == true
-                ? last.observacao!
-                : statusFichaLabel(last.decisao),
-            author: last.professorNome,
-            date: last.criadoEm,
-          ),
-        OutlinedButton(
-          onPressed: () => Navigator.of(context).maybePop(),
-          child: const Text('Voltar'),
-        ),
       ],
     );
   }
+}
+
+class _TextoApoio extends StatelessWidget {
+  const _TextoApoio(this.texto);
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    texto,
+    style: Theme.of(
+      context,
+    ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary),
+  );
 }

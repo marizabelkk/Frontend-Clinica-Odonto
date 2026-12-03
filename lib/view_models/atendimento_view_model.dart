@@ -46,17 +46,6 @@ class AtendimentoViewModel extends ChangeNotifier {
   int countForStatus(StatusFicha status) =>
       _myAttendances.where((item) => item.status == status).length;
 
-  int countThisMonth(StatusFicha status) {
-    final now = DateTime.now();
-    return _myAttendances.where((item) {
-      final started = item.atendimento.iniciadoEm?.toLocal();
-      return item.status == status &&
-          started != null &&
-          started.year == now.year &&
-          started.month == now.month;
-    }).length;
-  }
-
   Future<void> loadMyAttendances() async {
     _isLoadingMine = true;
     _myAttendancesError = null;

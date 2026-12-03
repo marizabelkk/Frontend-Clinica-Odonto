@@ -120,10 +120,11 @@ class ProfessorViewModel extends ChangeNotifier {
   Future<bool> loadFicha(int id) async {
     _isLoading = true;
     _errorMessage = null;
-    _details = null;
     notifyListeners();
     try {
       _selected = await repository.getFicha(id);
+      // Só aqui: se falhar, a ficha já aberta mantém os seus detalhes.
+      _details = null;
       return true;
     } catch (error) {
       _errorMessage = ProfessorRepository.userMessageFor(error);
@@ -170,12 +171,6 @@ class ProfessorViewModel extends ChangeNotifier {
   }
 
   void clearError() {
-    _errorMessage = null;
-    notifyListeners();
-  }
-
-  void clearSelection() {
-    _selected = null;
     _errorMessage = null;
     notifyListeners();
   }

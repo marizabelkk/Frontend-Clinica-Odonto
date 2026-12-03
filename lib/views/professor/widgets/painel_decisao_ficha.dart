@@ -1,135 +1,268 @@
 part of '../revisar_fichas_view.dart';
 
-// Painel de decisão
-// ---------------------------------------------------------------------------
-
-class _DecisionPanel extends StatelessWidget {
-  const _DecisionPanel({
-    required this.p,
-    required this.model,
-    required this.status,
-    required this.controller,
-    required this.errorText,
-    required this.onApprove,
-    required this.onReturn,
-    required this.onCancel,
-    required this.onChanged,
+/// Painel de decisão do computador.
+class _PainelDecisao extends StatelessWidget {
+  const _PainelDecisao({
+    required this.observacao,
+    required this.erro,
+    required this.onDecidir,
   });
-  final _P p;
-  final ProfessorViewModel model;
-  final String status;
-  final TextEditingController controller;
-  final String? errorText;
-  final VoidCallback onApprove, onReturn, onCancel, onChanged;
+
+  final TextEditingController observacao;
+  final ValueNotifier<String?> erro;
+  final ValueChanged<DecisaoProfessor> onDecidir;
 
   @override
   Widget build(BuildContext context) {
-    final fg = Theme.of(context).colorScheme.onSurface;
-    final busy = model.isSubmittingDecision;
-    const amber = Color(0xFFD97706);
+    final ocupado = context.watch<ProfessorViewModel>().isSubmittingDecision;
+    return AppCard(
+      title: 'Decisão',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Dicas(),
+          const SizedBox(height: AppSpacing.md),
+          _CampoObservacao(
+            controller: observacao,
+            erro: erro,
+            label: 'Comentário para o aluno',
+            helper: 'Obrigatório para solicitar correção.',
+          ),
+          const _ErroDecisao(),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            onPressed: ocupado
+                ? null
+                : () => onDecidir(DecisaoProfessor.aprovada),
+            child: ocupado ? const _Enviando() : const Text('Aprovar'),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton(
+            onPressed: ocupado
+                ? null
+                : () => onDecidir(DecisaoProfessor.correcaoSolicitada),
+            child: const Text('Solicitar correção'),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          const _AvisoAprovacao(),
+        ],
+      ),
+    );
+  }
+}
 
+/// Botões fixos no rodapé, nas telas sem espaço para o painel.
+class _BarraDecisao extends StatelessWidget {
+  const _BarraDecisao({required this.ocupado, required this.onEscolher});
+
+  final bool ocupado;
+  final ValueChanged<DecisaoProfessor> onEscolher;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const padding = EdgeInsets.symmetric(horizontal: AppSpacing.sm);
     return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: p.card, border: Border.all(color: p.line), borderRadius: BorderRadius.circular(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(child: Text('Status da ficha', style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 16))),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(color: p.yellowSoft, borderRadius: BorderRadius.circular(8)),
-            child: Text(status, style: TextStyle(color: p.dark ? AppTheme.gold : const Color(0xFF8A5A00), fontSize: 11, fontWeight: FontWeight.w700)),
-          ),
-        ]),
-        const SizedBox(height: 10),
-        Text('Revise todas as informações e decida se a ficha pode ser aprovada ou se precisa de correções.', style: TextStyle(color: p.muted, fontSize: 13, height: 1.4)),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: p.soft, border: Border.all(color: p.line), borderRadius: BorderRadius.circular(10)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(Icons.info_outline, size: 20, color: p.title),
-              const SizedBox(width: 8),
-              Expanded(child: Text('Dicas para revisão', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.title, fontWeight: FontWeight.w700))),
-            ]),
-            const SizedBox(height: 8),
-            for (final tip in const [
-              'Verifique se todas as seções foram preenchidas corretamente',
-              'Confira a coerência das informações',
-              'Avalie o diagnóstico e plano propostos',
-              'Deixe observações claras ao solicitar correções',
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('•  ', style: TextStyle(color: p.muted)),
-                  Expanded(child: Text(tip, style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.35))),
-                ]),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(padding: padding),
+              onPressed: ocupado
+                  ? null
+                  : () => onEscolher(DecisaoProfessor.correcaoSolicitada),
+              child: const Text(
+                'Solicitar correção',
+                textAlign: TextAlign.center,
               ),
-          ]),
-        ),
-        const SizedBox(height: 18),
-        Text.rich(TextSpan(children: [
-          TextSpan(text: 'Observações para o aluno ', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13)),
-          TextSpan(text: '(obrigatória ao devolver)', style: TextStyle(color: p.muted, fontSize: 12)),
-        ])),
-        const SizedBox(height: 8),
-        TextField(
-          controller: controller,
-          minLines: 3,
-          maxLines: 5,
-          maxLength: 1000,
-          onChanged: (_) => onChanged(),
-          decoration: InputDecoration(
-            hintText: 'Escreva suas observações e orientações para o aluno...',
-            errorText: errorText,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text('Ações', style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13)),
-        const SizedBox(height: 10),
-        if (model.errorMessage != null)
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(padding: padding),
+              onPressed: ocupado
+                  ? null
+                  : () => onEscolher(DecisaoProfessor.aprovada),
+              child: const Text('Aprovar'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Painel de decisão aberto pela barra do rodapé.
+class _DecisaoSheet extends StatelessWidget {
+  const _DecisaoSheet({
+    required this.decisao,
+    required this.observacao,
+    required this.erro,
+    required this.onConfirmar,
+  });
+
+  final DecisaoProfessor decisao;
+  final TextEditingController observacao;
+  final ValueNotifier<String?> erro;
+  final VoidCallback onConfirmar;
+
+  @override
+  Widget build(BuildContext context) {
+    final ocupado = context.watch<ProfessorViewModel>().isSubmittingDecision;
+    final aprovar = decisao == DecisaoProfessor.aprovada;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            aprovar ? 'Aprovar ficha' : 'Solicitar correção',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const _Dicas(),
+          const SizedBox(height: AppSpacing.md),
+          _CampoObservacao(
+            controller: observacao,
+            erro: erro,
+            label: 'Comentário para o aluno',
+            helper: aprovar ? 'Opcional.' : 'Obrigatório.',
+          ),
+          if (aprovar) ...[
+            const SizedBox(height: AppSpacing.md),
+            const _AvisoAprovacao(),
+          ],
+          const _ErroDecisao(),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            onPressed: ocupado ? null : onConfirmar,
+            child: ocupado
+                ? const _Enviando()
+                : Text(aprovar ? 'Aprovar' : 'Enviar para correção'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CampoObservacao extends StatelessWidget {
+  const _CampoObservacao({
+    required this.controller,
+    required this.erro,
+    required this.label,
+    required this.helper,
+  });
+
+  final TextEditingController controller;
+  final ValueNotifier<String?> erro;
+  final String label, helper;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: erro,
+    builder: (context, mensagem, _) => AppTextField(
+      label: label,
+      hint: 'Escreva suas orientações...',
+      helper: helper,
+      controller: controller,
+      minLines: 3,
+      maxLines: 5,
+      maxLength: 1000,
+      keyboardType: TextInputType.multiline,
+      textCapitalization: TextCapitalization.sentences,
+      forceErrorText: mensagem,
+      onChanged: (_) => erro.value = null,
+    ),
+  );
+}
+
+class _ErroDecisao extends StatelessWidget {
+  const _ErroDecisao();
+
+  @override
+  Widget build(BuildContext context) {
+    final mensagem = context.watch<ProfessorViewModel>().errorMessage;
+    if (mensagem == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Semantics(
+        liveRegion: true,
+        child: AppNotice.error(title: mensagem),
+      ),
+    );
+  }
+}
+
+class _Enviando extends StatelessWidget {
+  const _Enviando();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(
+    dimension: 20,
+    child: CircularProgressIndicator(
+      strokeWidth: 2,
+      semanticsLabel: 'Enviando',
+    ),
+  );
+}
+
+class _AvisoAprovacao extends StatelessWidget {
+  const _AvisoAprovacao();
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'Ao aprovar, a ficha será finalizada e ficará disponível no prontuário do paciente.',
+    style: Theme.of(
+      context,
+    ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary),
+  );
+}
+
+class _Dicas extends StatelessWidget {
+  const _Dicas();
+
+  static const _dicas = [
+    'Verifique se todas as seções foram preenchidas corretamente',
+    'Confira a coerência das informações',
+    'Avalie o diagnóstico e plano propostos',
+    'Deixe observações claras ao solicitar correções',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ExpansionTile(
+      title: Text('Dicas para revisão', style: text.labelLarge),
+      leading: const Icon(Icons.info_outline, size: 20),
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      shape: const Border(),
+      children: [
+        for (final dica in _dicas)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(model.errorMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 13)),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Text(
+              '• $dica',
+              style: text.bodyMedium!.copyWith(
+                color: context.brand.textSecondary,
+              ),
+            ),
           ),
-        FilledButton.icon(
-          onPressed: busy ? null : onApprove,
-          icon: const Icon(Icons.check),
-          label: const Text('Aprovar ficha'),
-          style: FilledButton.styleFrom(backgroundColor: p.green, foregroundColor: Colors.white, minimumSize: const Size(0, 46)),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: busy ? null : onReturn,
-          icon: const Icon(Icons.assignment_return_outlined),
-          label: const Text('Devolver para correção'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: p.dark ? AppTheme.gold : const Color(0xFFB45309),
-            backgroundColor: p.dark ? Colors.transparent : const Color(0xFFFFF7E0),
-            side: const BorderSide(color: amber),
-            minimumSize: const Size(0, 46),
-          ),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton(
-          onPressed: busy ? null : onCancel,
-          style: OutlinedButton.styleFrom(foregroundColor: p.navy, side: BorderSide(color: p.line), minimumSize: const Size(0, 46)),
-          child: const Text('Cancelar'),
-        ),
-        if (busy) const Padding(padding: EdgeInsets.only(top: 16), child: Center(child: CircularProgressIndicator())),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(10)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.info_outline, size: 18, color: p.title),
-            const SizedBox(width: 10),
-            Expanded(child: Text('Ao aprovar, a ficha será finalizada e ficará disponível no prontuário do paciente.', style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.4))),
-          ]),
-        ),
-      ]),
+      ],
     );
   }
 }

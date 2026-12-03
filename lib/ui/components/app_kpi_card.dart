@@ -9,7 +9,6 @@ class AppKpiCard extends StatelessWidget {
     required IconData this.icon,
     required this.value,
     required this.label,
-    this.caption,
     this.onTap,
     super.key,
   }) : status = null;
@@ -19,7 +18,6 @@ class AppKpiCard extends StatelessWidget {
     required FichaStatus this.status,
     required this.value,
     required this.label,
-    this.caption,
     this.onTap,
     super.key,
   }) : icon = null;
@@ -27,7 +25,6 @@ class AppKpiCard extends StatelessWidget {
   final IconData? icon;
   final FichaStatus? status;
   final String value, label;
-  final String? caption;
   final VoidCallback? onTap;
 
   @override
@@ -52,13 +49,6 @@ class AppKpiCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(label, style: text.titleMedium),
-          if (caption != null)
-            Text(
-              caption!,
-              style: text.bodySmall!.copyWith(
-                color: context.brand.textSecondary,
-              ),
-            ),
         ],
       ),
     );

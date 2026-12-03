@@ -74,20 +74,16 @@ class AppErrorState extends StatelessWidget {
 
 /// Bloco de carregamento: combine vários na forma do componente final.
 class AppSkeleton extends StatelessWidget {
-  const AppSkeleton({
-    this.width,
-    this.height = 16,
-    this.radius = AppRadius.sm,
-    super.key,
-  });
+  const AppSkeleton({this.width, this.height = 16, super.key})
+    : _radius = AppRadius.sm;
 
   const AppSkeleton.circle({double size = 44, super.key})
     : width = size,
       height = size,
-      radius = AppRadius.pill;
+      _radius = AppRadius.pill;
 
   final double? width;
-  final double height, radius;
+  final double height, _radius;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -95,7 +91,7 @@ class AppSkeleton extends StatelessWidget {
     height: height,
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: .5),
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: BorderRadius.circular(_radius),
     ),
   );
 }

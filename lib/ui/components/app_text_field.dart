@@ -8,17 +8,17 @@ class AppTextField extends StatelessWidget {
   const AppTextField({
     required this.label,
     this.controller,
-    this.initialValue,
     this.hint,
     this.helper,
     this.icon,
     this.suffix,
     this.required = false,
-    this.enabled = true,
     this.readOnly = false,
     this.obscureText = false,
     this.minLines,
     this.maxLines = 1,
+    this.maxLength,
+    this.forceErrorText,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
     this.textInputAction,
@@ -34,14 +34,17 @@ class AppTextField extends StatelessWidget {
 
   final String label;
   final TextEditingController? controller;
-  final String? initialValue, hint, helper;
+  final String? hint, helper;
   final IconData? icon;
   final Widget? suffix;
 
   /// Só mostra o asterisco; a regra continua no [validator].
   final bool required;
-  final bool enabled, readOnly, obscureText;
-  final int? minLines, maxLines;
+  final bool readOnly, obscureText;
+  final int? minLines, maxLines, maxLength;
+
+  /// Erro vindo de fora do `Form`.
+  final String? forceErrorText;
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
   final TextInputAction? textInputAction;
@@ -76,12 +79,12 @@ class AppTextField extends StatelessWidget {
         const SizedBox(height: 6),
         TextFormField(
           controller: controller,
-          initialValue: initialValue,
-          enabled: enabled,
           readOnly: readOnly,
           obscureText: obscureText,
           minLines: minLines,
           maxLines: maxLines,
+          maxLength: maxLength,
+          forceErrorText: forceErrorText,
           keyboardType: keyboardType,
           textCapitalization: textCapitalization,
           textInputAction: textInputAction,

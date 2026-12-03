@@ -9,7 +9,6 @@ class AppSearchField extends StatelessWidget {
     this.focusNode,
     this.suffix,
     this.onChanged,
-    this.onSubmitted,
     this.onTap,
     this.readOnly = false,
     this.floating = false,
@@ -20,7 +19,7 @@ class AppSearchField extends StatelessWidget {
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final Widget? suffix;
-  final ValueChanged<String>? onChanged, onSubmitted;
+  final ValueChanged<String>? onChanged;
   final VoidCallback? onTap;
   final bool readOnly;
 
@@ -39,7 +38,6 @@ class AppSearchField extends StatelessWidget {
       readOnly: readOnly,
       onTap: onTap,
       onChanged: onChanged,
-      onSubmitted: onSubmitted,
       textInputAction: TextInputAction.search,
       style: Theme.of(context).textTheme.bodyMedium,
       decoration: InputDecoration(

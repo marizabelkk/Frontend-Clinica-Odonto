@@ -24,7 +24,6 @@ void main() {
     final created = await repository.createPatient(
       const PacienteModel(nomeCompleto: 'Maria Oliveira', cpf: '12345678901'),
     );
-    final patient = await repository.getPatient(10);
     final prontuario = await repository.getProntuario(10);
 
     expect(byName.single.nomeCompleto, 'Maria Oliveira');
@@ -37,9 +36,6 @@ void main() {
       'cpf': '12345678901',
     });
     expect(created.pacienteId, 10);
-    expect(patient.nomeCompleto, 'Maria Oliveira');
-    expect(patient.pacienteId, 10);
-    expect(patient.prontuarioId, 8);
     expect(prontuario.id, 8);
     expect(prontuario.paciente.pacienteId, 10);
     expect(prontuario.atendimentos, isEmpty);
@@ -51,7 +47,6 @@ void main() {
       'pacientes',
       'pacientes',
       'pacientes',
-      'pacientes/10',
       'pacientes/10/prontuario',
     ]);
   });

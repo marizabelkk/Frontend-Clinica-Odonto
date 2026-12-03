@@ -76,6 +76,7 @@ class AppDataTable<T> extends StatelessWidget {
     this.filters = const [],
     this.primaryAction,
     this.minTableWidth = 0,
+    this.embedded = false,
     super.key,
   });
 
@@ -88,6 +89,9 @@ class AppDataTable<T> extends StatelessWidget {
 
   /// Com menos espaço que isto, vira lista mesmo no desktop.
   final double minTableWidth;
+
+  /// Dentro de um `AppCard`: sem borda própria, com divisores entre os itens.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +174,8 @@ class AppDataTable<T> extends StatelessWidget {
   Widget _list(BuildContext context) => Column(
     children: [
       for (var i = 0; i < items.length; i++) ...[
-        if (i > 0) const SizedBox(height: AppSpacing.sm),
+        if (i > 0)
+          embedded ? const Divider() : const SizedBox(height: AppSpacing.sm),
         listItemBuilder(context, items[i]),
       ],
     ],
@@ -181,34 +186,32 @@ class AppDataTable<T> extends StatelessWidget {
     final header = text.labelMedium!.copyWith(
       color: context.brand.textSecondary,
     );
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          ColoredBox(
-            color: context.brand.bg,
-            child: _row(
-              minHeight: 44,
-              cell: (column) => Text(column.label, style: header),
-            ),
+    final table = Column(
+      children: [
+        ColoredBox(
+          color: context.brand.bg,
+          child: _row(
+            minHeight: 44,
+            cell: (column) => Text(column.label, style: header),
           ),
-          for (final item in items) ...[
-            const Divider(),
-            InkWell(
-              onTap: onRowTap == null ? null : () => onRowTap!(item),
-              hoverColor: context.brand.navyLight.withValues(alpha: .5),
-              child: _row(
-                minHeight: 56,
-                cell: (column) => DefaultTextStyle.merge(
-                  style: text.bodyMedium,
-                  child: column.cell(context, item),
-                ),
+        ),
+        for (final item in items) ...[
+          const Divider(),
+          InkWell(
+            onTap: onRowTap == null ? null : () => onRowTap!(item),
+            hoverColor: context.brand.navyLight.withValues(alpha: .5),
+            child: _row(
+              minHeight: 56,
+              cell: (column) => DefaultTextStyle.merge(
+                style: text.bodyMedium,
+                child: column.cell(context, item),
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
+    return embedded ? table : AppCard(padding: EdgeInsets.zero, child: table);
   }
 
   Widget _row({
