@@ -6,16 +6,13 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/paciente_model.dart';
 import '../../models/usuario_model.dart';
+import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/paciente_view_model.dart';
-import '../autenticacao/perfil_navegacao.dart';
 import 'prontuario/prontuario_view.dart';
 import '../atendimentos/iniciar_atendimento_view.dart';
-import '../../widgets/navegacao_inferior_aluno.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
-import '../atendimentos/meus_atendimentos_view.dart';
 import 'cadastrar_paciente_view.dart';
-import '../recepcao/widgets/navegacao_inferior_recepcao.dart';
 
 part 'widgets/patient_search_components.dart';
 
@@ -33,7 +30,8 @@ class BuscarPacienteView extends StatefulWidget {
   State<BuscarPacienteView> createState() => _BuscarPacienteViewState();
 }
 
-class _BuscarPacienteViewState extends State<BuscarPacienteView> {
+class _BuscarPacienteViewState extends State<BuscarPacienteView>
+    with AppTabAware {
   final _searchController = TextEditingController();
   Timer? _searchDebounce;
   String _sort = 'Relevância';
@@ -53,6 +51,17 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
     super.dispose();
   }
 
+  @override
+  void onTabResumed() {
+    // Com um prontuário aberto por cima, a lista não pode recarregar:
+    // as duas telas usam o mesmo estado.
+    if (ModalRoute.of(context)?.isCurrent ?? true) {
+      context.read<PacienteViewModel>().loadPatients(
+        query: _searchController.text,
+      );
+    }
+  }
+
   void _onSearchChanged(String value) {
     setState(() {});
     _searchDebounce?.cancel();
@@ -64,9 +73,7 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
   Future<void> _createPatient() async {
     final created = await Navigator.of(context).push<PacienteModel>(
       MaterialPageRoute<PacienteModel>(
-        builder: (_) => CadastrarPacienteView(
-          showStudentNavigation: widget.allowOpenRecord,
-        ),
+        builder: (_) => const CadastrarPacienteView(),
       ),
     );
     if (!mounted || created?.pacienteId == null) return;
@@ -102,7 +109,6 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
     final updated = await Navigator.of(context).push<PacienteModel>(
       MaterialPageRoute(
         builder: (_) => CadastrarPacienteView(
-          showStudentNavigation: widget.allowOpenRecord,
           paciente: paciente,
         ),
       ),
@@ -155,18 +161,6 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
           ),
         ),
       );
-    }
-  }
-
-  void _navigate(int index) {
-    if (index == 0) {
-      navegarParaInicioAluno(context);
-    } else if (index == 2) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => const MeusAtendimentosView()),
-      );
-    } else if (index == 3) {
-      abrirPerfil(context);
     }
   }
 
@@ -416,22 +410,6 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView> {
           ],
         ),
       ),
-      bottomNavigationBar: somenteConsulta
-          ? null
-          : widget.allowOpenRecord
-          ? NavegacaoInferiorAluno(
-              currentIndex: 1,
-              onDestinationSelected: _navigate,
-            )
-          : NavegacaoInferiorRecepcao(
-              currentIndex: 1,
-              onDestinationSelected: (index) {
-                if (index == 0) {
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                }
-                if (index == 2) abrirPerfil(context);
-              },
-            ),
     );
   }
 }

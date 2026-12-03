@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../models/usuario_model.dart';
+import '../../ui/components/app_logout_button.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
-import '../../widgets/navegacao_inferior_aluno.dart';
-import '../atendimentos/meus_atendimentos_view.dart';
 import '../autenticacao/recuperar_senha_view.dart';
-import '../pacientes/buscar_paciente_view.dart';
-import '../recepcao/widgets/navegacao_inferior_recepcao.dart';
 
-/// Perfil do usuário autenticado, usado pelas áreas do aluno e da recepção.
+/// Perfil do usuário autenticado, o mesmo para todos os perfis.
 class PerfilAlunoView extends StatelessWidget {
   const PerfilAlunoView({
     required this.usuario,
@@ -61,7 +58,7 @@ class PerfilAlunoView extends StatelessWidget {
                               Expanded(
                                 child: _AccountValue(
                                   label: 'Perfil',
-                                  value: _profileName(usuario.perfil),
+                                  value: nomePerfil(usuario.perfil),
                                 ),
                               ),
                               _VerticalDivider(color: colors.outlineVariant),
@@ -134,7 +131,7 @@ class PerfilAlunoView extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        _LogoutButton(onPressed: onLogout),
+                        AppLogoutButton.profile(onLogout: onLogout),
                         const SizedBox(height: 14),
                         Text(
                           'Clínica Odonto  •  Versão 1.0.0',
@@ -153,46 +150,7 @@ class PerfilAlunoView extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: usuario.perfil == PerfilUsuario.recepcao
-          ? NavegacaoInferiorRecepcao(
-              currentIndex: 2,
-              onDestinationSelected: (index) =>
-                  _navigateReception(context, index),
-            )
-          : NavegacaoInferiorAluno(
-              currentIndex: 3,
-              onDestinationSelected: (index) => _navigate(context, index),
-            ),
     );
-  }
-
-  void _navigateReception(BuildContext context, int index) {
-    if (index == 0) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-    } else if (index == 1) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => const BuscarPacienteView(allowOpenRecord: false),
-        ),
-      );
-    }
-  }
-
-  void _navigate(BuildContext context, int index) {
-    switch (index) {
-      case 0:
-        Navigator.of(context).popUntil((route) => route.isFirst);
-      case 1:
-        Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView()),
-        );
-      case 2:
-        Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(builder: (_) => const MeusAtendimentosView()),
-        );
-      case 3:
-        return;
-    }
   }
 
   void _showAccountDetails(BuildContext context) => showDialog<void>(
@@ -209,7 +167,7 @@ class PerfilAlunoView extends StatelessWidget {
             label: 'Matrícula',
             value: _displayValue(usuario.matricula),
           ),
-          _DetailLine(label: 'Perfil', value: _profileName(usuario.perfil)),
+          _DetailLine(label: 'Perfil', value: nomePerfil(usuario.perfil)),
         ],
       ),
       actions: [
@@ -290,7 +248,7 @@ class _ProfileCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          _RoleBadge(color: accent, label: _profileName(usuario.perfil)),
+          _RoleBadge(color: accent, label: nomePerfil(usuario.perfil)),
         ],
       ),
     );
@@ -522,33 +480,6 @@ class _DetailLine extends StatelessWidget {
   );
 }
 
-class _LogoutButton extends StatelessWidget {
-  const _LogoutButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final error = Theme.of(context).colorScheme.error;
-    return SizedBox(
-      height: 52,
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        icon: const Icon(Icons.logout),
-        label: const Text('Sair da conta'),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: error,
-          backgroundColor: error.withValues(alpha: .07),
-          side: BorderSide(color: error.withValues(alpha: .16)),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 String _initials(String name) => name
     .trim()
     .split(RegExp(r'\s+'))
@@ -560,10 +491,10 @@ String _initials(String name) => name
 String _displayValue(String? value) =>
     value == null || value.trim().isEmpty ? 'Não informada' : value;
 
-String _profileName(PerfilUsuario perfil) => switch (perfil) {
+String nomePerfil(PerfilUsuario perfil) => switch (perfil) {
   PerfilUsuario.aluno => 'Aluno',
   PerfilUsuario.professor => 'Professor',
   PerfilUsuario.recepcao => 'Recepção',
-  PerfilUsuario.admin => 'Administrador',
+  PerfilUsuario.admin => 'Coordenação',
   PerfilUsuario.desconhecido => 'Não informado',
 };

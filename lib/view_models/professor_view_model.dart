@@ -19,7 +19,6 @@ class ProfessorViewModel extends ChangeNotifier {
   List<ProfessorFichaModel>? _approved;
   List<ProfessorFichaModel>? _returned;
   List<PacienteModel>? _patients;
-  List<AtendimentoModel>? _attendances;
   FichaDetalhesModel? _details;
   String? _overviewError;
   bool _isLoadingOverview = false;
@@ -28,7 +27,6 @@ class ProfessorViewModel extends ChangeNotifier {
   List<ProfessorFichaModel>? get approved => _approved;
   List<ProfessorFichaModel>? get returned => _returned;
   List<PacienteModel>? get patients => _patients;
-  List<AtendimentoModel>? get attendances => _attendances;
   FichaDetalhesModel? get details => _details;
   String? get overviewError => _overviewError;
   bool get isLoadingOverview => _isLoadingOverview;
@@ -49,11 +47,6 @@ class ProfessorViewModel extends ChangeNotifier {
       ..sort((a, b) => _recentFirst(a.enviadaEm, b.enviadaEm));
     _patients = await patients;
   }, onError: () => _approved = _returned = _patients = null);
-
-  Future<void> loadAttendances() => _loadOverviewData(
-    () async => _attendances = await repository.listAttendances(),
-    onError: () => _attendances = null,
-  );
 
   /// Decisões, histórico e sinais vitais da ficha selecionada.
   Future<void> loadDetails() async {
@@ -166,6 +159,14 @@ class ProfessorViewModel extends ChangeNotifier {
       _isSubmittingDecision = false;
       notifyListeners();
     }
+  }
+
+  /// Volta para uma ficha já carregada.
+  void reselect(ProfessorFichaModel ficha) {
+    _selected = ficha;
+    _details = null;
+    _errorMessage = null;
+    notifyListeners();
   }
 
   void clearSelection() {

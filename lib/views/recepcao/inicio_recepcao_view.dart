@@ -3,13 +3,11 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 
 import '../../models/paciente_model.dart';
+import '../../ui/shell/app_destinations.dart';
+import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/autenticacao_view_model.dart';
-import '../autenticacao/entrar_view.dart';
-import '../autenticacao/perfil_navegacao.dart';
 import '../pacientes/cadastrar_paciente_view.dart';
-import '../pacientes/buscar_paciente_view.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import '../recepcao/widgets/navegacao_inferior_recepcao.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
 
 class InicioRecepcaoView extends StatelessWidget {
@@ -19,23 +17,11 @@ class InicioRecepcaoView extends StatelessWidget {
     final created = await Navigator.of(context).push<PacienteModel>(
       MaterialPageRoute<PacienteModel>(
         builder: (_) =>
-            const CadastrarPacienteView(showStudentNavigation: false),
+            const CadastrarPacienteView(),
       ),
     );
     if (!context.mounted || created == null) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => const BuscarPacienteView(allowOpenRecord: false),
-      ),
-    );
-  }
-
-  void _logout(BuildContext context) {
-    context.read<AutenticacaoViewModel>().logout();
-    Navigator.of(context).pushAndRemoveUntil<void>(
-      MaterialPageRoute<void>(builder: (_) => const EntrarView()),
-      (_) => false,
-    );
+    AppShellScope.of(context).select(AppDestination.pacientes);
   }
 
   @override
@@ -50,7 +36,6 @@ class InicioRecepcaoView extends StatelessWidget {
           children: [
             _ReceptionHeader(
               name: user?.nome ?? 'Recepção',
-              onLogout: () => _logout(context),
             ),
             Expanded(
               child: Center(
@@ -69,13 +54,9 @@ class InicioRecepcaoView extends StatelessWidget {
                         title: 'Buscar pacientes',
                         description:
                             'Localize e atualize cadastros por nome ou CPF.',
-                        onPressed: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const BuscarPacienteView(
-                              allowOpenRecord: false,
-                            ),
-                          ),
-                        ),
+                        onPressed: () => AppShellScope.of(
+                          context,
+                        ).select(AppDestination.pacientes),
                       ),
                       const SizedBox(height: 12),
                       _ReceptionAction(
@@ -114,29 +95,14 @@ class InicioRecepcaoView extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: NavegacaoInferiorRecepcao(
-        currentIndex: 0,
-        onDestinationSelected: (index) {
-          if (index == 1) {
-            Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    const BuscarPacienteView(allowOpenRecord: false),
-              ),
-            );
-          }
-          if (index == 2) abrirPerfil(context);
-        },
-      ),
     );
   }
 }
 
 class _ReceptionHeader extends StatelessWidget {
-  const _ReceptionHeader({required this.name, required this.onLogout});
+  const _ReceptionHeader({required this.name});
 
   final String name;
-  final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -172,12 +138,6 @@ class _ReceptionHeader extends StatelessWidget {
                 ),
                 const Spacer(),
                 const BotaoAlternarTema(color: Colors.white),
-                IconButton(
-                  tooltip: 'Sair',
-                  onPressed: onLogout,
-                  color: Colors.white,
-                  icon: const Icon(Icons.logout),
-                ),
               ],
             ),
           ),

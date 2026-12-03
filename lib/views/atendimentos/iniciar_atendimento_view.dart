@@ -5,8 +5,6 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/paciente_model.dart';
 import '../../view_models/atendimento_view_model.dart';
-import '../../widgets/navegacao_inferior_aluno.dart';
-import 'meus_atendimentos_view.dart';
 import 'semiologia/formulario_semiologia_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
@@ -121,22 +119,6 @@ class _IniciarAtendimentoViewState extends State<IniciarAtendimentoView> {
       ..showSnackBar(
         SnackBar(content: Text('$nome será disponibilizada em breve.')),
       );
-  }
-
-  void _onNavigate(int index) {
-    final nav = Navigator.of(context);
-    switch (index) {
-      case 0: // Início
-        nav.popUntil((route) => route.isFirst);
-      case 1: // Pacientes (tela anterior)
-        nav.maybePop();
-      case 2: // Atendimentos
-        nav.push<void>(
-          MaterialPageRoute<void>(builder: (_) => const MeusAtendimentosView()),
-        );
-      case 3: // Perfil: precisa do usuário logado, que fica na tela inicial
-        nav.popUntil((route) => route.isFirst);
-    }
   }
 
   @override
@@ -283,10 +265,6 @@ class _IniciarAtendimentoViewState extends State<IniciarAtendimentoView> {
                   ],
                 ),
               ),
-            ),
-            NavegacaoInferiorAluno(
-              currentIndex: 1,
-              onDestinationSelected: _onNavigate,
             ),
           ],
         ),

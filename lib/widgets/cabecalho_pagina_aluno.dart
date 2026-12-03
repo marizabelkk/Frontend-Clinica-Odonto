@@ -40,7 +40,7 @@ class CabecalhoPaginaAluno extends StatelessWidget {
             right: 4,
             top: safeTop + (compact ? 28 : 34),
             child: Row(children: [
-              IconButton(
+              if (ModalRoute.canPopOf(context) ?? false) IconButton(
                 tooltip: 'Voltar',
                 onPressed: () => Navigator.maybePop(context),
                 color: Colors.white,

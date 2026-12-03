@@ -16,10 +16,7 @@ import '../../../view_models/semiologia_view_model.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../../atendimentos/iniciar_atendimento_view.dart';
 import '../../atendimentos/semiologia/formulario_semiologia_view.dart';
-import '../../atendimentos/meus_atendimentos_view.dart';
-import '../../autenticacao/perfil_navegacao.dart';
 import '../cadastrar_paciente_view.dart';
-import '../../../widgets/navegacao_inferior_aluno.dart';
 import '../../../widgets/cabecalho_pagina_aluno.dart';
 
 
@@ -110,6 +107,7 @@ class _ProntuarioViewState extends State<ProntuarioView> {
                   canEditPatient: perfil != PerfilUsuario.professor,
                   canReviewFichas: perfil == PerfilUsuario.professor ||
                       perfil == PerfilUsuario.admin,
+                  hideDrafts: perfil == PerfilUsuario.professor,
                   currentUserId: usuario?.id,
                   canViewOdontograma: perfil == PerfilUsuario.aluno || perfil == PerfilUsuario.professor || perfil == PerfilUsuario.admin,
                   foreground: foreground,
@@ -121,18 +119,6 @@ class _ProntuarioViewState extends State<ProntuarioView> {
           ),
         ]),
       ),
-      bottomNavigationBar: isStudent
-          ? NavegacaoInferiorAluno(
-              currentIndex: 1,
-              onDestinationSelected: (index) {
-                if (index == 0) navegarParaInicioAluno(context);
-                if (index == 2) {
-                  Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const MeusAtendimentosView()));
-                }
-                if (index == 3) abrirPerfil(context);
-              },
-            )
-          : null,
     );
   }
 }
@@ -144,6 +130,7 @@ class _RecordContent extends StatefulWidget {
     required this.canStartAttendance,
     required this.canEditPatient,
     required this.canReviewFichas,
+    required this.hideDrafts,
     required this.currentUserId,
     required this.canViewOdontograma,
     required this.foreground,
@@ -155,6 +142,7 @@ class _RecordContent extends StatefulWidget {
   final bool canStartAttendance;
   final bool canEditPatient;
   final bool canReviewFichas;
+  final bool hideDrafts;
   final int? currentUserId;
   final bool canViewOdontograma;
   final Color foreground;
@@ -170,6 +158,13 @@ class _RecordContentState extends State<_RecordContent> {
   bool _showMore = false;
 
   PacienteModel get paciente => widget.prontuario.paciente;
+
+  /// Rascunho é só do aluno: o professor vê o que foi enviado.
+  List<Map<String, dynamic>> get _atendimentos => widget.hideDrafts
+      ? widget.prontuario.atendimentos
+            .where((item) => _statusOf(item) != StatusFicha.rascunho)
+            .toList()
+      : widget.prontuario.atendimentos;
 
   StatusFicha? _statusOf(Map<String, dynamic> item) {
     final ficha = item['ficha'];
@@ -245,7 +240,6 @@ class _RecordContentState extends State<_RecordContent> {
     final updated = await Navigator.of(context).push<PacienteModel>(
       MaterialPageRoute<PacienteModel>(
         builder: (_) => CadastrarPacienteView(
-          showStudentNavigation: widget.canStartAttendance,
           paciente: paciente,
         ),
       ),
@@ -545,7 +539,7 @@ class _RecordContentState extends State<_RecordContent> {
   }
 
   Widget _recentAttendance(BuildContext context, {bool initialOnly = false}) {
-    var entries = widget.prontuario.atendimentos;
+    var entries = _atendimentos;
     if (initialOnly) {
       final filtered = entries.where((item) => _itemLabel(item).toLowerCase().contains('semiologia')).toList();
       entries = filtered;
@@ -567,7 +561,7 @@ class _RecordContentState extends State<_RecordContent> {
   }
 
   Widget _attendanceList(BuildContext context, Color surface, Color line, {bool initialOnly = false}) {
-    var entries = widget.prontuario.atendimentos;
+    var entries = _atendimentos;
     if (initialOnly) {
       final filtered = entries.where((item) => _itemLabel(item).toLowerCase().contains('semiologia')).toList();
       entries = filtered;
@@ -622,7 +616,6 @@ class _RecordContentState extends State<_RecordContent> {
             ? () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => OdontogramaView(
                 prontuarioId: paciente.prontuarioId!,
                 pacienteNome: paciente.nomeCompleto,
-                showStudentNavigation: widget.canStartAttendance,
               )))
             : null,
         icon: const Icon(Icons.grid_view_rounded),

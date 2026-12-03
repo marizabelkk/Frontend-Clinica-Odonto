@@ -5,15 +5,13 @@ import '../../core/theme/app_theme.dart';
 import '../../models/atendimento_model.dart';
 import '../../models/ficha_semiologia_model.dart';
 import '../../models/usuario_model.dart';
+import '../../ui/shell/app_destinations.dart';
+import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/atendimento_view_model.dart';
 import '../../view_models/semiologia_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import '../../widgets/navegacao_inferior_aluno.dart';
-import '../atendimentos/meus_atendimentos_view.dart';
 import '../atendimentos/semiologia/formulario_semiologia_view.dart';
-import '../pacientes/buscar_paciente_view.dart';
 import '../pacientes/cadastrar_paciente_view.dart';
-import 'perfil_aluno_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
 // ---------------------------------------------------------------------------
@@ -28,19 +26,15 @@ Color _softBox(bool dark) => dark ? const Color(0xFF12233A) : const Color(0xFFEE
 class InicioAlunoView extends StatefulWidget {
   const InicioAlunoView({
     required this.usuario,
-    required this.onLogout,
     super.key,
   });
   final UsuarioModel usuario;
-  final VoidCallback onLogout;
 
   @override
   State<InicioAlunoView> createState() => _InicioAlunoViewState();
 }
 
-class _InicioAlunoViewState extends State<InicioAlunoView> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
-  int _tab = 0;
+class _InicioAlunoViewState extends State<InicioAlunoView> with AppTabAware {
   int _status = 0;
 
   @override
@@ -51,9 +45,12 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
     });
   }
 
-  void _openPatients() => Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView()),
-  );
+  @override
+  void onTabResumed() =>
+      context.read<AtendimentoViewModel>().loadMyAttendances();
+
+  void _openPatients() =>
+      AppShellScope.of(context).select(AppDestination.pacientes);
 
   void _createPatient() => Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
@@ -61,9 +58,8 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
     ),
   );
 
-  void _openAttendances() => Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const MeusAtendimentosView()),
-  );
+  void _openAttendances() =>
+      AppShellScope.of(context).select(AppDestination.atendimentos);
 
   void _openPatientRecord(MeuAtendimentoModel item) {
     final patientId = item.paciente?.pacienteId;
@@ -150,9 +146,7 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
     final compact = width < 600;
 
     return Scaffold(
-      key: _scaffoldKey,
       backgroundColor: page,
-      drawer: _studentDrawer(dark, foreground, muted, line),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -168,7 +162,6 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
                       card: card,
                       line: line,
                       foreground: foreground,
-                      onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                       onSearch: _openPatients,
                     ),
                   ),
@@ -237,124 +230,6 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
                   ),
                 ],
               ),
-            ),
-            NavegacaoInferiorAluno(
-              currentIndex: _tab,
-              onDestinationSelected: (value) {
-                if (value == 3) {
-                  _openProfile();
-                } else if (value == 1) {
-                  _openPatients();
-                } else if (value == 2) {
-                  _openAttendances();
-                } else {
-                  setState(() => _tab = value);
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _studentDrawer(bool dark, Color foreground, Color muted, Color line) {
-    final surface = dark ? const Color(0xFF0D1B2E) : Colors.white;
-    return Drawer(
-      backgroundColor: surface,
-      child: SafeArea(
-        child: Column(
-          children: [
-            SizedBox(
-              height: 150,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.asset(
-                    'assets/images/brand_background.png',
-                    fit: BoxFit.cover,
-                  ),
-                  ColoredBox(
-                    color: const Color(0xFF05285A).withValues(alpha: .68),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Ol\u00e1, ${widget.usuario.nome.split(' ').first}!',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          const Text(
-                            'Aluno(a) de Odontologia',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.home_outlined,
-                color: dark ? AppTheme.gold : AppTheme.navy,
-              ),
-              title: Text('In\u00edcio', style: TextStyle(color: foreground)),
-              onTap: () {
-                Navigator.pop(context);
-                setState(() => _tab = 0);
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.people_outline,
-                color: dark ? AppTheme.gold : AppTheme.navy,
-              ),
-              title: Text('Pacientes', style: TextStyle(color: foreground)),
-              onTap: () {
-                Navigator.pop(context);
-                _openPatients();
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.assignment_outlined,
-                color: dark ? AppTheme.gold : AppTheme.navy,
-              ),
-              title: Text('Atendimentos', style: TextStyle(color: foreground)),
-              onTap: () {
-                Navigator.pop(context);
-                _openAttendances();
-              },
-            ),
-            Divider(color: line),
-            ListTile(
-              leading: Icon(Icons.brightness_6_outlined, color: muted),
-              title: Text('Tema', style: TextStyle(color: foreground)),
-              trailing: const BotaoAlternarTema(),
-            ),
-            const Spacer(),
-            ListTile(
-              leading: const Icon(Icons.logout, color: Color(0xFFD92332)),
-              title: Text('Sair', style: TextStyle(color: foreground)),
-              onTap: () {
-                Navigator.pop(context);
-                widget.onLogout();
-              },
             ),
           ],
         ),
@@ -716,15 +591,6 @@ class _InicioAlunoViewState extends State<InicioAlunoView> {
       ),
     ),
   );
-
-  void _openProfile() => Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => PerfilAlunoView(
-        usuario: widget.usuario,
-        onLogout: widget.onLogout,
-      ),
-    ),
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -739,7 +605,6 @@ class _StudentHeader extends StatelessWidget {
     required this.card,
     required this.line,
     required this.foreground,
-    required this.onMenu,
     required this.onSearch,
   });
   final UsuarioModel usuario;
@@ -748,7 +613,6 @@ class _StudentHeader extends StatelessWidget {
   final Color card;
   final Color line;
   final Color foreground;
-  final VoidCallback onMenu;
   final VoidCallback onSearch;
 
   @override
@@ -803,15 +667,6 @@ class _StudentHeader extends StatelessWidget {
                       const SizedBox.shrink(),
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            top: 3,
-            left: 2,
-            child: IconButton(
-              onPressed: onMenu,
-              color: Colors.white,
-              icon: const Icon(Icons.menu_rounded),
             ),
           ),
           const Positioned(

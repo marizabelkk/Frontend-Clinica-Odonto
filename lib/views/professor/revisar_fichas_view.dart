@@ -6,15 +6,12 @@ import '../../core/utils/api_date.dart';
 import '../../models/atendimento_model.dart';
 import '../../models/ficha_revisao_model.dart';
 import '../../models/professor_ficha_model.dart';
-import '../../view_models/autenticacao_view_model.dart';
+import '../../ui/shell/app_destinations.dart';
+import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/professor_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import 'widgets/menu_lateral_professor.dart';
-import '../autenticacao/perfil_navegacao.dart';
 import '../odontograma/odontograma_view.dart';
-import '../pacientes/buscar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
-import 'navegacao_professor.dart';
 
 part 'widgets/revisao_ficha_content.dart';
 part 'widgets/painel_decisao_ficha.dart';
@@ -54,10 +51,13 @@ class RevisarFichasView extends StatefulWidget {
 }
 
 class _RevisarFichasViewState extends State<RevisarFichasView>
-    with EstadoMenuProfessor {
+    with AppTabAware {
   final TextEditingController _obs = TextEditingController();
   final List<GlobalKey> _keys = List.generate(12, (_) => GlobalKey());
   final Set<int> _collapsedSections = {};
+
+  /// Ficha desta tela: a decisão nunca vale para outra.
+  ProfessorFichaModel? _ficha;
 
   int _tab = 0;
   int _activeSection = 0;
@@ -68,6 +68,7 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
   @override
   void initState() {
     super.initState();
+    _ficha = context.read<ProfessorViewModel>().selected;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<ProfessorViewModel>().loadDetails();
     });
@@ -79,9 +80,18 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
     super.dispose();
   }
 
-  void _openSearch() => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView()));
+  @override
+  void onTabResumed() {
+    final model = context.read<ProfessorViewModel>();
+    final ficha = _ficha;
+    if (ficha != null && model.selected?.id != ficha.id) {
+      model.reselect(ficha);
+      model.loadDetails();
+    }
+  }
 
-  void _selectMenu(String item) => navegarMenuProfessor(context, item);
+  void _openSearch() =>
+      AppShellScope.of(context).select(AppDestination.pacientes);
 
   void _openRecord(Object? pacienteId) {
     if (pacienteId is! int) return _openSearch();
@@ -89,12 +99,6 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
       MaterialPageRoute<void>(builder: (_) => ProntuarioView(pacienteId: pacienteId)),
     );
   }
-
-  static String _menuFor(String? status) => switch (status) {
-    'APROVADA' => 'Aprovadas',
-    'CORRECAO_SOLICITADA' => 'Devolvidas',
-    _ => 'Pendências',
-  };
 
   void _goToSection(int index) {
     setState(() {
@@ -109,6 +113,7 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
 
   Future<void> _decide(DecisaoProfessor decision) async {
     final model = context.read<ProfessorViewModel>();
+    if (model.selected?.id != _ficha?.id) return;
     final observation = _obs.text.trim();
 
     if (decision == DecisaoProfessor.correcaoSolicitada) {
@@ -148,28 +153,18 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
   @override
   Widget build(BuildContext context) {
     final p = _P.of(context);
-    final usuario = context.watch<AutenticacaoViewModel>().usuario;
     final compact = MediaQuery.sizeOf(context).width < 760;
 
-    return Scaffold(
-      backgroundColor: p.page,
-      body: Row(children: [
-        if (usuario != null)
-          ValueListenableBuilder<bool>(
-            valueListenable: menuRecolhido,
-            builder: (context, collapsed, _) => MenuLateralProfessor(
-              usuario: usuario,
-              selecionado: _menuFor(context.watch<ProfessorViewModel>().selected?.status),
-              recolhido: collapsed,
-              onSelecionar: _selectMenu,
-              onAlternar: () => menuRecolhido.value = !menuRecolhido.value,
-              onSair: () => sairDaConta(context),
-            ),
-          ),
-        Expanded(
-          child: SafeArea(
+    return AppOpenForm(
+      enabled: _ficha?.status == 'AGUARDANDO_APROVACAO',
+      child: Scaffold(
+        backgroundColor: p.page,
+        body: SafeArea(
             child: Consumer<ProfessorViewModel>(builder: (context, model, _) {
-              final ficha = model.selected;
+              // Outra ficha pode ter sido aberta em outro destino do menu.
+              final ficha = model.selected?.id == _ficha?.id
+                  ? model.selected
+                  : null;
               if (ficha == null) {
                 return Center(child: Text(model.errorMessage ?? 'Ficha indisponível.', style: TextStyle(color: p.muted)));
               }
@@ -261,8 +256,7 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
             }),
           ),
         ),
-      ]),
-    );
+      );
   }
 }
 

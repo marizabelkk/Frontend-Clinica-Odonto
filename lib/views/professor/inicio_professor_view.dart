@@ -5,26 +5,26 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/api_date.dart';
 import '../../models/paciente_model.dart';
 import '../../models/professor_ficha_model.dart';
+import '../../ui/shell/app_destinations.dart';
+import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/professor_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import 'widgets/menu_lateral_professor.dart';
-import '../autenticacao/perfil_navegacao.dart';
-import '../pacientes/buscar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
-import 'navegacao_professor.dart';
 import 'revisar_fichas_view.dart';
 
 class InicioProfessorView extends StatefulWidget {
-  const InicioProfessorView({super.key});
+  const InicioProfessorView({required this.onAbrirRevisoes, super.key});
+
+  /// Abre a tela Revisões na aba do status.
+  final ValueChanged<FichaStatus> onAbrirRevisoes;
 
   @override
   State<InicioProfessorView> createState() => _InicioProfessorViewState();
 }
 
 class _InicioProfessorViewState extends State<InicioProfessorView>
-    with EstadoMenuProfessor {
-
+    with AppTabAware {
   @override
   void initState() {
     super.initState();
@@ -42,13 +42,11 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
 
   Future<void> _reload() => context.read<ProfessorViewModel>().loadDashboard();
 
-  Future<void> _selectMenu(String item) async {
-    if (item == 'Início') return;
-    await navegarMenuProfessor(context, item);
-    if (mounted) await _reload();
-  }
+  @override
+  void onTabResumed() => _reload();
 
-  void _openPending() => _selectMenu('Pendências');
+  void _openPatients() =>
+      AppShellScope.of(context).select(AppDestination.pacientes);
 
   void _openRecord(int pacienteId) => Navigator.of(context).push<void>(
     MaterialPageRoute<void>(builder: (_) => ProntuarioView(pacienteId: pacienteId)),
@@ -68,18 +66,6 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
     return Scaffold(
       backgroundColor: page,
       body: Row(children: [
-        if (usuario != null)
-          ValueListenableBuilder<bool>(
-            valueListenable: menuRecolhido,
-            builder: (context, collapsed, _) => MenuLateralProfessor(
-              usuario: usuario,
-              selecionado: 'Início',
-              recolhido: collapsed,
-              onSelecionar: _selectMenu,
-              onAlternar: () => menuRecolhido.value = !menuRecolhido.value,
-              onSair: () => sairDaConta(context),
-            ),
-          ),
         Expanded(child: SafeArea(child: RefreshIndicator(
         onRefresh: _reload,
         child: CustomScrollView(slivers: [
@@ -100,14 +86,14 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
                 const SizedBox(height: 16),
                 LayoutBuilder(builder: (context, box) {
                   final wide = box.maxWidth >= 900;
-                  final table = _Panel(title: 'Pendências de aprovação', action: 'Ver todas', onAction: _openPending, card: card, line: line, foreground: colors.onSurface, child: _pendingContent(model, dark, colors.onSurface, muted, line));
+                  final table = _Panel(title: 'Pendências de aprovação', action: 'Ver todas', onAction: () => widget.onAbrirRevisoes(FichaStatus.aguardando), card: card, line: line, foreground: colors.onSurface, child: _pendingContent(model, dark, colors.onSurface, muted, line));
                   final side = Column(children: [
-                    _Panel(title: 'Devolvidas para correção', action: 'Ver todas', onAction: () => _selectMenu('Devolvidas'), card: card, line: line, foreground: colors.onSurface, child: _FichaList(fichas: model.returned, dateOf: (f) => f.enviadaEm, onTap: _review, icon: Icons.reply, emptyMessage: 'Nenhuma ficha devolvida para correção.', muted: muted)),
+                    _Panel(title: 'Devolvidas para correção', action: 'Ver todas', onAction: () => widget.onAbrirRevisoes(FichaStatus.correcao), card: card, line: line, foreground: colors.onSurface, child: _FichaList(fichas: model.returned, dateOf: (f) => f.enviadaEm, onTap: _review, icon: Icons.reply, emptyMessage: 'Nenhuma ficha devolvida para correção.', muted: muted)),
                     const SizedBox(height: 12),
-                    _Panel(title: 'Aprovações recentes', action: 'Ver todas', onAction: () => _selectMenu('Aprovadas'), card: card, line: line, foreground: colors.onSurface, child: _FichaList(fichas: model.approved, dateOf: (f) => f.aprovadaEm, onTap: _review, icon: Icons.check_circle_outline, emptyMessage: 'Nenhuma ficha aprovada ainda.', muted: muted)),
+                    _Panel(title: 'Aprovações recentes', action: 'Ver todas', onAction: () => widget.onAbrirRevisoes(FichaStatus.aprovada), card: card, line: line, foreground: colors.onSurface, child: _FichaList(fichas: model.approved, dateOf: (f) => f.aprovadaEm, onTap: _review, icon: Icons.check_circle_outline, emptyMessage: 'Nenhuma ficha aprovada ainda.', muted: muted)),
                   ]);
-                  final search = _Panel(title: 'Busca rápida de paciente', card: card, line: line, foreground: colors.onSurface, child: _PatientSearch(dark: dark, muted: muted, patients: model.patients, onOpen: _openRecord, onTap: () => _selectMenu('Pacientes')));
-                  final actions = _Panel(title: 'Ações rápidas', card: card, line: line, foreground: colors.onSurface, child: _QuickActions(dark: dark, foreground: colors.onSurface, muted: muted, onSelect: _selectMenu));
+                  final search = _Panel(title: 'Busca rápida de paciente', card: card, line: line, foreground: colors.onSurface, child: _PatientSearch(dark: dark, muted: muted, patients: model.patients, onOpen: _openRecord, onTap: _openPatients));
+                  final actions = _Panel(title: 'Ações rápidas', card: card, line: line, foreground: colors.onSurface, child: _QuickActions(dark: dark, foreground: colors.onSurface, muted: muted, onPatients: _openPatients, onReviews: widget.onAbrirRevisoes));
                   final lower = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(child: search),
                     const SizedBox(width: 12),
@@ -157,7 +143,7 @@ class _Header extends StatelessWidget {
     return Padding(padding: EdgeInsets.fromLTRB(compact ? 8 : 18, 14, compact ? 8 : 18, 8), child: Row(children: [
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Olá, ${name.split(' ').first}! 👋', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: compact ? 20 : 27, fontWeight: FontWeight.w800, letterSpacing: -.5)), const SizedBox(height: 3), Text('Acompanhe as atividades da clínica escola.', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: compact ? 11 : 14))])),
       if (!compact) const SizedBox(width: 18),
-      if (!compact) SizedBox(width: 300, height: 44, child: OutlinedButton.icon(onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView())), icon: const Icon(Icons.search), label: const Align(alignment: Alignment.centerLeft, child: Text('Buscar paciente por nome, CPF ou código...', overflow: TextOverflow.ellipsis)), style: OutlinedButton.styleFrom(foregroundColor: dark ? const Color(0xFFD6E4FA) : AppTheme.navy, side: BorderSide(color: dark ? const Color(0xFF34445C) : const Color(0xFFDCE3ED)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))),
+      if (!compact) SizedBox(width: 300, height: 44, child: OutlinedButton.icon(onPressed: () => AppShellScope.of(context).select(AppDestination.pacientes), icon: const Icon(Icons.search), label: const Align(alignment: Alignment.centerLeft, child: Text('Buscar paciente por nome, CPF ou código...', overflow: TextOverflow.ellipsis)), style: OutlinedButton.styleFrom(foregroundColor: dark ? const Color(0xFFD6E4FA) : AppTheme.navy, side: BorderSide(color: dark ? const Color(0xFF34445C) : const Color(0xFFDCE3ED)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))),
       const BotaoAlternarTema(),
     ]));
   }
@@ -259,15 +245,15 @@ class _PatientSearch extends StatelessWidget {
 }
 
 class _QuickActions extends StatelessWidget {
-  const _QuickActions({required this.dark, required this.foreground, required this.muted, required this.onSelect});
-  final bool dark; final Color foreground, muted; final ValueChanged<String> onSelect;
+  const _QuickActions({required this.dark, required this.foreground, required this.muted, required this.onPatients, required this.onReviews});
+  final bool dark; final Color foreground, muted; final VoidCallback onPatients; final ValueChanged<FichaStatus> onReviews;
   @override
   Widget build(BuildContext context) {
     final actions = <(IconData, String, String, VoidCallback?)>[
-      (Icons.search, 'Buscar\npaciente', 'Consultar prontuário', () => onSelect('Pacientes')),
-      (Icons.assignment_outlined, 'Ver pendências', 'Fichas para revisar', () => onSelect('Pendências')),
-      (Icons.check_circle_outline, 'Aprovadas', 'Fichas aprovadas', () => onSelect('Aprovadas')),
-      (Icons.reply_outlined, 'Devolvidas', 'Em correção', () => onSelect('Devolvidas')),
+      (Icons.search, 'Buscar\npaciente', 'Consultar prontuário', onPatients),
+      (Icons.assignment_outlined, 'Ver pendências', 'Fichas para revisar', () => onReviews(FichaStatus.aguardando)),
+      (Icons.check_circle_outline, 'Aprovadas', 'Fichas aprovadas', () => onReviews(FichaStatus.aprovada)),
+      (Icons.reply_outlined, 'Devolvidas', 'Em correção', () => onReviews(FichaStatus.correcao)),
     ];
     return Padding(
       padding: const EdgeInsets.all(8),

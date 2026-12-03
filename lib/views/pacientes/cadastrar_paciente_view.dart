@@ -3,21 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/paciente_model.dart';
+import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/paciente_view_model.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
-import '../../widgets/navegacao_inferior_aluno.dart';
-import '../atendimentos/meus_atendimentos_view.dart';
-import '../autenticacao/perfil_navegacao.dart';
-import '../recepcao/widgets/navegacao_inferior_recepcao.dart';
 
 class CadastrarPacienteView extends StatefulWidget {
   const CadastrarPacienteView({
-    this.showStudentNavigation = true,
     this.paciente,
     super.key,
   });
 
-  final bool showStudentNavigation;
   final PacienteModel? paciente;
 
   @override
@@ -106,22 +101,11 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
     Navigator.of(context).pop(saved);
   }
 
-  void _navigate(int index) {
-    if (index == 0) {
-      navegarParaInicioAluno(context);
-    } else if (index == 2) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => const MeusAtendimentosView()),
-      );
-    } else if (index == 3) {
-      abrirPerfil(context);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Scaffold(
+    return AppOpenForm(
+      child: Scaffold(
       backgroundColor: EstiloPaginaAluno.background(context),
       body: Theme(
         data: EstiloPaginaAluno.readableTheme(context),
@@ -275,23 +259,7 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
           ],
         ),
       ),
-      bottomNavigationBar: widget.showStudentNavigation
-          ? NavegacaoInferiorAluno(
-              currentIndex: 1,
-              onDestinationSelected: _navigate,
-            )
-          : NavegacaoInferiorRecepcao(
-              currentIndex: 1,
-              onDestinationSelected: (index) {
-                if (index == 0) {
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                }
-                if (index == 1 && Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                }
-                if (index == 2) abrirPerfil(context);
-              },
-            ),
+      ),
     );
   }
 

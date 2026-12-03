@@ -3,13 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../models/professor_ficha_model.dart';
-import '../../../view_models/autenticacao_view_model.dart';
 import '../../../view_models/professor_view_model.dart';
-import '../../../widgets/botao_alternar_tema.dart';
-import '../widgets/menu_lateral_professor.dart';
-import '../../autenticacao/perfil_navegacao.dart';
-import '../navegacao_professor.dart';
-import '../../pacientes/buscar_paciente_view.dart';
 import '../revisar_fichas_view.dart';
 
 part 'widgets/pendencias_controls_widgets.dart';
@@ -23,22 +17,12 @@ class PendenciasProfessorView extends StatefulWidget {
       _PendenciasProfessorViewState();
 }
 
-class _PendenciasProfessorViewState extends State<PendenciasProfessorView>
-    with EstadoMenuProfessor {
-
+class _PendenciasProfessorViewState extends State<PendenciasProfessorView> {
   String _tab = 'Todas';
   int _page = 0;
   int _perPage = 10;
   bool _oldestFirst = true;
 
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<ProfessorViewModel>().loadPending();
-    });
-  }
 
   Future<void> _review(ProfessorFichaModel ficha) async {
     final loaded = await context.read<ProfessorViewModel>().loadFicha(ficha.id);
@@ -47,14 +31,6 @@ class _PendenciasProfessorViewState extends State<PendenciasProfessorView>
       MaterialPageRoute<void>(builder: (_) => const RevisarFichasView()),
     );
     if (mounted) await context.read<ProfessorViewModel>().loadPending();
-  }
-
-  void _openSearch() => Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView()),
-  );
-
-  void _selectMenu(String item) {
-    if (item != 'Pendências') navegarMenuProfessor(context, item);
   }
 
   Future<void> _openFilters() async {
@@ -111,43 +87,15 @@ class _PendenciasProfessorViewState extends State<PendenciasProfessorView>
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final colors = Theme.of(context).colorScheme;
-    final page = dark ? AppTheme.darkBackground : const Color(0xFFF7F8FA);
     final card = dark ? AppTheme.darkSurface : Colors.white;
     final line = dark ? const Color(0xFF263A56) : const Color(0xFFE1E5EB);
     final muted = dark ? const Color(0xFFB9C7DD) : const Color(0xFF52647E);
-    final usuario = context.watch<AutenticacaoViewModel>().usuario;
     final compact = MediaQuery.sizeOf(context).width < 760;
 
-    return Scaffold(
-      backgroundColor: page,
-      body: Row(
-        children: [
-          if (usuario != null)
-            ValueListenableBuilder<bool>(
-              valueListenable: menuRecolhido,
-              builder: (context, collapsed, _) => MenuLateralProfessor(
-                usuario: usuario,
-                selecionado: 'Pendências',
-                recolhido: collapsed,
-                onSelecionar: _selectMenu,
-                onAlternar: () =>
-                    menuRecolhido.value = !menuRecolhido.value,
-                onSair: () => sairDaConta(context),
-              ),
-            ),
-          Expanded(
-            child: SafeArea(
-              child: RefreshIndicator(
+    return RefreshIndicator(
                 onRefresh: context.read<ProfessorViewModel>().loadPending,
                 child: CustomScrollView(
                   slivers: [
-                    SliverToBoxAdapter(
-                      child: _Header(
-                        dark: dark,
-                        compact: compact,
-                        onSearch: _openSearch,
-                      ),
-                    ),
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(
                         compact ? 14 : 28,
@@ -237,12 +185,7 @@ class _PendenciasProfessorViewState extends State<PendenciasProfessorView>
                     ),
                   ],
                 ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+              );
   }
 
   Widget _content(

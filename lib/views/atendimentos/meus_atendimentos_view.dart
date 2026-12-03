@@ -4,12 +4,11 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/atendimento_model.dart';
 import '../../models/ficha_semiologia_model.dart';
+import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/atendimento_view_model.dart';
 import '../../view_models/semiologia_view_model.dart';
-import '../autenticacao/perfil_navegacao.dart';
 import '../pacientes/buscar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
-import '../../widgets/navegacao_inferior_aluno.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
 import 'semiologia/formulario_semiologia_view.dart';
 
@@ -20,7 +19,8 @@ class MeusAtendimentosView extends StatefulWidget {
   State<MeusAtendimentosView> createState() => _MeusAtendimentosViewState();
 }
 
-class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
+class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
+    with AppTabAware {
   final _searchController = TextEditingController();
   StatusFicha? _filter;
 
@@ -31,6 +31,10 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
       if (mounted) context.read<AtendimentoViewModel>().loadMyAttendances();
     });
   }
+
+  @override
+  void onTabResumed() =>
+      context.read<AtendimentoViewModel>().loadMyAttendances();
 
   @override
   void dispose() {
@@ -167,14 +171,6 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView> {
             ]),
           )),
         ]),
-      ),
-      bottomNavigationBar: NavegacaoInferiorAluno(
-        currentIndex: 2,
-        onDestinationSelected: (index) {
-          if (index == 0) navegarParaInicioAluno(context);
-          if (index == 1) Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const BuscarPacienteView()));
-          if (index == 3) abrirPerfil(context);
-        },
       ),
     );
   }

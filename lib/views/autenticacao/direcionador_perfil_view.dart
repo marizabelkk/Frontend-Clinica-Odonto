@@ -1,43 +1,116 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../models/usuario_model.dart';
-import '../../view_models/autenticacao_view_model.dart';
+import '../../ui/shell/app_destinations.dart';
+import '../../ui/shell/app_shell.dart';
+import '../../ui/shell/app_shell_scope.dart';
+import '../../view_models/odontograma_view_model.dart';
+import '../../view_models/paciente_view_model.dart';
+import '../../view_models/professor_view_model.dart';
 import '../administracao/dashboard_coordenacao_view.dart';
+import '../administracao/inicio_administrador_view.dart';
 import '../aluno/inicio_aluno_view.dart';
-import '../recepcao/inicio_recepcao_view.dart';
+import '../aluno/perfil_aluno_view.dart';
+import '../atendimentos/meus_atendimentos_view.dart';
+import '../pacientes/buscar_paciente_view.dart';
 import '../professor/inicio_professor_view.dart';
+import '../professor/revisoes_view.dart';
+import '../recepcao/inicio_recepcao_view.dart';
 import 'perfil_nao_reconhecido_view.dart';
-import 'entrar_view.dart';
+import 'perfil_navegacao.dart';
 
-/// Routes authenticated users to the area allowed by their profile.
-class DirecionadorPerfilView extends StatelessWidget {
+/// Monta a área permitida para o perfil do usuário autenticado.
+class DirecionadorPerfilView extends StatefulWidget {
   const DirecionadorPerfilView({required this.usuario, super.key});
 
   final UsuarioModel usuario;
 
   @override
-  Widget build(BuildContext context) {
-    return switch (usuario.perfil) {
-      PerfilUsuario.professor => const InicioProfessorView(),
-      PerfilUsuario.recepcao => const InicioRecepcaoView(),
-      PerfilUsuario.admin => const DashboardCoordenacaoView(),
-      PerfilUsuario.aluno => InicioAlunoView(
-        usuario: usuario,
-        onLogout: () => _logout(context),
-      ),
-      _ => PerfilNaoReconhecidoView(
-        usuario: usuario,
-        onLogout: () => _logout(context),
-      ),
-    };
-  }
+  State<DirecionadorPerfilView> createState() => _DirecionadorPerfilViewState();
 }
 
-void _logout(BuildContext context) {
-  context.read<AutenticacaoViewModel>().logout();
-  Navigator.of(context).pushAndRemoveUntil<void>(
-    MaterialPageRoute<void>(builder: (_) => const EntrarView()),
-    (_) => false,
+class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
+  /// Aba da tela Revisões, escolhida também pelos atalhos do início.
+  final _abaRevisoes = ValueNotifier(FichaStatus.aguardando);
+
+  UsuarioModel get usuario => widget.usuario;
+
+  @override
+  void dispose() {
+    _abaRevisoes.dispose();
+    super.dispose();
+  }
+
+  Widget _pagina(AppDestination destino) => switch (destino) {
+    AppDestination.inicio => switch (usuario.perfil) {
+      PerfilUsuario.professor => Builder(
+        builder: (context) => InicioProfessorView(
+          onAbrirRevisoes: (status) {
+            _abaRevisoes.value = status;
+            AppShellScope.of(context).select(AppDestination.revisoes);
+          },
+        ),
+      ),
+      PerfilUsuario.recepcao => const InicioRecepcaoView(),
+      PerfilUsuario.admin => const DashboardCoordenacaoView(),
+      _ => InicioAlunoView(usuario: usuario),
+    },
+    AppDestination.revisoes => RevisoesView(aba: _abaRevisoes),
+    AppDestination.pacientes => BuscarPacienteView(
+      // A recepção não abre o prontuário clínico.
+      allowOpenRecord: usuario.perfil != PerfilUsuario.recepcao,
+    ),
+    AppDestination.atendimentos => const MeusAtendimentosView(),
+    AppDestination.usuarios => const InicioAdministradorView(),
+    AppDestination.perfil => PerfilAlunoView(
+      usuario: usuario,
+      onLogout: () => sairDaConta(context),
+    ),
+  };
+
+  /// Cada destino tem o seu paciente aberto: assim um prontuário nunca mostra
+  /// os dados de outro, aberto em outro destino.
+  Widget _isolar(Widget child) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider(
+        create: (_) => PacienteViewModel(
+          repository: context.read<PacienteViewModel>().repository,
+        ),
+      ),
+      ChangeNotifierProvider(
+        create: (_) => OdontogramaViewModel(
+          repository: context.read<OdontogramaViewModel>().repository,
+        ),
+      ),
+    ],
+    child: child,
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final perfil = usuario.perfil;
+    if (perfil == PerfilUsuario.desconhecido) {
+      return PerfilNaoReconhecidoView(
+        usuario: usuario,
+        onLogout: () => sairDaConta(context),
+      );
+    }
+    return AppShell(
+      destinations: navFor(perfil),
+      pageBuilder: _pagina,
+      tabWrapper: _isolar,
+      userName: usuario.nome,
+      profileLabel: nomePerfil(perfil),
+      onLogout: () => sairDaConta(context),
+      badges: {
+        if (perfil == PerfilUsuario.professor)
+          AppDestination.revisoes: context
+              .watch<ProfessorViewModel>()
+              .pending
+              .length,
+      },
+    );
+  }
 }

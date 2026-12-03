@@ -12,6 +12,8 @@ import 'package:ondonto_uninassau/services/repositories/paciente_repository.dart
 import 'package:ondonto_uninassau/services/repositories/semiologia_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/professor_repository.dart';
 import 'package:ondonto_uninassau/main.dart';
+import 'package:ondonto_uninassau/ui/shell/app_bottom_nav.dart';
+import 'package:ondonto_uninassau/ui/shell/app_sidebar.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -29,6 +31,33 @@ void main() {
     expect(find.text('Contas de teste'), findsNothing);
     expect(find.textContaining('debug'), findsNothing);
   });
+
+  for (final largura in [360.0, 768.0, 1440.0]) {
+    testWidgets('login cabe em $largura, claro e escuro, texto a 130%', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_app('ALUNO'));
+      await _resize(tester, largura);
+      for (var i = 0; i < 2; i++) {
+        expect(tester.takeException(), isNull);
+        expect(find.text('Bem-vindo(a) de volta!'), findsOneWidget);
+        expect(find.text('Prontuário Digital'), findsOneWidget);
+        expect(find.text('Lembrar de mim'), findsOneWidget);
+        expect(find.text('Versão 1.0.0'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('theme-toggle')));
+        await tester.pumpAndSettle();
+      }
+      final entrar = find.widgetWithText(FilledButton, 'Entrar');
+      await tester.ensureVisible(entrar);
+      await tester.tap(entrar);
+      await tester.pumpAndSettle();
+      expect(find.text('Informe seu e-mail.'), findsOneWidget);
+      expect(find.text('Informe sua senha.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('the dark mode toggle switches the whole app theme', (
     tester,
@@ -50,8 +79,8 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(_app('ALUNO'));
-    await tester.ensureVisible(find.text('Esqueci minha senha'));
-    await tester.tap(find.text('Esqueci minha senha'));
+    await tester.ensureVisible(find.text('Esqueceu sua senha?'));
+    await tester.tap(find.text('Esqueceu sua senha?'));
     await tester.pumpAndSettle();
     expect(find.text('Recuperar senha'), findsOneWidget);
 
@@ -75,82 +104,97 @@ void main() {
   testWidgets('professor sidebar can collapse and expand repeatedly', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1910, 935);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     await _loginAs(tester, 'PROFESSOR');
+    await _resize(tester, 1440);
 
-    Future<void> toggle(String tooltip) async {
-      await tester.tap(find.byTooltip(tooltip));
+    for (var i = 0; i < 3; i++) {
+      expect(find.text('Revisões'), findsOneWidget);
+      await tester.tap(find.byTooltip('Recolher menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Revisões'), findsNothing);
+      expect(find.byTooltip('Revisões'), findsOneWidget);
+      await tester.tap(find.byTooltip('Expandir menu'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
+  });
 
-    expect(find.text('Pendências de aprovação'), findsOneWidget);
-    expect(find.byTooltip('Recolher menu'), findsOneWidget);
-    expect(find.text('Atendimentos'), findsOneWidget);
+  testWidgets('professor shortcuts open the reviews screen', (tester) async {
+    await _loginAs(tester, 'PROFESSOR');
+    await _resize(tester, 1440);
 
-    await toggle('Recolher menu');
-    expect(find.text('Pendências de aprovação'), findsOneWidget);
-    expect(find.byTooltip('Expandir menu'), findsOneWidget);
-    expect(find.text('Atendimentos'), findsNothing);
-
-    await toggle('Expandir menu');
-    expect(find.text('Pendências de aprovação'), findsOneWidget);
-    expect(find.byTooltip('Recolher menu'), findsOneWidget);
-    expect(find.text('Atendimentos'), findsOneWidget);
-
-    for (var i = 0; i < 3; i++) {
-      await toggle('Recolher menu');
-      expect(find.text('Pendências de aprovação'), findsOneWidget);
-      await toggle('Expandir menu');
-      expect(find.text('Pendências de aprovação'), findsOneWidget);
-    }
-
-    await tester.tap(find.text('Pacientes'));
+    await tester.tap(find.text('Ver todas').first);
     await tester.pumpAndSettle();
-    expect(find.text('Resultados da busca'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Pendências de aprovação'), findsOneWidget);
+    expect(find.byType(Tab), findsNWidgets(3));
 
-    await toggle('Recolher menu');
-    await tester.tap(find.byTooltip('Pacientes'));
-    await tester.pumpAndSettle();
-    expect(find.text('Resultados da busca'), findsOneWidget);
+    // voltar do sistema leva ao Início
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Pendências de aprovação'), findsOneWidget);
   });
 
-  testWidgets('professor pending links open the pending list view', (
+  for (final (perfil, itens) in [
+    ('ALUNO', ['Início', 'Pacientes', 'Atendimentos', 'Perfil']),
+    ('PROFESSOR', ['Início', 'Revisões', 'Pacientes', 'Perfil']),
+    ('RECEPCAO', ['Início', 'Pacientes', 'Perfil']),
+    ('ADMIN', ['Início', 'Usuários', 'Perfil']),
+  ]) {
+    for (final largura in [360.0, 768.0, 1440.0]) {
+      testWidgets('$perfil navega por todo o menu em $largura', (tester) async {
+        await _loginAs(tester, perfil);
+        await _resize(tester, largura);
+
+        final menu = largura < 600
+            ? find.byType(AppBottomNav)
+            : find.byType(AppSidebar);
+        expect(menu, findsOneWidget);
+        expect(find.byType(Drawer), findsNothing);
+        Finder item(String nome) => find.descendant(
+          of: menu,
+          matching: largura == 768 ? find.byTooltip(nome) : find.text(nome),
+        );
+
+        for (final nome in itens) {
+          await tester.tap(item(nome));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: nome);
+          expect(find.byTooltip('Voltar'), findsNothing, reason: nome);
+        }
+        // o último é o Perfil: único lugar do conteúdo com "Sair"
+        expect(find.text('Sair da conta'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Sair da conta'), findsNothing);
+      });
+    }
+  }
+
+  testWidgets('a student form survives changing menu and screen size', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1910, 935);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await _loginAs(tester, 'PROFESSOR');
-
-    Future<void> expectPendingPage() async {
+    await _loginAs(tester, 'ALUNO');
+    await _resize(tester, 1440);
+    final menu = find.byType(AppSidebar);
+    Future<void> abrir(String nome) async {
+      await tester.tap(find.descendant(of: menu, matching: find.text(nome)));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Visualize todas as fichas'), findsOneWidget);
     }
 
-    await tester.tap(find.text('Ver todas').first);
-    await expectPendingPage();
-    await tester.binding.handlePopRoute();
+    await abrir('Pacientes');
+    await tester.tap(find.text('Cadastrar novo paciente'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Maria');
+    await abrir('Perfil');
+    await abrir('Pacientes');
+    expect(find.text('Maria'), findsOneWidget);
+    await _resize(tester, 360);
+    expect(find.text('Maria'), findsOneWidget);
+    await _resize(tester, 1440);
 
-    await tester.ensureVisible(find.text('Ver pendências'));
-    await tester.tap(find.text('Ver pendências'));
-    await expectPendingPage();
-    await tester.binding.handlePopRoute();
+    await abrir('Pacientes');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sair do formulário'));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.widgetWithText(ListTile, 'Pendências').first);
-    await expectPendingPage();
+    expect(find.text('Resultados da busca'), findsOneWidget);
   });
 
   testWidgets('routes an aluno to the student area', (tester) async {
@@ -189,7 +233,7 @@ void main() {
   ) async {
     await _loginAs(tester, 'ADMIN');
     expect(find.text('Coordenação · Dashboard das consultas'), findsOneWidget);
-    await tester.tap(find.text('Usuários'));
+    await tester.tap(find.byTooltip('Usuários'));
     await tester.pumpAndSettle();
     expect(find.text('Usuários'), findsWidgets); // título da lista e item do menu
     expect(find.text('Adicionar'), findsOneWidget);
@@ -214,6 +258,14 @@ void main() {
   });
 }
 
+/// Depois do login, para testar a área interna e não a tela de login.
+Future<void> _resize(WidgetTester tester, double width) async {
+  tester.view.physicalSize = Size(width, 935);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _loginAs(WidgetTester tester, String perfil) async {
   await tester.pumpWidget(_app(perfil));
   await tester.enterText(
@@ -221,7 +273,7 @@ Future<void> _loginAs(WidgetTester tester, String perfil) async {
     'usuario@uninassau.edu.br',
   );
   await tester.enterText(find.byType(TextFormField).at(1), 'senha');
-  final submitButton = find.byType(ElevatedButton);
+  final submitButton = find.widgetWithText(FilledButton, 'Entrar');
   await tester.ensureVisible(submitButton);
   await tester.tap(submitButton);
   await tester.pumpAndSettle();

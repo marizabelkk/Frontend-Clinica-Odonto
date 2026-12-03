@@ -8,8 +8,6 @@ import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/administracao_usuarios_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
-import 'widgets/navegacao_inferior_coordenacao.dart';
-import '../autenticacao/entrar_view.dart';
 
 part 'widgets/admin_user_components.dart';
 part 'widgets/usuario_form_dialog.dart';
@@ -131,14 +129,6 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView> {
     context,
   ).showSnackBar(SnackBar(content: Text(texto)));
 
-  void _logout(BuildContext context) {
-    context.read<AutenticacaoViewModel>().logout();
-    Navigator.of(context).pushAndRemoveUntil<void>(
-      MaterialPageRoute<void>(builder: (_) => const EntrarView()),
-      (_) => false,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AutenticacaoViewModel>().usuario;
@@ -161,7 +151,6 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView> {
             _CabecalhoCoordenacao(
               nome: nome,
               onRefresh: _carregarUsuarios,
-              onLogout: () => _logout(context),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 17, 16, 10),
@@ -222,17 +211,6 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView> {
             Expanded(child: _buildUserList(adminViewModel)),
           ],
         ),
-      ),
-      bottomNavigationBar: NavegacaoInferiorCoordenacao(
-        currentIndex: 1,
-        onDestinationSelected: (index) {
-          if (index == 0) {
-            Navigator.of(context).popUntil((route) => route.isFirst);
-          }
-          if (index == 2) {
-            _logout(context);
-          }
-        },
       ),
     );
   }

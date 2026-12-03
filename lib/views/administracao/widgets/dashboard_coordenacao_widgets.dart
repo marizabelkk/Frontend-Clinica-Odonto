@@ -11,12 +11,10 @@ class _CabecalhoDashboard extends StatelessWidget {
   const _CabecalhoDashboard({
     required this.nome,
     required this.onRefresh,
-    required this.onLogout,
   });
 
   final String nome;
   final VoidCallback onRefresh;
-  final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -58,12 +56,6 @@ class _CabecalhoDashboard extends StatelessWidget {
                   icon: const Icon(Icons.refresh),
                 ),
                 const BotaoAlternarTema(color: Colors.white),
-                IconButton(
-                  tooltip: 'Sair',
-                  onPressed: onLogout,
-                  color: Colors.white,
-                  icon: const Icon(Icons.logout),
-                ),
               ],
             ),
           ),

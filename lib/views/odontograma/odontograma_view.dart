@@ -5,10 +5,6 @@ import '../../core/theme/app_theme.dart';
 import '../../models/odontograma_model.dart';
 import '../../view_models/odontograma_view_model.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
-import '../../widgets/navegacao_inferior_aluno.dart';
-import '../atendimentos/meus_atendimentos_view.dart';
-import '../autenticacao/perfil_navegacao.dart';
-import '../pacientes/buscar_paciente_view.dart';
 import 'widgets/grafico_odontograma.dart';
 import 'widgets/mapa_dentes.dart';
 
@@ -26,7 +22,6 @@ class OdontogramaView extends StatefulWidget {
     this.canManageExisting = false,
     this.currentUserId,
     this.pacienteNome,
-    this.showStudentNavigation = false,
     super.key,
   });
 
@@ -38,7 +33,6 @@ class OdontogramaView extends StatefulWidget {
   final bool canManageExisting;
   final int? currentUserId;
   final String? pacienteNome;
-  final bool showStudentNavigation;
 
   @override
   State<OdontogramaView> createState() => _OdontogramaViewState();
@@ -298,29 +292,6 @@ class _OdontogramaViewState extends State<OdontogramaView> {
           ],
         ),
       ),
-      bottomNavigationBar: widget.showStudentNavigation
-          ? NavegacaoInferiorAluno(
-              currentIndex: 1,
-              onDestinationSelected: (index) {
-                if (index == 0) navegarParaInicioAluno(context);
-                if (index == 1) {
-                  Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const BuscarPacienteView(),
-                    ),
-                  );
-                }
-                if (index == 2) {
-                  Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const MeusAtendimentosView(),
-                    ),
-                  );
-                }
-                if (index == 3) abrirPerfil(context);
-              },
-            )
-          : null,
     );
   }
 }

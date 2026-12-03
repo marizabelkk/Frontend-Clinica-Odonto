@@ -4,13 +4,11 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/api_date.dart';
 import '../../models/dashboard_coordenacao_model.dart';
+import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/dashboard_coordenacao_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
-import '../autenticacao/entrar_view.dart';
-import 'inicio_administrador_view.dart';
-import 'widgets/navegacao_inferior_coordenacao.dart';
 
 part 'widgets/dashboard_coordenacao_widgets.dart';
 
@@ -25,7 +23,8 @@ class DashboardCoordenacaoView extends StatefulWidget {
       _DashboardCoordenacaoViewState();
 }
 
-class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView> {
+class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
+    with AppTabAware {
   _VisaoDashboard _visao = _VisaoDashboard.alunos;
 
   @override
@@ -36,24 +35,12 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView> {
     });
   }
 
+  // Usuários podem ter sido criados, inativados ou excluídos.
+  @override
+  void onTabResumed() => _carregar();
+
   Future<void> _carregar() =>
       context.read<DashboardCoordenacaoViewModel>().load();
-
-  void _logout() {
-    context.read<AutenticacaoViewModel>().logout();
-    Navigator.of(context).pushAndRemoveUntil<void>(
-      MaterialPageRoute<void>(builder: (_) => const EntrarView()),
-      (_) => false,
-    );
-  }
-
-  Future<void> _abrirUsuarios() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const InicioAdministradorView()),
-    );
-    // Usuários podem ter sido criados, inativados ou excluídos.
-    if (mounted) await _carregar();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +60,6 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView> {
             _CabecalhoDashboard(
               nome: nome,
               onRefresh: _carregar,
-              onLogout: _logout,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
@@ -110,13 +96,6 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView> {
             Expanded(child: _conteudo(viewModel)),
           ],
         ),
-      ),
-      bottomNavigationBar: NavegacaoInferiorCoordenacao(
-        currentIndex: 0,
-        onDestinationSelected: (index) {
-          if (index == 1) _abrirUsuarios();
-          if (index == 2) _logout();
-        },
       ),
     );
   }

@@ -100,8 +100,8 @@ void main() {
   ) async {
     final adapter = _FakeAdapter();
     await tester.pumpWidget(_app(adapter: adapter));
-    await tester.ensureVisible(find.text('Esqueci minha senha'));
-    await tester.tap(find.text('Esqueci minha senha'));
+    await tester.ensureVisible(find.text('Esqueceu sua senha?'));
+    await tester.tap(find.text('Esqueceu sua senha?'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextFormField).first, 'x@gmail.com');
@@ -159,7 +159,7 @@ void main() {
     final adapter = _FakeAdapter();
     await tester.pumpWidget(_app(adapter: adapter));
     await _loginAsAdmin(tester);
-    await tester.tap(find.text('Usuários'));
+    await tester.tap(find.byTooltip('Usuários'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Adicionar'));
     await tester.pumpAndSettle();
@@ -194,7 +194,7 @@ void main() {
 
     // voltar ao dashboard recarrega os indicadores
     final before = adapter.dashboardCalls;
-    await tester.tap(find.text('Dashboard'));
+    await tester.tap(find.byTooltip('Início'));
     await tester.pumpAndSettle();
     expect(adapter.dashboardCalls, before + 1);
   });
@@ -213,7 +213,7 @@ Future<void> _loginAsAdmin(WidgetTester tester) async {
     'coord@uninassau.edu.br',
   );
   await tester.enterText(find.byType(TextFormField).at(1), 'senha');
-  final submit = find.byType(ElevatedButton);
+  final submit = find.widgetWithText(FilledButton, 'Entrar');
   await tester.ensureVisible(submit);
   await tester.tap(submit);
   await tester.pumpAndSettle();

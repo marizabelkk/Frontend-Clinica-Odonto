@@ -13,6 +13,7 @@ import 'package:ondonto_uninassau/services/repositories/autenticacao_repository.
 import 'package:ondonto_uninassau/services/repositories/paciente_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/professor_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/semiologia_repository.dart';
+import 'package:ondonto_uninassau/ui/shell/app_sidebar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Percorre todas as telas da área do professor com respostas REAIS da API
@@ -25,21 +26,25 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   Future<void> entrar(WidgetTester tester, _FakeApi adapter) async {
+    await tester.pumpWidget(_app(adapter));
+    await tester.enterText(find.byType(TextFormField).at(0), 'prof@uninassau.edu.br');
+    await tester.enterText(find.byType(TextFormField).at(1), 'senha');
+    final entrar = find.widgetWithText(FilledButton, 'Entrar');
+    await tester.ensureVisible(entrar);
+    await tester.tap(entrar);
+    await tester.pumpAndSettle();
+    // só depois do login: estes testes são da área do professor no desktop
     tester.view.physicalSize = const Size(1910, 935);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(_app(adapter));
-    await tester.enterText(find.byType(TextFormField).at(0), 'prof@uninassau.edu.br');
-    await tester.enterText(find.byType(TextFormField).at(1), 'senha');
-    final entrar = find.byType(ElevatedButton);
-    await tester.ensureVisible(entrar);
-    await tester.tap(entrar);
     await tester.pumpAndSettle();
   }
 
   Future<void> menu(WidgetTester tester, String item) async {
-    await tester.tap(find.widgetWithText(ListTile, item).first);
+    await tester.tap(
+      find.descendant(of: find.byType(AppSidebar), matching: find.text(item)),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -59,34 +64,56 @@ void main() {
     expect(find.text('Revisar'), findsOneWidget);
   });
 
-  testWidgets('menu: Pendências, Aprovadas, Devolvidas e Atendimentos abrem e voltam', (
+  testWidgets('menu: Revisões reúne as fichas em três abas, sem rascunhos', (
     tester,
   ) async {
     await entrar(tester, _FakeApi(api));
 
-    await menu(tester, 'Pendências');
-    expect(find.textContaining('Visualize todas as fichas'), findsOneWidget);
-
-    await menu(tester, 'Aprovadas');
-    expect(find.text('Fichas aprovadas'), findsOneWidget);
+    await menu(tester, 'Revisões');
+    expect(find.byType(Tab), findsNWidgets(3));
+    expect(find.text('Rascunho'), findsNothing);
     expect(find.text(nomePaciente), findsWidgets);
 
-    await menu(tester, 'Devolvidas');
-    expect(find.text('Fichas devolvidas para correção'), findsOneWidget);
-    expect(find.text(nomePaciente), findsWidgets);
+    await tester.tap(find.widgetWithText(Tab, 'Correção solicitada'));
+    await tester.pumpAndSettle();
+    expect(find.text(nomePaciente), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(Tab, 'Aprovadas'));
+    await tester.pumpAndSettle();
+    expect(find.text(nomePaciente), findsOneWidget);
 
     await menu(tester, 'Início');
     expect(find.text('Pendências de aprovação'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Atendimentos lista todos e o status de cada ficha', (tester) async {
+  testWidgets('o texto da revisão continua lá ao trocar de menu', (
+    tester,
+  ) async {
     await entrar(tester, _FakeApi(api));
-    await menu(tester, 'Atendimentos');
+    await tester.tap(find.text('Revisar'));
+    await tester.pumpAndSettle();
+    final campo = find.byType(TextField).last;
+    await tester.ensureVisible(campo);
+    await tester.enterText(campo, 'Rever o diagnóstico');
 
-    expect(find.text('Atendimentos da clínica'), findsOneWidget);
-    expect(find.text(nomePaciente), findsNWidgets((api['atendimentos'] as List).length));
-    expect(tester.takeException(), isNull);
+    // abre outra ficha em outro destino
+    await menu(tester, 'Revisões');
+    await tester.tap(find.widgetWithText(Tab, 'Aprovadas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(nomePaciente).first);
+    await tester.pumpAndSettle();
+
+    await menu(tester, 'Início');
+    expect(find.text('Rever o diagnóstico'), findsOneWidget);
+    expect(find.text('Aprovar ficha'), findsOneWidget);
+
+    // tocar no menu atual pede confirmação antes de descartar
+    await menu(tester, 'Início');
+    expect(find.text('Sair do formulário?'), findsOneWidget);
+    await tester.tap(find.text('Continuar editando'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rever o diagnóstico'), findsOneWidget);
   });
 
   testWidgets('abrir uma ficha pendente mostra a revisão com a semiologia', (tester) async {
@@ -147,7 +174,12 @@ void main() {
 
   testWidgets('Sair encerra a sessão e volta ao login', (tester) async {
     await entrar(tester, _FakeApi(api));
+    tester.view.reset(); // o login é testado em tela pequena
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Sair'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sair da conta?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Sair'));
     await tester.pumpAndSettle();
     expect(find.text('E-mail institucional'), findsOneWidget);
   });

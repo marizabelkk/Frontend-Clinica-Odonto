@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../ui/shell/app_shell_scope.dart';
 import '../../../models/atendimento_model.dart';
 import '../../../models/ficha_semiologia_model.dart';
 import '../../../models/odontograma_model.dart';
@@ -502,7 +503,9 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
+    return AppOpenForm(
+      enabled: _canEdit,
+      child: Scaffold(
       backgroundColor: EstiloPaginaAluno.background(context),
       body: Theme(
         data: EstiloPaginaAluno.readableTheme(context),
@@ -833,6 +836,7 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
