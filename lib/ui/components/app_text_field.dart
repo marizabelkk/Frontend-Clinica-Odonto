@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_theme.dart';
+
+/// Campo com rótulo sempre acima.
+class AppTextField extends StatelessWidget {
+  const AppTextField({
+    required this.label,
+    this.controller,
+    this.initialValue,
+    this.hint,
+    this.helper,
+    this.icon,
+    this.suffix,
+    this.required = false,
+    this.enabled = true,
+    this.readOnly = false,
+    this.obscureText = false,
+    this.minLines,
+    this.maxLines = 1,
+    this.keyboardType,
+    this.textInputAction,
+    this.autofillHints,
+    this.validator,
+    this.onChanged,
+    this.onFieldSubmitted,
+    this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final TextEditingController? controller;
+  final String? initialValue, hint, helper;
+  final IconData? icon;
+  final Widget? suffix;
+
+  /// Só mostra o asterisco; a regra continua no [validator].
+  final bool required;
+  final bool enabled, readOnly, obscureText;
+  final int? minLines, maxLines;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final FormFieldValidator<String>? validator;
+  final ValueChanged<String>? onChanged, onFieldSubmitted;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final danger = theme.colorScheme.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: label,
+            children: [
+              if (required)
+                TextSpan(
+                  text: ' *',
+                  style: TextStyle(color: danger),
+                ),
+            ],
+          ),
+          style: theme.textTheme.labelMedium,
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          initialValue: initialValue,
+          enabled: enabled,
+          readOnly: readOnly,
+          obscureText: obscureText,
+          minLines: minLines,
+          maxLines: maxLines,
+          keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          autofillHints: autofillHints,
+          validator: validator,
+          onChanged: onChanged,
+          onFieldSubmitted: onFieldSubmitted,
+          onTap: onTap,
+          style: theme.textTheme.bodyLarge,
+          decoration: InputDecoration(
+            hintText: hint,
+            helperText: helper,
+            prefixIcon: icon == null ? null : Icon(icon, size: 20),
+            suffixIcon: suffix,
+          ),
+          errorBuilder: (context, message) => Row(
+            children: [
+              Icon(Icons.error_outline, size: 16, color: danger),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  message,
+                  style: theme.textTheme.bodySmall!.copyWith(color: danger),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

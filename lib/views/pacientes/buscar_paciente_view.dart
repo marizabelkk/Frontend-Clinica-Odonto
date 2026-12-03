@@ -10,7 +10,7 @@ import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/paciente_view_model.dart';
 import '../autenticacao/perfil_navegacao.dart';
 import 'prontuario/prontuario_view.dart';
-import '../aluno/iniciar_atendimento_view.dart';
+import '../atendimentos/iniciar_atendimento_view.dart';
 import '../../widgets/navegacao_inferior_aluno.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
 import '../atendimentos/meus_atendimentos_view.dart';

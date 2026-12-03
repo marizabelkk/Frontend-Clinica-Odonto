@@ -6,8 +6,8 @@ import '../../core/theme/app_theme.dart';
 import '../../models/paciente_model.dart';
 import '../../view_models/atendimento_view_model.dart';
 import '../../widgets/navegacao_inferior_aluno.dart';
-import '../atendimentos/meus_atendimentos_view.dart';
-import '../atendimentos/semiologia/formulario_semiologia_view.dart';
+import 'meus_atendimentos_view.dart';
+import 'semiologia/formulario_semiologia_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
 // ---------------------------------------------------------------------------
@@ -829,7 +829,7 @@ class _MessageCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null) trailing!,
+            ?trailing,
           ],
         ),
       );

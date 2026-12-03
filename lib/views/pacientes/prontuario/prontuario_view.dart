@@ -14,7 +14,7 @@ import '../../../view_models/autenticacao_view_model.dart';
 import '../../../view_models/paciente_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
 import '../../odontograma/odontograma_view.dart';
-import '../../aluno/iniciar_atendimento_view.dart';
+import '../../atendimentos/iniciar_atendimento_view.dart';
 import '../../atendimentos/semiologia/formulario_semiologia_view.dart';
 import '../../atendimentos/meus_atendimentos_view.dart';
 import '../../autenticacao/perfil_navegacao.dart';
