@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/institutional_email.dart';
+import '../../core/theme/app_theme.dart';
+import '../../ui/components/app_states.dart';
+import '../../ui/components/app_text_field.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import 'entrar_view.dart';
 import 'widgets/estrutura_autenticacao.dart';
@@ -63,100 +66,54 @@ class _AtivarContaViewState extends State<AtivarContaView> {
 
   @override
   Widget build(BuildContext context) => EstruturaAutenticacao(
-    child: _activated ? _success(context) : _form(context),
+    title: 'Ativar conta',
+    child: _activated ? _success() : _form(),
   );
 
-  Widget _success(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Icon(
-          Icons.verified_outlined,
-          size: 44,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'Conta ativada com sucesso',
-          textAlign: TextAlign.center,
-          style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Enviamos um e-mail de confirmação. Você já pode entrar na plataforma com sua nova senha.',
-          textAlign: TextAlign.center,
-          style: textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 24),
-        ElevatedButton(
-          style: EstruturaAutenticacao.buttonStyle(context),
-          onPressed: _goToLogin,
-          child: const Text('Ir para o login'),
-        ),
-      ],
-    );
-  }
+  Widget _success() => AppEmptyState(
+    icon: Icons.verified_outlined,
+    title: 'Conta ativada com sucesso',
+    message:
+        'Enviamos um e-mail de confirmação. Você já pode entrar na plataforma com sua nova senha.',
+    action: FilledButton(
+      onPressed: _goToLogin,
+      child: const Text('Ir para o login'),
+    ),
+  );
 
-  Widget _form(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+  Widget _form() {
     return Form(
       key: _formKey,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.how_to_reg_outlined, size: 44, color: colors.primary),
-          const SizedBox(height: 12),
-          Text(
-            'Ativar conta',
-            textAlign: TextAlign.center,
-            style: textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
+          const ApoioAutenticacao(
             'Informe sua conta institucional e defina a senha de acesso à plataforma.',
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium,
           ),
-          const SizedBox(height: 22),
-          TextFormField(
+          const SizedBox(height: AppSpacing.xl),
+          AppTextField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.email],
-            decoration: EstruturaAutenticacao.decoration(
-              context,
-              label: 'E-mail institucional',
-              hint: InstitutionalEmail.example,
-              icon: Icons.mail_outline,
-            ),
+            label: 'E-mail institucional',
+            hint: InstitutionalEmail.example,
+            icon: Icons.mail_outline,
             validator: InstitutionalEmail.validator,
           ),
-          const SizedBox(height: 14),
-          TextFormField(
+          const SizedBox(height: AppSpacing.lg),
+          AppTextField(
             controller: _passwordController,
             obscureText: _obscure,
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.newPassword],
-            decoration: EstruturaAutenticacao.decoration(
-              context,
-              label: 'Nova senha',
-              hint: 'Mínimo de 8 caracteres',
-              icon: Icons.lock_outline,
-              suffix: IconButton(
-                tooltip: _obscure ? 'Mostrar senha' : 'Ocultar senha',
-                onPressed: () => setState(() => _obscure = !_obscure),
-                icon: Icon(
-                  _obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
-              ),
+            label: 'Nova senha',
+            hint: 'Mínimo de 8 caracteres',
+            icon: Icons.lock_outline,
+            suffix: BotaoMostrarSenha(
+              obscure: _obscure,
+              onPressed: () => setState(() => _obscure = !_obscure),
             ),
             validator: (value) {
               final text = value ?? '';
@@ -167,46 +124,27 @@ class _AtivarContaViewState extends State<AtivarContaView> {
               return null;
             },
           ),
-          const SizedBox(height: 14),
-          TextFormField(
+          const SizedBox(height: AppSpacing.lg),
+          AppTextField(
             controller: _confirmController,
             obscureText: _obscure,
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _submit(),
-            decoration: EstruturaAutenticacao.decoration(
-              context,
-              label: 'Confirmar senha',
-              icon: Icons.lock_outline,
-            ),
+            label: 'Confirmar senha',
+            icon: Icons.lock_outline,
             validator: (value) => value == _passwordController.text
                 ? null
                 : 'As senhas não coincidem.',
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              _error!,
-              key: const Key('activation-error'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: colors.error,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-          const SizedBox(height: 18),
-          ElevatedButton(
-            style: EstruturaAutenticacao.buttonStyle(context),
-            onPressed: _isSaving ? null : _submit,
-            child: _isSaving
-                ? const SizedBox(
-                    height: 22,
-                    width: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Ativar conta'),
+          if (_error != null)
+            ErroAutenticacao(_error!, key: const Key('activation-error')),
+          const SizedBox(height: AppSpacing.xl),
+          BotaoEnviar(
+            label: 'Ativar conta',
+            loading: _isSaving,
+            onPressed: _submit,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           TextButton(
             onPressed: _isSaving ? null : _goToLogin,
             child: const Text('Ir para o login'),

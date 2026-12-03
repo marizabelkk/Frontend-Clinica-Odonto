@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
 
@@ -19,8 +20,10 @@ class AppTextField extends StatelessWidget {
     this.minLines,
     this.maxLines = 1,
     this.keyboardType,
+    this.textCapitalization = TextCapitalization.none,
     this.textInputAction,
     this.autofillHints,
+    this.inputFormatters,
     this.validator,
     this.onChanged,
     this.onFieldSubmitted,
@@ -39,8 +42,10 @@ class AppTextField extends StatelessWidget {
   final bool enabled, readOnly, obscureText;
   final int? minLines, maxLines;
   final TextInputType? keyboardType;
+  final TextCapitalization textCapitalization;
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
   final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onChanged, onFieldSubmitted;
   final VoidCallback? onTap;
@@ -76,8 +81,10 @@ class AppTextField extends StatelessWidget {
           minLines: minLines,
           maxLines: maxLines,
           keyboardType: keyboardType,
+          textCapitalization: textCapitalization,
           textInputAction: textInputAction,
           autofillHints: autofillHints,
+          inputFormatters: inputFormatters,
           validator: validator,
           onChanged: onChanged,
           onFieldSubmitted: onFieldSubmitted,

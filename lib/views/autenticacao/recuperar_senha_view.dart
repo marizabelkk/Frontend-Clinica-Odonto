@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/institutional_email.dart';
+import '../../core/theme/app_theme.dart';
+import '../../ui/components/app_text_field.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import 'widgets/estrutura_autenticacao.dart';
 import 'redefinir_senha_view.dart';
@@ -37,9 +39,9 @@ class _RecuperarSenhaViewState extends State<RecuperarSenhaView> {
       _error = null;
     });
     final email = _emailController.text.trim();
-    final error = await context.read<AutenticacaoViewModel>().requestPasswordReset(
-      email,
-    );
+    final error = await context
+        .read<AutenticacaoViewModel>()
+        .requestPasswordReset(email);
     if (!mounted) return;
     setState(() {
       _isSending = false;
@@ -57,76 +59,38 @@ class _RecuperarSenhaViewState extends State<RecuperarSenhaView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
     return EstruturaAutenticacao(
-      showBack: true,
+      title: 'Recuperar senha',
       child: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              Icons.mark_email_read_outlined,
-              size: 44,
-              color: colors.primary,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Recuperar senha',
-              textAlign: TextAlign.center,
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
+            const ApoioAutenticacao(
               'Informe o e-mail institucional da sua conta. Enviaremos um código de 6 dígitos para redefinir a senha.',
-              textAlign: TextAlign.center,
-              style: textTheme.bodyMedium,
             ),
-            const SizedBox(height: 24),
-            TextFormField(
+            const SizedBox(height: AppSpacing.xl),
+            AppTextField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.email],
               onFieldSubmitted: (_) => _send(),
-              decoration: EstruturaAutenticacao.decoration(
-                context,
-                label: 'E-mail institucional',
-                hint: InstitutionalEmail.example,
-                icon: Icons.mail_outline,
-              ),
+              label: 'E-mail institucional',
+              hint: InstitutionalEmail.example,
+              icon: Icons.mail_outline,
               validator: InstitutionalEmail.validator,
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                key: const Key('forgot-error'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colors.error,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            ElevatedButton(
-              style: EstruturaAutenticacao.buttonStyle(context),
-              onPressed: _isSending ? null : _send,
-              child: _isSending
-                  ? const SizedBox(
-                      height: 22,
-                      width: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Enviar código'),
+            if (_error != null)
+              ErroAutenticacao(_error!, key: const Key('forgot-error')),
+            const SizedBox(height: AppSpacing.xl),
+            BotaoEnviar(
+              label: 'Enviar código',
+              loading: _isSending,
+              onPressed: _send,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextButton(
               onPressed: _isSending
                   ? null
@@ -138,7 +102,11 @@ class _RecuperarSenhaViewState extends State<RecuperarSenhaView> {
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Voltar ao login'),
+              child: Text(
+                EstruturaAutenticacao.dentroDoApp(context)
+                    ? 'Voltar ao perfil'
+                    : 'Voltar ao login',
+              ),
             ),
           ],
         ),

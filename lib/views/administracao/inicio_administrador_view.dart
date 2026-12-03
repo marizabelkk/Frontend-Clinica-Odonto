@@ -4,10 +4,15 @@ import 'package:provider/provider.dart';
 import '../../core/constants/institutional_email.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/usuario_model.dart';
-import '../../view_models/autenticacao_view_model.dart';
+import '../../ui/components/components.dart';
+import '../../ui/shell/app_headers.dart';
+import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/administracao_usuarios_view_model.dart';
+import '../../view_models/autenticacao_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import '../../widgets/cabecalho_pagina_aluno.dart';
+import '../aluno/perfil_aluno_view.dart' show nomePerfil;
+import '../autenticacao/widgets/estrutura_autenticacao.dart'
+    show BotaoMostrarSenha;
 
 part 'widgets/admin_user_components.dart';
 part 'widgets/usuario_form_dialog.dart';
@@ -20,7 +25,9 @@ class InicioAdministradorView extends StatefulWidget {
       _InicioAdministradorViewState();
 }
 
-class _InicioAdministradorViewState extends State<InicioAdministradorView> {
+class _InicioAdministradorViewState extends State<InicioAdministradorView>
+    with AppTabAware {
+  final _busca = TextEditingController();
   PerfilUsuario? _perfilSelecionado;
 
   @override
@@ -31,11 +38,30 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView> {
     });
   }
 
+  @override
+  void dispose() {
+    _busca.dispose();
+    super.dispose();
+  }
+
+  @override
+  void onTabResumed() => _carregarUsuarios();
+
   Future<void> _carregarUsuarios() =>
       context.read<AdministracaoUsuariosViewModel>().loadUsers();
 
   Future<void> _alterarStatus(UsuarioModel usuario, bool ativo) async {
     final viewModel = context.read<AdministracaoUsuariosViewModel>();
+    if (!ativo) {
+      final confirmado = await _confirmar(
+        titulo: 'Desativar usuário?',
+        texto:
+            '${usuario.nome} não poderá entrar no sistema até ser ativado de novo.',
+        acao: 'Desativar',
+      );
+      if (!confirmado || !mounted) return;
+    }
+    if (viewModel.usuariosAtualizando.contains(usuario.id)) return;
     await viewModel.updateUserStatus(usuario.id, ativo: ativo);
     if (mounted) _showOperationFeedback(viewModel);
   }
@@ -77,189 +103,238 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView> {
       email: dados.email,
       perfil: dados.perfil,
       matricula: dados.matricula,
-      senha: dados.senha,
     );
     if (mounted) _showOperationFeedback(viewModel);
+  }
+
+  Future<void> _redefinirSenha(UsuarioModel usuario) async {
+    final senha = await showDialog<String>(
+      context: context,
+      builder: (_) => _RedefinirSenhaDialog(usuario: usuario),
+    );
+    if (senha == null || !mounted) return;
+    final viewModel = context.read<AdministracaoUsuariosViewModel>();
+    await viewModel.updateUser(
+      id: usuario.id,
+      nome: usuario.nome,
+      email: usuario.email,
+      perfil: usuario.perfil,
+      matricula: usuario.matricula,
+      senha: senha,
+    );
+    if (mounted) {
+      _showOperationFeedback(viewModel, sucesso: 'Senha redefinida.');
+    }
   }
 
   Future<_DadosUsuario?> _abrirFormulario({
     UsuarioModel? usuario,
     bool podeAlterarPerfil = true,
-  }) => showDialog<_DadosUsuario>(
-    context: context,
-    builder: (_) => _UsuarioFormDialog(
+  }) {
+    final telaInteira = context.isCompact;
+    Widget form(BuildContext _) => _UsuarioForm(
       usuario: usuario,
       podeAlterarPerfil: podeAlterarPerfil,
-    ),
-  );
+      telaInteira: telaInteira,
+    );
+    return telaInteira
+        ? Navigator.of(
+            context,
+          ).push(MaterialPageRoute<_DadosUsuario>(builder: form))
+        : showDialog<_DadosUsuario>(context: context, builder: form);
+  }
+
+  Future<bool> _confirmar({
+    required String titulo,
+    required String texto,
+    required String acao,
+  }) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(titulo),
+          content: Text(texto),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            AppDangerButton.filled(
+              label: acao,
+              onPressed: () => Navigator.pop(context, true),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
   Future<void> _excluirUsuario(UsuarioModel usuario) async {
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Excluir usuário'),
-        content: Text(
+    final confirmado = await _confirmar(
+      titulo: 'Excluir usuário',
+      texto:
           'Tem certeza que deseja excluir ${usuario.nome}? Essa ação não pode ser desfeita. Usuários com registros vinculados devem ser inativados.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
+      acao: 'Excluir',
     );
-    if (confirmado != true || !mounted) return;
+    if (!confirmado || !mounted) return;
     final viewModel = context.read<AdministracaoUsuariosViewModel>();
     await viewModel.deleteUser(usuario.id);
     if (mounted) _showOperationFeedback(viewModel);
   }
 
-  void _showOperationFeedback(AdministracaoUsuariosViewModel viewModel) {
-    final message = viewModel.operationErrorMessage ?? viewModel.successMessage;
-    if (message != null) _mensagem(message);
+  void _showOperationFeedback(
+    AdministracaoUsuariosViewModel viewModel, {
+    String? sucesso,
+  }) {
+    final message =
+        viewModel.operationErrorMessage ?? sucesso ?? viewModel.successMessage;
+    if (message != null) showAppSnackBar(context, message);
     viewModel.clearOperationFeedback();
   }
 
-  void _mensagem(String texto) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(texto)));
+  static const _perfis = <(PerfilUsuario?, String)>[
+    (null, 'Todos'),
+    (PerfilUsuario.aluno, 'Alunos'),
+    (PerfilUsuario.professor, 'Professores'),
+    (PerfilUsuario.recepcao, 'Recepção'),
+    (PerfilUsuario.admin, 'Coordenação'),
+  ];
+
+  List<AppMenuAction> _menu(UsuarioModel usuario) => [
+    AppMenuAction('Editar', () => _editarUsuario(usuario)),
+    AppMenuAction('Redefinir senha', () => _redefinirSenha(usuario)),
+    AppMenuAction(
+      usuario.ativo ? 'Desativar' : 'Ativar',
+      () => _alterarStatus(usuario, !usuario.ativo),
+    ),
+    AppMenuAction('Excluir', () => _excluirUsuario(usuario), destructive: true),
+  ];
+
+  List<UsuarioModel> _listaFiltrada(List<UsuarioModel> usuarios) {
+    final termo = _semAcento(_busca.text.trim());
+    return usuarios
+        .where(
+          (usuario) =>
+              (_perfilSelecionado == null ||
+                  usuario.perfil == _perfilSelecionado) &&
+              [
+                usuario.nome,
+                usuario.email,
+                usuario.matricula ?? '',
+              ].any((campo) => _semAcento(campo).contains(termo)),
+        )
+        .toList(growable: false);
+  }
+
+  static String _semAcento(String texto) {
+    const com = 'áàâãäéèêëíìîïóòôõöúùûüç';
+    const sem = 'aaaaaeeeeiiiiooooouuuuc';
+    return texto.toLowerCase().split('').map((letra) {
+      final i = com.indexOf(letra);
+      return i < 0 ? letra : sem[i];
+    }).join();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<AutenticacaoViewModel>().usuario;
-    final adminViewModel = context.watch<AdministracaoUsuariosViewModel>();
-    final nome = user?.nome.split(' ').first ?? 'Coordenação';
-    final perfis = <(PerfilUsuario?, String)>[
-      (null, 'Todos'),
-      (PerfilUsuario.aluno, 'Alunos'),
-      (PerfilUsuario.professor, 'Professores'),
-      (PerfilUsuario.recepcao, 'Recepção'),
-      (PerfilUsuario.admin, 'Coordenação'),
-    ];
+    final viewModel = context.watch<AdministracaoUsuariosViewModel>();
+    final expanded = context.isExpanded;
+    IconButton atualizar({Color? color}) => IconButton(
+      tooltip: 'Atualizar usuários',
+      onPressed: _carregarUsuarios,
+      color: color,
+      icon: const Icon(Icons.refresh),
+    );
 
     return Scaffold(
-      backgroundColor: EstiloPaginaAluno.background(context),
-      body: Theme(
-        data: EstiloPaginaAluno.readableTheme(context),
-        child: Column(
-          children: [
-            _CabecalhoCoordenacao(
-              nome: nome,
-              onRefresh: _carregarUsuarios,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 17, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Usuários',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${adminViewModel.usuarios.length} contas cadastradas',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ],
-                        ),
-                      ),
-                      FilledButton.icon(
-                        onPressed: adminViewModel.isSaving
-                            ? null
-                            : _adicionarUsuario,
-                        icon: const Icon(Icons.person_add_alt_1),
-                        label: const Text('Adicionar'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 13),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final (perfil, label) in perfis) ...[
-                          ChoiceChip(
-                            label: Text(label),
-                            selected: _perfilSelecionado == perfil,
-                            onSelected: (_) =>
-                                setState(() => _perfilSelecionado = perfil),
-                            selectedColor:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? AppTheme.gold.withValues(alpha: .23)
-                                : AppTheme.navy.withValues(alpha: .1),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+      appBar: expanded
+          ? AppTopBar(
+              title: 'Usuários',
+              themeButton: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [atualizar(), const BotaoAlternarTema()],
               ),
+            )
+          : PageHeader(
+              title: 'Usuários',
+              actions: [
+                atualizar(color: Colors.white),
+                if (!context.isCompact)
+                  const BotaoAlternarTema(color: Colors.white),
+              ],
             ),
-            Expanded(child: _buildUserList(adminViewModel)),
-          ],
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(
+            expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
+          ),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: _conteudo(viewModel),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  List<UsuarioModel> _listaFiltrada(List<UsuarioModel> usuarios) => usuarios
-      .where(
-        (usuario) =>
-            _perfilSelecionado == null || usuario.perfil == _perfilSelecionado,
-      )
-      .toList(growable: false);
+  Widget _conteudo(AdministracaoUsuariosViewModel viewModel) {
+    final text = Theme.of(context).textTheme;
+    // Ao recarregar, a lista atual continua na tela.
+    final carregando = viewModel.isLoading && viewModel.usuarios.isEmpty;
+    final erro = viewModel.loadErrorMessage;
+    final usuarios = carregando || erro != null
+        ? const <UsuarioModel>[]
+        : _listaFiltrada(viewModel.usuarios);
+    final filtrando = _perfilSelecionado != null || _busca.text.isNotEmpty;
 
-  Widget _buildUserList(AdministracaoUsuariosViewModel viewModel) {
-    final usuarios = _listaFiltrada(viewModel.usuarios);
-    if (viewModel.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (viewModel.loadErrorMessage != null) {
-      return _FeedbackState(
-        message: viewModel.loadErrorMessage!,
-        actionLabel: 'Tentar novamente',
-        onAction: _carregarUsuarios,
-      );
-    }
-    if (usuarios.isEmpty) {
-      return const Center(child: Text('Nenhum usuário encontrado.'));
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
-      itemCount: usuarios.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final usuario = usuarios[index];
-        return _UsuarioCard(
-          usuario: usuario,
-          icone: _iconePerfil(usuario.perfil),
-          atualizando: viewModel.usuariosAtualizando.contains(usuario.id),
-          onStatusChanged: (value) => _alterarStatus(usuario, value),
-          onEdit: () => _editarUsuario(usuario),
-          onDelete: () => _excluirUsuario(usuario),
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '${viewModel.usuarios.length} contas cadastradas',
+          style: text.bodyMedium!.copyWith(color: context.brand.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _TabelaUsuarios(
+          usuarios: usuarios,
+          atualizando: viewModel.usuariosAtualizando,
+          onStatusChanged: _alterarStatus,
+          menu: _menu,
+          search: AppSearchField(
+            controller: _busca,
+            hint: 'Buscar por nome, e-mail ou matrícula',
+            onChanged: (_) => setState(() {}),
+          ),
+          filters: [
+            for (final (perfil, label) in _perfis)
+              ChoiceChip(
+                label: Text(label),
+                selected: _perfilSelecionado == perfil,
+                onSelected: (_) => setState(() => _perfilSelecionado = perfil),
+              ),
+          ],
+          primaryAction: FilledButton.icon(
+            onPressed: viewModel.isSaving ? null : _adicionarUsuario,
+            icon: const Icon(Icons.person_add_alt_1, size: 20),
+            label: const Text('Adicionar usuário'),
+          ),
+        ),
+        if (carregando)
+          const AppListSkeleton()
+        else if (erro != null)
+          AppErrorState(title: erro, onRetry: _carregarUsuarios)
+        else if (usuarios.isEmpty)
+          AppEmptyState(
+            icon: Icons.manage_accounts_outlined,
+            title: 'Nenhum usuário encontrado.',
+            message: filtrando ? 'Confira a busca ou o filtro.' : null,
+          ),
+      ],
     );
   }
-
-  IconData _iconePerfil(PerfilUsuario perfil) => switch (perfil) {
-    PerfilUsuario.aluno => Icons.school_outlined,
-    PerfilUsuario.professor => Icons.person_outline,
-    PerfilUsuario.recepcao => Icons.support_agent_outlined,
-    PerfilUsuario.admin => Icons.admin_panel_settings_outlined,
-    PerfilUsuario.desconhecido => Icons.person_outline,
-  };
 }

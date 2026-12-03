@@ -96,6 +96,30 @@ void main() {
     expect(find.text('Redefinir senha'), findsOneWidget);
   });
 
+  for (final largura in [360.0, 768.0, 1440.0]) {
+    testWidgets('alterar senha abre dentro do app em $largura', (tester) async {
+      await _loginAs(tester, 'ALUNO');
+      await _resize(tester, largura);
+      final perfil = largura < 600
+          ? find.text('Perfil')
+          : find.byTooltip('Perfil');
+      await tester.tap(
+        perfil.evaluate().isEmpty ? find.text('Perfil').last : perfil.last,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Alterar senha'));
+      await tester.tap(find.text('Alterar senha'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // a marca fica só no menu
+      expect(find.textContaining('Ensino que transforma'), findsNothing);
+      await tester.ensureVisible(find.text('Voltar ao perfil'));
+      await tester.tap(find.text('Voltar ao perfil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alterar senha'), findsOneWidget);
+    });
+  }
+
   testWidgets('routes a professor to the professor area', (tester) async {
     await _loginAs(tester, 'PROFESSOR');
     expect(find.textContaining('Acompanhe as atividades'), findsOneWidget);
@@ -236,7 +260,7 @@ void main() {
     await tester.tap(find.byTooltip('Usuários'));
     await tester.pumpAndSettle();
     expect(find.text('Usuários'), findsWidgets); // título da lista e item do menu
-    expect(find.text('Adicionar'), findsOneWidget);
+    expect(find.text('Adicionar usuário'), findsOneWidget);
     expect(find.textContaining('contas cadastradas'), findsOneWidget);
   });
 

@@ -10,11 +10,15 @@ import 'package:ondonto_uninassau/core/network/auth_token_store.dart';
 import 'package:ondonto_uninassau/core/utils/invite_link.dart';
 import 'package:ondonto_uninassau/main.dart';
 import 'package:ondonto_uninassau/models/dashboard_coordenacao_model.dart';
+import 'package:ondonto_uninassau/models/usuario_model.dart';
 import 'package:ondonto_uninassau/services/repositories/atendimento_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/autenticacao_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/paciente_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/professor_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/semiologia_repository.dart';
+import 'package:ondonto_uninassau/ui/components/components.dart';
+import 'package:ondonto_uninassau/view_models/tema_view_model.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -84,6 +88,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Bem-vindo'), findsOneWidget);
   });
+
+  for (final largura in [360.0, 768.0, 1440.0]) {
+    testWidgets('senha e ativação cabem em $largura, claro e escuro, a 130%', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = Size(largura, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      Future<void> conferir() async {
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(find.byKey(const Key('theme-toggle')).last);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+      }
+
+      Future<void> tocar(String texto) async {
+        await tester.ensureVisible(find.text(texto).last);
+        await tester.tap(find.text(texto).last);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(_app(inviteToken: 'tok-123'));
+      expect(find.byTooltip('Voltar'), findsNothing);
+      await conferir();
+      await _tapActivate(tester);
+      expect(find.text('Use pelo menos 8 caracteres.'), findsOneWidget);
+      await _fillActivation(tester);
+      await _tapActivate(tester);
+      expect(find.text('Conta ativada com sucesso'), findsOneWidget);
+      await conferir();
+
+      await tocar('Ir para o login');
+      await tocar('Esqueceu sua senha?');
+      expect(find.byTooltip('Voltar'), findsOneWidget);
+      await conferir();
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        '123456@sempreuninassau.com.br',
+      );
+      await tocar('Enviar código');
+      expect(find.byKey(const Key('reset-info')), findsOneWidget);
+      await conferir();
+      await tocar('Redefinir senha');
+      expect(find.text('Informe os 6 dígitos do código.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Voltar'));
+      await tester.pumpAndSettle();
+      await tocar('Voltar ao login');
+      expect(find.textContaining('Bem-vindo'), findsOneWidget);
+    });
+  }
 
   testWidgets('link inválido mostra o erro devolvido pela API', (tester) async {
     final adapter = _FakeAdapter(activationError: 'Link inválido ou expirado.');
@@ -161,7 +220,7 @@ void main() {
     await _loginAsAdmin(tester);
     await tester.tap(find.byTooltip('Usuários'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Adicionar'));
+    await tester.tap(find.text('Adicionar usuário'));
     await tester.pumpAndSettle();
 
     // Aluno é o perfil padrão: sem campo de senha
@@ -198,6 +257,213 @@ void main() {
     await tester.pumpAndSettle();
     expect(adapter.dashboardCalls, before + 1);
   });
+
+  for (final largura in [360.0, 768.0, 1024.0, 1440.0]) {
+    testWidgets('Usuários cabe em $largura, claro e escuro, a 130%', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await _abrirUsuarios(tester, largura: largura);
+      final app = tester.element(find.byType(AppDataTable<UsuarioModel>));
+      for (var i = 0; i < 2; i++) {
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('OD2026A'), findsOneWidget);
+        expect(find.textContaining('Inativo'), findsOneWidget);
+        // tabela só no computador
+        expect(
+          find.text('Identificação'),
+          largura >= 1024 ? findsOneWidget : findsNothing,
+        );
+        await tester.ensureVisible(find.text('Adicionar usuário'));
+        await tester.tap(find.text('Adicionar usuário'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(AlertDialog),
+          largura < 600 ? findsNothing : findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text('Cancelar'));
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
+        app.read<TemaViewModel>().toggle();
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
+  testWidgets('busca e filtros de Usuários', (tester) async {
+    await _abrirUsuarios(tester);
+    final busca = find.widgetWithText(
+      AppSearchField,
+      'Buscar por nome, e-mail ou matrícula',
+    );
+    for (final (termo, joao, paula) in [
+      ('joao', 1, 0),
+      ('PAULA@', 0, 1),
+      ('od2026', 1, 0),
+      ('ninguém', 0, 0),
+      ('', 1, 1),
+    ]) {
+      await tester.enterText(busca, termo);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('João Aluno'), findsNWidgets(joao));
+      expect(find.text('Paula Professora'), findsNWidgets(paula));
+    }
+    await tester.tap(find.text('Professores'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('João Aluno'), findsNothing);
+    expect(find.text('Paula Professora'), findsOneWidget);
+    await tester.tap(find.text('Recepção'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nenhum usuário encontrado.'), findsOneWidget);
+  });
+
+  testWidgets('erro ao carregar Usuários permite tentar de novo', (
+    tester,
+  ) async {
+    final adapter = await _abrirUsuarios(tester);
+    adapter.usuariosFalham = true;
+    await tester.tap(find.byTooltip('Atualizar usuários'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paula Professora'), findsNothing);
+    adapter.usuariosFalham = false;
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paula Professora'), findsOneWidget);
+  });
+
+  testWidgets('desativar pede confirmação; ativar é direto', (tester) async {
+    final adapter = await _abrirUsuarios(tester);
+    Iterable<RequestOptions> status() =>
+        adapter.requests.where((r) => r.method == 'PATCH');
+
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(status(), isEmpty);
+
+    await _acao(tester, 'Desativar', 0);
+    expect(find.text('Desativar usuário?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Desativar'));
+    await tester.pumpAndSettle();
+    expect(status().single.path, 'usuarios/7/status');
+    expect(status().single.data, {'ativo': false});
+    expect(find.text('Inativo'), findsNWidgets(2));
+
+    await _acao(tester, 'Ativar', 1);
+    expect(status().last.path, 'usuarios/8/status');
+    expect(status().last.data, {'ativo': true});
+    expect(find.text('Ativo'), findsOneWidget);
+  });
+
+  testWidgets('excluir continua no menu, com confirmação', (tester) async {
+    final adapter = await _abrirUsuarios(tester);
+    await _acao(tester, 'Excluir', 0);
+    expect(adapter.requests.where((r) => r.method == 'DELETE'), isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Excluir'));
+    await tester.pumpAndSettle();
+    expect(
+      adapter.requests.singleWhere((r) => r.method == 'DELETE').path,
+      'usuarios/7',
+    );
+    expect(find.textContaining('João Aluno'), findsNothing);
+  });
+
+  testWidgets('redefinir senha usa a mesma chamada de edição', (tester) async {
+    final adapter = await _abrirUsuarios(tester);
+    await _acao(tester, 'Redefinir senha', 1);
+    final campo = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(campo, 'curta');
+    await tester.tap(find.text('Salvar senha'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use pelo menos 8 caracteres.'), findsOneWidget);
+    await tester.enterText(campo, 'novaSenha123');
+    await tester.tap(find.text('Salvar senha'));
+    await tester.pumpAndSettle();
+    final put = adapter.requests.singleWhere((r) => r.method == 'PUT');
+    expect(put.path, 'usuarios/8');
+    expect(put.data, {
+      'nome': 'Paula Professora',
+      'email': 'paula@uninassau.edu.br',
+      'perfil': 'PROFESSOR',
+      'matricula': 'PROF-1',
+      'senha': 'novaSenha123',
+    });
+    expect(find.text('Senha redefinida.'), findsOneWidget);
+  });
+
+  testWidgets('a matrícula só aparece para Aluno e não se perde', (
+    tester,
+  ) async {
+    final adapter = await _abrirUsuarios(tester);
+    await _acao(tester, 'Editar', 1);
+    expect(find.byKey(const Key('campo-matricula')), findsNothing);
+    expect(find.byKey(const Key('campo-senha')), findsNothing);
+    await tester.tap(find.text('Salvar alterações'));
+    await tester.pumpAndSettle();
+    final put = adapter.requests.singleWhere((r) => r.method == 'PUT');
+    expect(put.data['matricula'], 'PROF-1');
+    expect(put.data.containsKey('senha'), isFalse);
+
+    await _acao(tester, 'Editar', 0);
+    expect(find.byKey(const Key('campo-matricula')), findsOneWidget);
+  });
+}
+
+const _usuarios = <Map<String, Object?>>[
+  {
+    'id': 7,
+    'nome': 'João Aluno de Albuquerque Cavalcanti',
+    'email': 'joao.albuquerque@sempreuninassau.com.br',
+    'matricula': 'OD2026A',
+    'perfil': 'ALUNO',
+    'ativo': true,
+  },
+  {
+    'id': 8,
+    'nome': 'Paula Professora',
+    'email': 'paula@uninassau.edu.br',
+    'matricula': 'PROF-1',
+    'perfil': 'PROFESSOR',
+    'ativo': false,
+  },
+];
+
+Future<_FakeAdapter> _abrirUsuarios(
+  WidgetTester tester, {
+  double largura = 1440,
+}) async {
+  final adapter = _FakeAdapter(usuarios: _usuarios);
+  await tester.pumpWidget(_app(adapter: adapter));
+  await _loginAsAdmin(tester);
+  tester.view.physicalSize = Size(largura, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpAndSettle();
+  // o Início não entra nesta etapa
+  tester.takeException();
+  final item = find.byTooltip('Usuários');
+  await tester.tap(
+    item.evaluate().isEmpty ? find.text('Usuários').last : item.last,
+  );
+  await tester.pumpAndSettle();
+  return adapter;
+}
+
+Future<void> _acao(WidgetTester tester, String nome, int linha) async {
+  final menu = find.byTooltip('Mais ações').at(linha);
+  await tester.ensureVisible(menu);
+  await tester.tap(menu);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(nome).last);
+  await tester.pumpAndSettle();
 }
 
 void _phone(WidgetTester tester) {
@@ -230,8 +496,8 @@ Future<void> _fillActivation(
 }
 
 Future<void> _tapActivate(WidgetTester tester) async {
-  await tester.ensureVisible(find.byType(ElevatedButton));
-  await tester.tap(find.byType(ElevatedButton));
+  await tester.ensureVisible(find.widgetWithText(FilledButton, 'Ativar conta'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Ativar conta'));
   await tester.pumpAndSettle();
 }
 
@@ -258,7 +524,14 @@ Widget _app({String? inviteToken, _FakeAdapter? adapter}) {
 }
 
 class _FakeAdapter implements HttpClientAdapter {
-  _FakeAdapter({this.activationError, this.dashboardFails = false});
+  _FakeAdapter({
+    this.activationError,
+    this.dashboardFails = false,
+    this.usuarios = const [],
+  });
+
+  final List<Map<String, Object?>> usuarios;
+  bool usuariosFalham = false;
 
   final String? activationError;
   bool dashboardFails;
@@ -312,7 +585,24 @@ class _FakeAdapter implements HttpClientAdapter {
         {'access_token': 'jwt', 'token_type': 'bearer', 'usuario': _admin},
       ),
       ('GET', 'usuarios/me') => (200, _admin),
-      ('GET', 'usuarios') => (200, const <Object>[]),
+      ('GET', 'usuarios') =>
+        usuariosFalham ? (500, {'detail': 'erro'}) : (200, usuarios),
+      ('PUT', final path) when path.startsWith('usuarios/') => (
+        200,
+        {
+          ...options.data as Map,
+          'id': int.parse(path.split('/')[1]),
+          'ativo': true,
+        },
+      ),
+      ('PATCH', final path) when path.endsWith('/status') => (
+        200,
+        {
+          ...usuarios.firstWhere((u) => u['id'] == int.parse(path.split('/')[1])),
+          ...options.data as Map,
+        },
+      ),
+      ('DELETE', 'usuarios/7') => (200, const <String, Object>{}),
       ('GET', 'dashboard/coordenacao') =>
         dashboardFails ? (500, {'detail': 'erro'}) : (200, _dashboard),
       ('POST', 'usuarios/convites') => (

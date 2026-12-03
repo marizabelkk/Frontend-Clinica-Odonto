@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/institutional_email.dart';
+import '../../core/theme/app_theme.dart';
+import '../../ui/components/app_notice.dart';
+import '../../ui/components/app_text_field.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import 'widgets/estrutura_autenticacao.dart';
 
@@ -43,7 +46,8 @@ class _RedefinirSenhaViewState extends State<RedefinirSenhaView> {
   void initState() {
     super.initState();
     if (widget.codeSent) {
-      _info = 'Se o e-mail estiver cadastrado, o código chegará em instantes. Ele vale por poucos minutos.';
+      _info =
+          'Se o e-mail estiver cadastrado, o código chegará em instantes. Ele vale por poucos minutos.';
     }
   }
 
@@ -92,9 +96,9 @@ class _RedefinirSenhaViewState extends State<RedefinirSenhaView> {
       _isResending = true;
       _error = null;
     });
-    final error = await context.read<AutenticacaoViewModel>().requestPasswordReset(
-      email,
-    );
+    final error = await context
+        .read<AutenticacaoViewModel>()
+        .requestPasswordReset(email);
     if (!mounted) return;
     setState(() {
       _isResending = false;
@@ -107,49 +111,32 @@ class _RedefinirSenhaViewState extends State<RedefinirSenhaView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
     return EstruturaAutenticacao(
-      showBack: true,
+      title: 'Nova senha',
       child: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(Icons.lock_reset, size: 44, color: colors.primary),
-            const SizedBox(height: 12),
-            Text(
-              'Nova senha',
-              textAlign: TextAlign.center,
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
             if (_info != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _info!,
+              AppNotice(
                 key: const Key('reset-info'),
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium,
+                title: 'Confira seu e-mail',
+                message: _info,
               ),
+              const SizedBox(height: AppSpacing.xl),
             ],
-            const SizedBox(height: 22),
-            TextFormField(
+            AppTextField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              decoration: EstruturaAutenticacao.decoration(
-                context,
-                label: 'E-mail institucional',
-                icon: Icons.mail_outline,
-              ),
+              label: 'E-mail institucional',
+              icon: Icons.mail_outline,
               validator: InstitutionalEmail.validator,
             ),
-            const SizedBox(height: 14),
-            TextFormField(
+            const SizedBox(height: AppSpacing.lg),
+            AppTextField(
               controller: _codeController,
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.next,
@@ -157,34 +144,23 @@ class _RedefinirSenhaViewState extends State<RedefinirSenhaView> {
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),
               ],
-              decoration: EstruturaAutenticacao.decoration(
-                context,
-                label: 'Código de 6 dígitos',
-                icon: Icons.pin_outlined,
-              ),
+              label: 'Código de 6 dígitos',
+              icon: Icons.pin_outlined,
               validator: (value) => (value ?? '').trim().length == 6
                   ? null
                   : 'Informe os 6 dígitos do código.',
             ),
-            const SizedBox(height: 14),
-            TextFormField(
+            const SizedBox(height: AppSpacing.lg),
+            AppTextField(
               controller: _passwordController,
               obscureText: _obscure,
               textInputAction: TextInputAction.next,
-              decoration: EstruturaAutenticacao.decoration(
-                context,
-                label: 'Nova senha',
-                hint: 'Mínimo de 8 caracteres',
-                icon: Icons.lock_outline,
-                suffix: IconButton(
-                  tooltip: _obscure ? 'Mostrar senha' : 'Ocultar senha',
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                  icon: Icon(
-                    _obscure
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                ),
+              label: 'Nova senha',
+              hint: 'Mínimo de 8 caracteres',
+              icon: Icons.lock_outline,
+              suffix: BotaoMostrarSenha(
+                obscure: _obscure,
+                onPressed: () => setState(() => _obscure = !_obscure),
               ),
               validator: (value) {
                 final text = value ?? '';
@@ -195,46 +171,27 @@ class _RedefinirSenhaViewState extends State<RedefinirSenhaView> {
                 return null;
               },
             ),
-            const SizedBox(height: 14),
-            TextFormField(
+            const SizedBox(height: AppSpacing.lg),
+            AppTextField(
               controller: _confirmController,
               obscureText: _obscure,
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submit(),
-              decoration: EstruturaAutenticacao.decoration(
-                context,
-                label: 'Confirmar nova senha',
-                icon: Icons.lock_outline,
-              ),
+              label: 'Confirmar nova senha',
+              icon: Icons.lock_outline,
               validator: (value) => value == _passwordController.text
                   ? null
                   : 'As senhas não coincidem.',
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                key: const Key('reset-error'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colors.error,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            ElevatedButton(
-              style: EstruturaAutenticacao.buttonStyle(context),
-              onPressed: _isSaving ? null : _submit,
-              child: _isSaving
-                  ? const SizedBox(
-                      height: 22,
-                      width: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Redefinir senha'),
+            if (_error != null)
+              ErroAutenticacao(_error!, key: const Key('reset-error')),
+            const SizedBox(height: AppSpacing.xl),
+            BotaoEnviar(
+              label: 'Redefinir senha',
+              loading: _isSaving,
+              onPressed: _submit,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             TextButton(
               onPressed: _isResending || _isSaving ? null : _resend,
               child: Text(_isResending ? 'Enviando...' : 'Reenviar código'),

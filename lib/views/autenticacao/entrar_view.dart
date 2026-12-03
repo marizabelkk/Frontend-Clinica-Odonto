@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/storage/local_prefs.dart';
 import '../../core/theme/app_theme.dart';
-import '../../ui/components/app_icon_circle.dart';
 import '../../ui/components/app_notice.dart';
 import '../../ui/components/app_responsive.dart';
 import '../../ui/components/app_text_field.dart';
@@ -13,6 +12,7 @@ import '../../view_models/autenticacao_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
 import 'direcionador_perfil_view.dart';
 import 'recuperar_senha_view.dart';
+import 'widgets/painel_marca.dart';
 
 const _rememberedEmailKey = 'remembered_email';
 const _appVersion = 'Versão 1.0.0';
@@ -102,7 +102,7 @@ class _LoginViewState extends State<EntrarView> {
 
   Widget _desktop() => Row(
     children: [
-      const Expanded(flex: 45, child: _BrandPanel()),
+      const Expanded(flex: 45, child: PainelMarca()),
       Expanded(
         flex: 55,
         child: SafeArea(
@@ -372,158 +372,10 @@ class _BrandHeader extends StatelessWidget {
               style: text.bodyMedium!.copyWith(color: onNavySecondary),
             ),
             const SizedBox(height: AppSpacing.md),
-            const _GoldLine(),
+            const LinhaDourada(),
           ],
         ),
       ),
     );
   }
-}
-
-/// Painel de marca do login no desktop.
-class _BrandPanel extends StatelessWidget {
-  const _BrandPanel();
-
-  static const _benefits = [
-    (Icons.assignment_outlined, 'Acompanhamento dos atendimentos'),
-    (Icons.fact_check_outlined, 'Revisão e aprovação das fichas'),
-    (Icons.description_outlined, 'Histórico completo dos pacientes'),
-    (Icons.bar_chart_outlined, 'Mais organização para a clínica-escola'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final brand = context.brand;
-    return ColoredBox(
-      color: brand.navy,
-      child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xxxl),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (box.maxHeight - AppSpacing.xxxl * 2).clamp(
-                  0,
-                  double.infinity,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const AppLogo(),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Clínica Odonto',
-                              style: text.titleMedium!.copyWith(
-                                color: Colors.white,
-                              ),
-                            ),
-                            Text(
-                              'Prontuário Digital',
-                              style: text.bodySmall!.copyWith(
-                                color: onNavySecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xxl,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 440),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text.rich(
-                            TextSpan(
-                              text: 'Ensino que transforma ',
-                              children: [
-                                TextSpan(
-                                  text: 'sorrisos',
-                                  style: TextStyle(color: brand.gold),
-                                ),
-                              ],
-                            ),
-                            style: text.displaySmall!.copyWith(
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          Text(
-                            'Um sistema pensado para apoiar a formação acadêmica, integrando alunos, professores e pacientes em um só lugar.',
-                            style: text.bodyLarge!.copyWith(
-                              color: onNavySecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xxl),
-                          for (final (icon, label) in _benefits)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppSpacing.lg,
-                              ),
-                              child: Row(
-                                children: [
-                                  AppIconCircle(
-                                    icon,
-                                    backgroundColor: AppBrandColors
-                                        .light
-                                        .navyLight
-                                        .withValues(alpha: .15),
-                                    foregroundColor: brand.gold,
-                                  ),
-                                  const SizedBox(width: AppSpacing.md),
-                                  Expanded(
-                                    child: Text(
-                                      label,
-                                      style: text.bodyMedium!.copyWith(
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _GoldLine(),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        'Cuidando de hoje,\nformando o amanhã.',
-                        style: text.bodyLarge!.copyWith(color: Colors.white),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GoldLine extends StatelessWidget {
-  const _GoldLine();
-
-  @override
-  Widget build(BuildContext context) =>
-      Container(width: 32, height: 3, color: context.brand.gold);
 }

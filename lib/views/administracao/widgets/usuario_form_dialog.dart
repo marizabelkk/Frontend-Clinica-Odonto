@@ -23,23 +23,32 @@ class _DadosUsuario {
 bool perfilRecebeConvite(PerfilUsuario perfil) =>
     perfil == PerfilUsuario.aluno || perfil == PerfilUsuario.professor;
 
-class _UsuarioFormDialog extends StatefulWidget {
-  const _UsuarioFormDialog({this.usuario, required this.podeAlterarPerfil});
+/// Janela no tablet e no computador; tela inteira no celular.
+class _UsuarioForm extends StatefulWidget {
+  const _UsuarioForm({
+    required this.podeAlterarPerfil,
+    required this.telaInteira,
+    this.usuario,
+  });
 
   final UsuarioModel? usuario;
-  final bool podeAlterarPerfil;
+  final bool podeAlterarPerfil, telaInteira;
 
   @override
-  State<_UsuarioFormDialog> createState() => _UsuarioFormDialogState();
+  State<_UsuarioForm> createState() => _UsuarioFormState();
 }
 
-class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
+class _UsuarioFormState extends State<_UsuarioForm> {
   final _formKey = GlobalKey<FormState>();
   final _nome = TextEditingController();
   final _email = TextEditingController();
   final _senha = TextEditingController();
   final _matricula = TextEditingController();
   late PerfilUsuario _perfil;
+  bool _obscure = true;
+
+  bool get _editando => widget.usuario != null;
+  bool get _convite => !_editando && perfilRecebeConvite(_perfil);
 
   @override
   void initState() {
@@ -62,133 +71,166 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final editando = widget.usuario != null;
-    final convite = !editando && perfilRecebeConvite(_perfil);
-    return AlertDialog(
-      title: Text(editando ? 'Editar usuário' : 'Adicionar usuário'),
-      content: Form(
-        key: _formKey,
-        child: SizedBox(
-          width: 420,
+    final titulo = _editando ? 'Editar usuário' : 'Adicionar usuário';
+    final salvar = FilledButton(
+      onPressed: _salvar,
+      child: Text(
+        _editando
+            ? 'Salvar alterações'
+            : _convite
+            ? 'Enviar convite'
+            : 'Cadastrar',
+      ),
+    );
+    if (!widget.telaInteira) {
+      return AlertDialog(
+        title: Text(titulo),
+        content: SizedBox(
+          width: _larguraDialogo,
+          child: SingleChildScrollView(child: _campos()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          salvar,
+        ],
+      );
+    }
+    return AppOpenForm(
+      child: Scaffold(
+        appBar: PageHeader(title: titulo),
+        body: SafeArea(
+          top: false,
           child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.pageCompact),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextFormField(
-                  controller: _nome,
-                  decoration: const InputDecoration(labelText: 'Nome completo'),
-                  textCapitalization: TextCapitalization.words,
-                  validator: _obrigatorio,
+                _campos(),
+                const SizedBox(height: AppSpacing.xl),
+                salvar,
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancelar'),
                 ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: _email,
-                  decoration: const InputDecoration(labelText: 'E-mail'),
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (value) {
-                    if (convite) return InstitutionalEmail.validator(value);
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Informe o e-mail.';
-                    }
-                    if (!value.contains('@')) {
-                      return 'Informe um e-mail válido.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 10),
-                if (!convite) ...[
-                  TextFormField(
-                    controller: _senha,
-                    decoration: InputDecoration(
-                      labelText: editando ? 'Nova senha (opcional)' : 'Senha',
-                    ),
-                    obscureText: true,
-                    validator: (value) {
-                      if (!editando && (value == null || value.length < 8)) {
-                        return 'Use pelo menos 8 caracteres.';
-                      }
-                      if (editando &&
-                          value != null &&
-                          value.isNotEmpty &&
-                          value.length < 8) {
-                        return 'Use pelo menos 8 caracteres.';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                TextFormField(
-                  controller: _matricula,
-                  decoration: const InputDecoration(
-                    labelText: 'Matrícula (opcional)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<PerfilUsuario>(
-                  initialValue: _perfil,
-                  decoration: const InputDecoration(labelText: 'Perfil'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: PerfilUsuario.aluno,
-                      child: Text('Aluno'),
-                    ),
-                    DropdownMenuItem(
-                      value: PerfilUsuario.professor,
-                      child: Text('Professor'),
-                    ),
-                    DropdownMenuItem(
-                      value: PerfilUsuario.recepcao,
-                      child: Text('Recepção'),
-                    ),
-                    DropdownMenuItem(
-                      value: PerfilUsuario.admin,
-                      child: Text('Coordenação'),
-                    ),
-                  ],
-                  onChanged: widget.podeAlterarPerfil
-                      ? (value) {
-                          if (value != null) setState(() => _perfil = value);
-                        }
-                      : null,
-                ),
-                if (convite) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'Um link exclusivo de ativação será enviado ao e-mail institucional informado. '
-                    'O próprio usuário define a senha de acesso.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
               ],
             ),
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: _salvar,
-          child: Text(
-            editando
-                ? 'Salvar alterações'
-                : convite
-                ? 'Enviar convite'
-                : 'Cadastrar',
-          ),
-        ),
-      ],
     );
   }
+
+  Widget _campos() => Form(
+    key: _formKey,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          label: 'Nome completo',
+          hint: 'Maria Souza',
+          icon: Icons.person_outline,
+          required: true,
+          controller: _nome,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          validator: _obrigatorio,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        AppTextField(
+          label: 'E-mail institucional',
+          hint: InstitutionalEmail.example,
+          icon: Icons.mail_outline,
+          required: true,
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          validator: (value) {
+            if (_convite) return InstitutionalEmail.validator(value);
+            if (value == null || value.trim().isEmpty) {
+              return 'Informe o e-mail.';
+            }
+            if (!value.contains('@')) return 'Informe um e-mail válido.';
+            return null;
+          },
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text('Perfil', style: Theme.of(context).textTheme.labelMedium),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<PerfilUsuario>(
+          initialValue: _perfil,
+          isExpanded: true,
+          style: Theme.of(context).textTheme.bodyLarge,
+          items: [
+            for (final perfil in const [
+              PerfilUsuario.aluno,
+              PerfilUsuario.professor,
+              PerfilUsuario.recepcao,
+              PerfilUsuario.admin,
+            ])
+              DropdownMenuItem(value: perfil, child: Text(nomePerfil(perfil))),
+          ],
+          onChanged: widget.podeAlterarPerfil
+              ? (value) {
+                  if (value != null) setState(() => _perfil = value);
+                }
+              : null,
+        ),
+        if (_perfil == PerfilUsuario.aluno) ...[
+          const SizedBox(height: AppSpacing.lg),
+          AppTextField(
+            key: const Key('campo-matricula'),
+            label: 'Matrícula (opcional)',
+            hint: 'OD2026A',
+            icon: Icons.badge_outlined,
+            controller: _matricula,
+          ),
+        ],
+        if (!_editando && !_convite) ...[
+          const SizedBox(height: AppSpacing.lg),
+          AppTextField(
+            key: const Key('campo-senha'),
+            label: 'Senha',
+            hint: 'Mínimo de 8 caracteres',
+            icon: Icons.lock_outline,
+            required: true,
+            controller: _senha,
+            obscureText: _obscure,
+            suffix: BotaoMostrarSenha(
+              obscure: _obscure,
+              onPressed: () => setState(() => _obscure = !_obscure),
+            ),
+            validator: _validarSenha,
+          ),
+        ],
+        if (_convite) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const AppNotice(
+            title: 'Convite por e-mail',
+            message:
+                'Um link exclusivo de ativação será enviado ao e-mail institucional informado. '
+                'O próprio usuário define a senha de acesso.',
+          ),
+        ],
+      ],
+    ),
+  );
 
   String? _obrigatorio(String? value) =>
       value == null || value.trim().length < 2
       ? 'Informe pelo menos 2 caracteres.'
       : null;
+
+  /// Fora do perfil Aluno o campo fica escondido: mantém o que já estava salvo.
+  String? _matriculaParaSalvar() {
+    if (_perfil != PerfilUsuario.aluno) return widget.usuario?.matricula;
+    final texto = _matricula.text.trim();
+    return texto.isEmpty ? null : texto;
+  }
 
   void _salvar() {
     if (!_formKey.currentState!.validate()) return;
@@ -199,14 +241,8 @@ class _UsuarioFormDialogState extends State<_UsuarioFormDialog> {
         email: _email.text.trim(),
         perfil: _perfil,
         // senha digitada antes de trocar para Aluno/Professor é descartada no convite
-        senha:
-            _senha.text.isEmpty ||
-                (widget.usuario == null && perfilRecebeConvite(_perfil))
-            ? null
-            : _senha.text,
-        matricula: _matricula.text.trim().isEmpty
-            ? null
-            : _matricula.text.trim(),
+        senha: _editando || _convite ? null : _senha.text,
+        matricula: _matriculaParaSalvar(),
       ),
     );
   }

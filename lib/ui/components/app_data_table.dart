@@ -108,15 +108,46 @@ class AppDataTable<T> extends StatelessWidget {
     children: filters,
   );
 
-  Widget _wideToolbar() => Row(
-    children: [
-      if (search != null) ...[
-        SizedBox(width: 320, child: search),
-        const SizedBox(width: AppSpacing.lg),
-      ],
-      Expanded(child: _chips()),
-      ?primaryAction,
-    ],
+  Widget _wideToolbar() => LayoutBuilder(
+    builder: (context, box) {
+      // Sem espaço para tudo em uma linha, os filtros descem.
+      final oneLine = box.maxWidth >= 1000;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (oneLine) ...[
+                if (search != null) ...[
+                  SizedBox(width: 320, child: search),
+                  const SizedBox(width: AppSpacing.lg),
+                ],
+                Expanded(child: _chips()),
+              ] else
+                // A busca encolhe se o botão crescer com o texto ampliado.
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 320),
+                      child: search,
+                    ),
+                  ),
+                ),
+              if (primaryAction != null) ...[
+                const SizedBox(width: AppSpacing.lg),
+                primaryAction!,
+              ],
+            ],
+          ),
+          if (!oneLine && filters.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            _chips(),
+          ],
+        ],
+      );
+    },
   );
 
   Widget _narrowToolbar() => Column(

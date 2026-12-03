@@ -5,9 +5,12 @@ import 'app_avatar.dart';
 import 'app_chips.dart';
 
 class AppMenuAction {
-  const AppMenuAction(this.label, this.onSelected);
+  const AppMenuAction(this.label, this.onSelected, {this.destructive = false});
   final String label;
   final VoidCallback onSelected;
+
+  /// Texto em `danger`.
+  final bool destructive;
 }
 
 /// Menu `more_vert` com as ações extras de um item.
@@ -23,7 +26,15 @@ class AppMoreMenu extends StatelessWidget {
     onSelected: (action) => action.onSelected(),
     itemBuilder: (_) => [
       for (final action in actions)
-        PopupMenuItem(value: action, child: Text(action.label)),
+        PopupMenuItem(
+          value: action,
+          child: Text(
+            action.label,
+            style: action.destructive
+                ? TextStyle(color: Theme.of(context).colorScheme.error)
+                : null,
+          ),
+        ),
     ],
   );
 }
