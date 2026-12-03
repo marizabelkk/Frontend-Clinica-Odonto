@@ -83,7 +83,7 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.pageExpanded),
           child: Align(
-            alignment: Alignment.topLeft,
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 maxWidth: AppSpacing.maxContentWidth,

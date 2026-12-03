@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../ui/components/app_tab_bar.dart';
+import '../../ui/components/components.dart';
+import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/professor_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import 'lista_professor_view.dart';
-import 'pendencias_professor/pendencias_professor_view.dart';
+import 'lista_revisoes_view.dart';
 
 /// Fichas enviadas para o professor. Rascunhos são só do aluno.
 class RevisoesView extends StatefulWidget {
@@ -67,35 +67,34 @@ class _RevisoesViewState extends State<RevisoesView>
   @override
   Widget build(BuildContext context) {
     final model = context.watch<ProfessorViewModel>();
+    IconButton atualizar({Color? color}) => IconButton(
+      tooltip: 'Atualizar',
+      onPressed: _recarregar,
+      color: color,
+      icon: const Icon(Icons.refresh),
+    );
     return Scaffold(
+      appBar: context.isExpanded
+          ? AppTopBar(
+              title: 'Revisões',
+              themeButton: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [atualizar(), const BotaoAlternarTema()],
+              ),
+            )
+          : PageHeader(
+              title: 'Revisões',
+              actions: [
+                atualizar(color: Colors.white),
+                if (!context.isCompact)
+                  const BotaoAlternarTema(color: Colors.white),
+              ],
+            ),
       body: SafeArea(
+        top: false,
         bottom: false,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.sm,
-                0,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Revisões',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Atualizar',
-                    onPressed: _recarregar,
-                    icon: const Icon(Icons.refresh),
-                  ),
-                  const BotaoAlternarTema(),
-                ],
-              ),
-            ),
             AppTabBar(
               controller: _controller,
               tabs: [
@@ -119,10 +118,8 @@ class _RevisoesViewState extends State<RevisoesView>
             Expanded(
               child: TabBarView(
                 controller: _controller,
-                children: const [
-                  PendenciasProfessorView(),
-                  ListaProfessorView(secao: SecaoProfessor.devolvidas),
-                  ListaProfessorView(secao: SecaoProfessor.aprovadas),
+                children: [
+                  for (final status in _abas) ListaRevisoesView(status: status),
                 ],
               ),
             ),

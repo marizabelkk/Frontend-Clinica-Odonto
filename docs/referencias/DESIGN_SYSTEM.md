@@ -67,7 +67,7 @@ Este documento é a **fonte única de verdade** para o visual do sistema. Toda t
 **Proibido:**
 - Texto amarelo sobre fundo claro (contraste insuficiente).
 - Fundo de ícone, chip, badge ou botão.
-- Formas decorativas: linhas curvas, pílulas, triângulos, ondas.
+- Formas decorativas: linhas curvas, pílulas, triângulos, ondas. (O login pode ter círculos, aros e pontos, mas em branco: ver 5.4.)
 - Amarelo com transparência sobre azul (gera o tom verde-oliva).
 - Cor de ação (`TextButton` e `OutlinedButton`), inclusive no modo escuro.
 - Status. O status "Aguardando aprovação" usa âmbar (2.3), que é outra cor.
@@ -127,7 +127,7 @@ Grade de 4: `xs 4` · `sm 8` · `md 12` · `lg 16` · `xl 24` · `xxl 32` · `xx
 | Espaço entre cards | 12 | 16 |
 | Espaço entre seções | 24 | 32 |
 | Padding interno de card | 16 | 20 |
-| Largura máxima do conteúdo | — | 1280 (alinhado à esquerda) |
+| Largura máxima do conteúdo | — | 1280 (centralizado) |
 
 ### 2.7 Raios (`AppRadius`)
 
@@ -376,12 +376,12 @@ E monta, conforme a largura:
 |---|---|
 | `compact` | `Scaffold` + header da página (5.1 ou 5.2) + `AppBottomNav` |
 | `medium` | `NavigationRail` (72px, logo de 36px no topo, "Sair" no rodapé) + header compacto (5.2) |
-| `expanded` | `AppSidebar` (4.2) + `AppTopBar` (5.3) + conteúdo com margem de 32 e largura máxima de 1280, **alinhado à esquerda** |
+| `expanded` | `AppSidebar` (4.2) + `AppTopBar` (5.3) + conteúdo com margem de 32 e largura máxima de 1280, **centralizado** |
 
 **Proibido:**
 - `Drawer` (menu sanduíche) em qualquer perfil;
 - bottom nav em `expanded`;
-- conteúdo centralizado com espaço vazio à esquerda.
+- conteúdo alinhado à esquerda com espaço vazio só à direita.
 
 ### 4.2 `AppSidebar` (desktop): opção B aprovada
 
@@ -489,30 +489,39 @@ Regras:
 - **Sem emoji na saudação.**
 - No desktop, a marca fica **só** no menu lateral. Não existe header azul de largura total.
 
-### 5.4 Login (tela de marca, única com curva)
+### 5.4 Login (tela de marca, única com curva e decoração)
 
-**Mobile:**
-- Header `navy` com base curva (raio elíptico de 48).
-- Logo de 72, "Clínica Odonto" (`displaySmall`), "Prontuário Digital", traço `gold` de 32×3.
-- Grifo a 6%.
+> **Exceção só do login** (`EntrarView`): decoração, tamanhos de fonte, raios e medidas desta seção não valem para nenhuma outra tela, nem para as de senha e ativação. As cores continuam vindo do tema.
+
+**Decoração (branco com 4% a 10% de opacidade, sobre `navy`):**
+- disco e aros no canto superior direito;
+- disco na borda esquerda;
+- grade de pontos.
+
+**Mobile e tablet:**
+- Header `navy` com base curva (raio elíptico de 44).
+- Logo de 84, "Clínica Odonto" (30/700), "Prontuário Digital" (15), traço `gold` de 40×3.
+- Campos e botão com altura 52; título do formulário 26/700.
+- Rodapé: link "Precisa de ajuda? Fale com o suporte" + "Versão x.y.z".
 
 **Desktop (`expanded`):**
-- **Painel esquerdo** `navy` (45% da largura) com:
-  - logo de 36 + nome;
-  - hero "Ensino que transforma **sorrisos**", em que a palavra "sorrisos" fica em `gold`;
-  - texto de apoio;
-  - 4 benefícios com ícone em `navyLight` a 15% de opacidade, ícone em `gold` e texto branco;
-  - frase de rodapé com traço `gold`.
-- **Lado direito:** fundo `bg` com o card do formulário (largura 440, raio 16, borda, padding 40).
+- **Painel esquerdo** `navy` (46% da largura) com:
+  - logo de 60 + nome (24/700);
+  - hero em 3 linhas "Ensino que / transforma / **sorrisos**" (até 60/700), com "sorrisos" em `gold`;
+  - texto de apoio (18);
+  - 4 benefícios: quadrado de 44, raio 12, branco a 10%, ícone `gold`, texto branco (16/500);
+  - traço `gold` de 48×3 e frase de rodapé.
+- **Lado direito:** fundo `bg`, card de 520 (raio 20, borda, padding 48), título 32/700, campos e botão com altura 54.
+- Rodapé: ícone `school`, "Clínica Odontológica Universitária", "Ensino, saúde e sociedade · Versão x.y.z".
+- Em janelas com menos de 860 de altura, as medidas diminuem.
 
-**Formulário (idêntico nas duas versões):**
-- Título "Bem-vindo(a) de volta!" (`headlineSmall`), subtítulo "Acesse sua conta para continuar."
+**Formulário (mesmos campos nas duas versões):**
+- Título "Bem-vindo(a) de volta!", subtítulo "Acesse sua conta para continuar."
 - Campo "E-mail institucional", ícone `mail`, placeholder `nome@uninassau.edu.br`.
 - Campo "Senha", ícone `lock`, com mostrar/ocultar.
 - "Lembrar de mim" à esquerda, link "Esqueceu sua senha?" (`royal`) à direita.
 - Botão primário "Entrar", na largura total.
-- `AppNotice` "Acesso restrito".
-- Rodapé: link "Precisa de ajuda? Fale com o suporte" + "Versão x.y.z".
+- `AppNotice` "Acesso restrito" (texto mais curto no mobile).
 
 **"Contas de teste":** renderizar **somente** com `kDebugMode` ou uma flag de ambiente de desenvolvimento. Nunca em produção.
 

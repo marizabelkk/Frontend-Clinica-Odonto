@@ -269,7 +269,7 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
             expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
           ),
           child: Align(
-            alignment: Alignment.topLeft,
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 maxWidth: AppSpacing.maxContentWidth,

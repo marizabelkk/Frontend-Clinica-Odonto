@@ -150,7 +150,7 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
                     expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
                   ),
                   child: Align(
-                    alignment: Alignment.topLeft,
+                    alignment: Alignment.topCenter,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(
                         maxWidth: AppSpacing.maxContentWidth,

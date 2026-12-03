@@ -75,6 +75,7 @@ class AppDataTable<T> extends StatelessWidget {
     this.search,
     this.filters = const [],
     this.primaryAction,
+    this.minTableWidth = 0,
     super.key,
   });
 
@@ -84,6 +85,9 @@ class AppDataTable<T> extends StatelessWidget {
   final ValueChanged<T>? onRowTap;
   final Widget? search, primaryAction;
   final List<Widget> filters;
+
+  /// Com menos espaço que isto, vira lista mesmo no desktop.
+  final double minTableWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +101,14 @@ class AppDataTable<T> extends StatelessWidget {
           expanded ? _wideToolbar() : _narrowToolbar(),
           const SizedBox(height: AppSpacing.lg),
         ],
-        if (expanded) _table(context) else _list(context),
+        if (expanded)
+          LayoutBuilder(
+            builder: (context, box) => box.maxWidth >= minTableWidth
+                ? _table(context)
+                : _list(context),
+          )
+        else
+          _list(context),
       ],
     );
   }

@@ -169,6 +169,11 @@ class ProfessorViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearError() {
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   void clearSelection() {
     _selected = null;
     _errorMessage = null;

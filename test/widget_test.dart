@@ -32,7 +32,7 @@ void main() {
     expect(find.textContaining('debug'), findsNothing);
   });
 
-  for (final largura in [360.0, 768.0, 1440.0]) {
+  for (final largura in [360.0, 768.0, 1024.0, 1440.0]) {
     testWidgets('login cabe em $largura, claro e escuro, texto a 130%', (
       tester,
     ) async {
@@ -45,7 +45,7 @@ void main() {
         expect(find.text('Bem-vindo(a) de volta!'), findsOneWidget);
         expect(find.text('Prontuário Digital'), findsOneWidget);
         expect(find.text('Lembrar de mim'), findsOneWidget);
-        expect(find.text('Versão 1.0.0'), findsOneWidget);
+        expect(find.textContaining('Versão 1.0.0'), findsOneWidget);
         await tester.tap(find.byKey(const Key('theme-toggle')));
         await tester.pumpAndSettle();
       }
@@ -171,7 +171,7 @@ void main() {
     // voltar do sistema leva ao Início
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Pendências de aprovação'), findsOneWidget);
+    expect(find.text('Aprovações recentes'), findsOneWidget);
   });
 
   for (final (perfil, itens) in [

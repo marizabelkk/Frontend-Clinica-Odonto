@@ -22,6 +22,11 @@ class ProfessorFichaModel {
   String get alunoNome =>
       _nome('aluno', 'nome') ?? _nome('aluno_responsavel', 'nome') ?? '—';
 
+  String? get pacienteCpf => _nome('paciente', 'cpf');
+
+  String? get alunoMatricula =>
+      _nome('aluno', 'matricula') ?? _nome('aluno_responsavel', 'matricula');
+
   String get tipoLabel => switch (data['tipo']?.toString()) {
     'SEMIOLOGIA' => 'Semiologia',
     null || '' => 'Ficha clínica',

@@ -8,7 +8,7 @@ import '../../../ui/shell/app_logo.dart';
 class PainelMarca extends StatelessWidget {
   const PainelMarca({super.key});
 
-  static const _benefits = [
+  static const benefits = [
     (Icons.assignment_outlined, 'Acompanhamento dos atendimentos'),
     (Icons.fact_check_outlined, 'Revisão e aprovação das fichas'),
     (Icons.description_outlined, 'Histórico completo dos pacientes'),
@@ -92,7 +92,7 @@ class PainelMarca extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.xxl),
-                          for (final (icon, label) in _benefits)
+                          for (final (icon, label) in benefits)
                             Padding(
                               padding: const EdgeInsets.only(
                                 bottom: AppSpacing.lg,
@@ -145,9 +145,11 @@ class PainelMarca extends StatelessWidget {
 }
 
 class LinhaDourada extends StatelessWidget {
-  const LinhaDourada({super.key});
+  const LinhaDourada({this.width = 32, super.key});
+
+  final double width;
 
   @override
   Widget build(BuildContext context) =>
-      Container(width: 32, height: 3, color: context.brand.gold);
+      Container(width: width, height: 3, color: context.brand.gold);
 }

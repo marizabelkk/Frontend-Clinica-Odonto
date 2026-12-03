@@ -166,7 +166,7 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
                   expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
                 ),
                 child: Align(
-                  alignment: Alignment.topLeft,
+                  alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
                       maxWidth: AppSpacing.maxContentWidth,
@@ -227,7 +227,13 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
                     icon: const Icon(Icons.close, size: 20),
                   ),
           ),
-          filters: [_ordenar()],
+          filters: [
+            AppSortMenu<bool>(
+              value: _porNome,
+              options: const {false: 'Relevância', true: 'Nome A–Z'},
+              onChanged: (valor) => setState(() => _porNome = valor),
+            ),
+          ],
           primaryAction: context.isExpanded
               ? FilledButton.icon(
                   onPressed: _abrirFormulario,
@@ -310,31 +316,4 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
       ],
     );
   }
-
-  Widget _ordenar() => PopupMenuButton<bool>(
-    tooltip: 'Ordenar',
-    initialValue: _porNome,
-    onSelected: (valor) => setState(() => _porNome = valor),
-    itemBuilder: (_) => const [
-      PopupMenuItem(value: false, child: Text('Relevância')),
-      PopupMenuItem(value: true, child: Text('Nome A–Z')),
-    ],
-    child: ConstrainedBox(
-      constraints: BoxConstraints(minHeight: context.controlHeight),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              'Ordenar: ${_porNome ? 'Nome A–Z' : 'Relevância'}',
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge!.copyWith(color: context.brand.royal),
-            ),
-          ),
-          Icon(Icons.expand_more, size: 20, color: context.brand.royal),
-        ],
-      ),
-    ),
-  );
 }

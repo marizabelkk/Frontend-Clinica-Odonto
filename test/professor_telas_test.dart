@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ondonto_uninassau/core/network/api_client.dart';
 import 'package:ondonto_uninassau/core/network/auth_token_store.dart';
+import 'package:ondonto_uninassau/core/theme/app_theme.dart';
 import 'package:ondonto_uninassau/main.dart';
 import 'package:ondonto_uninassau/services/repositories/atendimento_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/autenticacao_repository.dart';
@@ -14,6 +15,10 @@ import 'package:ondonto_uninassau/services/repositories/paciente_repository.dart
 import 'package:ondonto_uninassau/services/repositories/professor_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/semiologia_repository.dart';
 import 'package:ondonto_uninassau/ui/shell/app_sidebar.dart';
+import 'package:ondonto_uninassau/ui/components/components.dart';
+import 'package:ondonto_uninassau/view_models/tema_view_model.dart';
+import 'package:ondonto_uninassau/views/professor/lista_revisoes_view.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Percorre todas as telas da área do professor com respostas REAIS da API
@@ -55,8 +60,12 @@ void main() {
     await entrar(tester, _FakeApi(api));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Pendências de aprovação'), findsOneWidget);
-    expect(find.text('Devolvidas para correção'), findsOneWidget);
+    // número e seção
+    expect(find.text('Aguardando aprovação'), findsNWidgets(2));
+    expect(find.text('Correção solicitada'), findsNWidgets(2));
+    expect(find.textContaining('👋'), findsNothing);
+    expect(find.text('Busca rápida de paciente'), findsNothing);
+    expect(find.text('Ações rápidas'), findsNothing);
     expect(find.text('Aprovações recentes'), findsOneWidget);
     // a ficha pendente aparece com paciente e aluno
     expect(find.text(nomePaciente), findsWidgets);
@@ -83,7 +92,7 @@ void main() {
     expect(find.text(nomePaciente), findsOneWidget);
 
     await menu(tester, 'Início');
-    expect(find.text('Pendências de aprovação'), findsOneWidget);
+    expect(find.text('Aprovações recentes'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -143,7 +152,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ficha aprovada.'), findsOneWidget);
-    expect(find.text('Pendências de aprovação'), findsOneWidget); // voltou ao início
+    expect(find.text('Aprovações recentes'), findsOneWidget); // voltou ao início
     expect(
       adapter.corpos['POST fichas/${pendente['id']}/aprovacoes'],
       containsPair('decisao', 'APROVADA'),
@@ -168,8 +177,205 @@ void main() {
     await entrar(tester, _FakeApi(api, falhar: true));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Pendências de aprovação'), findsOneWidget);
+    expect(find.text('Aprovações recentes'), findsOneWidget);
     expect(find.text('Tentar novamente'), findsWidgets);
+  });
+
+  test('tempo pendente', () {
+    final agora = DateTime(2026, 1, 10, 12);
+    String? ha(Duration d) => tempoPendente(agora.subtract(d), agora);
+    expect(ha(const Duration(minutes: 5)), 'Enviada agora há pouco');
+    expect(ha(const Duration(hours: 1)), 'Pendente há 1 hora');
+    expect(ha(const Duration(hours: 5)), 'Pendente há 5 horas');
+    expect(ha(const Duration(days: 1)), 'Pendente há 1 dia');
+    expect(ha(const Duration(days: 3)), 'Pendente há 3 dias');
+    expect(tempoPendente(null, agora), isNull);
+  });
+
+  Map<String, Object?> ficha(int n, {String tipo = 'SEMIOLOGIA'}) => {
+    ...pendente.cast<String, Object?>(),
+    'id': 100 + n,
+    'tipo': tipo,
+    'enviada_em': DateTime.utc(2026, 1, 1)
+        .add(Duration(hours: n))
+        .toIso8601String()
+        .replaceFirst('Z', ''),
+    'paciente': {
+      'id': n,
+      'nome_completo': 'Paciente $n',
+      'cpf': '52998224725',
+    },
+  };
+
+  Future<void> abrirMenu(WidgetTester tester, String item) async {
+    final dica = find.byTooltip(item);
+    await tester.tap(
+      dica.evaluate().isEmpty ? find.text(item).last : dica.last,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  for (final largura in [360.0, 768.0, 1024.0, 1440.0]) {
+    testWidgets('Professor cabe em $largura, claro e escuro, a 130%', (
+      tester,
+    ) async {
+      final adapter = _FakeApi(api)
+        ..pendentes = [for (var i = 1; i <= 7; i++) ficha(i)];
+      await entrar(tester, adapter);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = Size(largura, 900);
+      await tester.pumpAndSettle();
+      final tema = tester
+          .element(find.text('Olá, Professor!'))
+          .read<TemaViewModel>();
+      Future<void> conferir() async {
+        for (var i = 0; i < 2; i++) {
+          expect(tester.takeException(), isNull);
+          tema.toggle();
+          await tester.pumpAndSettle();
+        }
+      }
+
+      await conferir();
+      await tester.scrollUntilVisible(
+        find.text('Informações clínicas confidenciais'),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(RefreshIndicator),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await abrirMenu(tester, 'Revisões');
+      for (final aba in [
+        'Aguardando aprovação',
+        'Correção solicitada',
+        'Aprovadas',
+      ]) {
+        final alvo = find.widgetWithText(Tab, aba);
+        await tester.ensureVisible(alvo);
+        await tester.tap(alvo);
+        await tester.pumpAndSettle();
+        expect(find.byType(AppStatusChip), findsWidgets);
+        expect(
+          find.text('Aluno responsável'),
+          largura >= 1440 ? findsOneWidget : findsNothing,
+        );
+        await conferir();
+      }
+      // rascunho nunca é pedido
+      expect(adapter.statusPedidos.toSet(), {
+        'AGUARDANDO_APROVACAO',
+        'APROVADA',
+        'CORRECAO_SOLICITADA',
+      });
+    });
+  }
+
+  testWidgets('números abrem a lista certa; Início mostra as 5 mais recentes', (
+    tester,
+  ) async {
+    final adapter = _FakeApi(api)
+      ..pendentes = [for (var i = 1; i <= 7; i++) ficha(i)];
+    await entrar(tester, adapter);
+    AppKpiCard numero(String nome) =>
+        tester.widget(find.widgetWithText(AppKpiCard, nome));
+    expect(numero('Aguardando aprovação').value, '7');
+    expect(numero('Correção solicitada').value, '1');
+    expect(numero('Pacientes cadastrados').value, '1');
+    expect(find.text('Revisar'), findsNWidgets(5));
+    expect(find.text('Paciente 7'), findsOneWidget);
+    expect(find.text('Paciente 2'), findsNothing);
+
+    for (final (nome, status) in [
+      ('Correção solicitada', FichaStatus.correcao),
+      ('Aprovadas no mês', FichaStatus.aprovada),
+      ('Aguardando aprovação', FichaStatus.aguardando),
+    ]) {
+      await tester.tap(find.widgetWithText(AppKpiCard, nome));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<ListaRevisoesView>(find.byType(ListaRevisoesView)).status,
+        status,
+      );
+      await menu(tester, 'Início');
+    }
+    await tester.tap(find.byType(AppSearchField));
+    await tester.pumpAndSettle();
+    expect(find.text('Resultados da busca'), findsOneWidget);
+  });
+
+  testWidgets('Revisões: filtro, ordem e mostrar mais', (tester) async {
+    final adapter = _FakeApi(api)
+      ..pendentes = [
+        for (var i = 1; i <= 55; i++)
+          ficha(i, tipo: i == 3 ? 'Cirurgia' : 'SEMIOLOGIA'),
+      ];
+    await entrar(tester, adapter);
+    await menu(tester, 'Revisões');
+    final lista = find.byType(ListaRevisoesView);
+    Finder naLista(String texto) => find.descendant(
+      of: lista,
+      matching: find.text(texto, skipOffstage: false),
+    );
+    expect(naLista('Paciente 1'), findsOneWidget);
+    expect(naLista('Paciente 55'), findsNothing);
+
+    await tester.tap(find.text('Cirurgia (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paciente 3'), findsOneWidget);
+    expect(find.text('Paciente 1'), findsNothing);
+    await tester.tap(find.text('Todas (55)'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Ordenar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mais recentes primeiro'));
+    await tester.pumpAndSettle();
+    expect(naLista('Paciente 55'), findsOneWidget);
+    expect(naLista('Paciente 1'), findsNothing);
+
+    await tester.ensureVisible(naLista('Mostrar mais'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mostrar mais'));
+    await tester.pumpAndSettle();
+    expect(naLista('Paciente 1'), findsOneWidget);
+    expect(naLista('Mostrar mais'), findsNothing);
+  });
+
+  testWidgets('falha ao abrir a ficha avisa e mantém a lista', (tester) async {
+    final adapter = _FakeApi(api)..fichaFalha = true;
+    await entrar(tester, adapter);
+    for (final tela in ['Início', 'Revisões']) {
+      await menu(tester, tela);
+      await tester.tap(find.text('Revisar'));
+      await tester.pumpAndSettle();
+      // só no aviso, não como erro da lista
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.byType(AppErrorState), findsNothing);
+      expect(find.text('Revisar'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('Revisões: erro permite tentar de novo em cada aba', (
+    tester,
+  ) async {
+    final adapter = _FakeApi(api, falhar: true);
+    await entrar(tester, adapter);
+    await menu(tester, 'Revisões');
+    for (final aba in ['Aguardando aprovação', 'Aprovadas']) {
+      adapter.falhar = true;
+      await tester.tap(find.widgetWithText(Tab, aba));
+      await tester.pumpAndSettle();
+      adapter.falhar = false;
+      await tester.tap(find.text('Tentar novamente'));
+      await tester.pumpAndSettle();
+      expect(find.text(nomePaciente), findsOneWidget);
+    }
   });
 
   testWidgets('Sair encerra a sessão e volta ao login', (tester) async {
@@ -210,7 +416,10 @@ class _FakeApi implements HttpClientAdapter {
   _FakeApi(this.api, {this.falhar = false});
 
   final Map<String, dynamic> api;
-  final bool falhar;
+  bool falhar;
+  bool fichaFalha = false;
+  List<Object?>? pendentes;
+  final List<String?> statusPedidos = [];
   final List<String> pedidos = [];
   final Map<String, Object?> corpos = {};
 
@@ -245,12 +454,13 @@ class _FakeApi implements HttpClientAdapter {
       };
     } else if (chave == 'GET usuarios/me') {
       corpo = _professor;
-    } else if (falhar) {
+    } else if (falhar || (fichaFalha && chave.startsWith('GET fichas/'))) {
       codigo = 500;
       corpo = {'detail': 'erro'};
     } else if (chave == 'GET fichas') {
+      statusPedidos.add(status as String?);
       corpo = switch (status) {
-        'AGUARDANDO_APROVACAO' => api['fichas_pendentes'],
+        'AGUARDANDO_APROVACAO' => pendentes ?? api['fichas_pendentes'],
         'APROVADA' => api['fichas_aprovadas'],
         'CORRECAO_SOLICITADA' => api['fichas_devolvidas'],
         _ => <Object>[],

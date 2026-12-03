@@ -7,12 +7,11 @@ import '../../core/theme/app_theme.dart';
 import '../../ui/components/app_notice.dart';
 import '../../ui/components/app_responsive.dart';
 import '../../ui/components/app_text_field.dart';
-import '../../ui/shell/app_logo.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
 import 'direcionador_perfil_view.dart';
 import 'recuperar_senha_view.dart';
-import 'widgets/painel_marca.dart';
+import 'widgets/login_marca.dart';
 
 const _rememberedEmailKey = 'remembered_email';
 const _appVersion = 'Versão 1.0.0';
@@ -22,9 +21,17 @@ const _showTestAccounts = kDebugMode && bool.fromEnvironment('CONTAS_TESTE');
 
 const _testAccounts = <({String label, String email, String senha})>[
   (label: 'Aluno', email: 'aluno@uninassau.edu.br', senha: 'aluno123'),
-  (label: 'Professor', email: 'professor@uninassau.edu.br', senha: 'professor123'),
+  (
+    label: 'Professor',
+    email: 'professor@uninassau.edu.br',
+    senha: 'professor123',
+  ),
   (label: 'Recepção', email: 'recepcao@uninassau.edu.br', senha: 'recepcao123'),
-  (label: 'Coordenadora (Admin)', email: 'coordenadora@uninassau.edu.br', senha: 'admin123'),
+  (
+    label: 'Coordenadora (Admin)',
+    email: 'coordenadora@uninassau.edu.br',
+    senha: 'admin123',
+  ),
 ];
 
 class EntrarView extends StatefulWidget {
@@ -66,7 +73,10 @@ class _LoginViewState extends State<EntrarView> {
 
     final auth = context.read<AutenticacaoViewModel>();
     final email = _emailController.text.trim();
-    final success = await auth.login(email: email, senha: _passwordController.text);
+    final success = await auth.login(
+      email: email,
+      senha: _passwordController.text,
+    );
     if (!success || !mounted) return;
 
     if (_rememberMe) {
@@ -79,21 +89,33 @@ class _LoginViewState extends State<EntrarView> {
     final usuario = auth.usuario;
     if (usuario == null) return;
     await Navigator.of(context).pushAndRemoveUntil<void>(
-      MaterialPageRoute<void>(builder: (_) => DirecionadorPerfilView(usuario: usuario)),
+      MaterialPageRoute<void>(
+        builder: (_) => DirecionadorPerfilView(usuario: usuario),
+      ),
       (_) => false,
     );
   }
 
   void _openForgotPassword() => Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => RecuperarSenhaView(initialEmail: _emailController.text.trim())),
-      );
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          RecuperarSenhaView(initialEmail: _emailController.text.trim()),
+    ),
+  );
 
   void _openHelp() => ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Entre em contato com o suporte da clínica para obter ajuda.')),
-      );
+    const SnackBar(
+      content: Text(
+        'Entre em contato com o suporte da clínica para obter ajuda.',
+      ),
+    ),
+  );
 
   void _fillTestAccount(String email, String senha) {
-    setState(() { _emailController.text = email; _passwordController.text = senha; });
+    setState(() {
+      _emailController.text = email;
+      _passwordController.text = senha;
+    });
   }
 
   @override
@@ -102,38 +124,66 @@ class _LoginViewState extends State<EntrarView> {
 
   Widget _desktop() => Row(
     children: [
-      const Expanded(flex: 45, child: PainelMarca()),
+      const Expanded(flex: 46, child: PainelLogin()),
       Expanded(
-        flex: 55,
+        flex: 54,
         child: SafeArea(
-          child: Stack(
-            children: [
-              Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.xxl),
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        width: 440,
-                        child: Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(40),
-                            child: _form(),
-                          ),
-                        ),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final baixo = box.maxHeight < LoginMedidas.alturaBaixa;
+              return Stack(
+                children: [
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xxl,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: box.maxHeight,
+                        minWidth: double.infinity,
                       ),
-                      const SizedBox(height: AppSpacing.lg),
-                      _footer(),
-                    ],
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          SizedBox(height: baixo ? 72 : 80),
+                          Container(
+                            constraints: const BoxConstraints(
+                              maxWidth: LoginMedidas.larguraCard,
+                            ),
+                            padding: EdgeInsets.all(
+                              baixo ? AppSpacing.xxl : AppSpacing.xxxl,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surface,
+                              border: Border.all(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.outlineVariant,
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                LoginMedidas.raioCard,
+                              ),
+                            ),
+                            child: _form(desktop: true),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: AppSpacing.xl,
+                            ),
+                            child: RodapeLogin(versao: _appVersion),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              const Positioned(
-                top: AppSpacing.lg,
-                right: AppSpacing.lg,
-                child: BotaoAlternarTema(),
-              ),
-            ],
+                  const Positioned(
+                    top: AppSpacing.lg,
+                    right: AppSpacing.xxl,
+                    child: BotaoAlternarTema(),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -143,23 +193,17 @@ class _LoginViewState extends State<EntrarView> {
   Widget _mobile() => SingleChildScrollView(
     child: Column(
       children: [
-        const _BrandHeader(),
+        const HeaderLogin(),
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.xl,
             AppSpacing.xl,
             AppSpacing.lg,
-            AppSpacing.xl,
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: Column(
-              children: [
-                _form(),
-                const SizedBox(height: AppSpacing.lg),
-                _footer(),
-              ],
-            ),
+            child: Column(children: [_form(desktop: false), _footer()]),
           ),
         ),
       ],
@@ -177,202 +221,201 @@ class _LoginViewState extends State<EntrarView> {
       ),
       Text(
         _appVersion,
-        style: Theme.of(context).textTheme.bodySmall!.copyWith(
-          color: context.brand.textSecondary,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary),
       ),
     ],
   );
 
-  Widget _form() {
-    final theme = Theme.of(context);
-    final text = theme.textTheme;
-    return Form(
-      key: _formKey,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Bem-vindo(a) de volta!', style: text.headlineSmall),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Acesse sua conta para continuar.',
-            style: text.bodyMedium!.copyWith(
-              color: context.brand.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          AppTextField(
-            label: 'E-mail institucional',
-            hint: 'nome@uninassau.edu.br',
-            icon: Icons.mail_outline,
-            controller: _emailController,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.username],
-            validator: (v) =>
-                v == null || v.trim().isEmpty ? 'Informe seu e-mail.' : null,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AppTextField(
-            label: 'Senha',
-            hint: 'Digite sua senha',
-            icon: Icons.lock_outline,
-            controller: _passwordController,
-            obscureText: _obscurePassword,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.password],
-            onFieldSubmitted: (_) => _submit(),
-            suffix: IconButton(
-              tooltip: _obscurePassword ? 'Mostrar senha' : 'Ocultar senha',
-              onPressed: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                size: 20,
-              ),
-            ),
-            validator: (v) =>
-                v == null || v.isEmpty ? 'Informe sua senha.' : null,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          // Wrap: com texto ampliado, o link passa para a linha de baixo.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              InkWell(
-                onTap: () => setState(() => _rememberMe = !_rememberMe),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: MergeSemantics(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Checkbox(
-                        value: _rememberMe,
-                        onChanged: (v) =>
-                            setState(() => _rememberMe = v ?? false),
-                      ),
-                      Flexible(
-                        child: Text('Lembrar de mim', style: text.bodyMedium),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                    ],
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: _openForgotPassword,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                ),
-                child: const Text('Esqueceu sua senha?'),
-              ),
-            ],
-          ),
-          Consumer<AutenticacaoViewModel>(
-            builder: (context, auth, _) => auth.errorMessage == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.sm),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: AppNotice.error(
-                        key: const Key('login-error'),
-                        title: auth.errorMessage!,
-                      ),
-                    ),
-                  ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Consumer<AutenticacaoViewModel>(
-            builder: (context, auth, _) => FilledButton(
-              onPressed: auth.isLoading ? null : _submit,
-              child: auth.isLoading
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        semanticsLabel: 'Entrando',
-                      ),
-                    )
-                  : const Text('Entrar'),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          const AppNotice(
-            title: 'Acesso restrito',
-            message:
-                'Este sistema é exclusivo para alunos, professores e funcionários da clínica. Use suas credenciais institucionais para acessar.',
-          ),
-          if (_showTestAccounts) ...[
-            const Divider(height: AppSpacing.xxl),
-            Text(
-              'Contas de teste',
-              textAlign: TextAlign.center,
-              style: text.labelSmall,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              children: [
-                for (final account in _testAccounts)
-                  ActionChip(
-                    label: Text(account.label),
-                    onPressed: () =>
-                        _fillTestAccount(account.email, account.senha),
-                  ),
-              ],
-            ),
-          ],
-        ],
+  /// Campos e botão um pouco maiores, só no login.
+  ThemeData _loginTheme(ThemeData theme, {required bool desktop}) {
+    final altura = desktop ? 54.0 : 52.0;
+    return theme.copyWith(
+      // No computador o padrão é compacto e deixaria os campos mais baixos.
+      visualDensity: VisualDensity.standard,
+      textTheme: theme.textTheme.copyWith(
+        labelMedium: theme.textTheme.labelMedium!.copyWith(
+          fontSize: desktop ? 14 : 13,
+        ),
+      ),
+      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: (altura - 24) / 2,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: Size(64, altura),
+          textStyle: theme.textTheme.titleMedium,
+        ).merge(theme.filledButtonTheme.style),
       ),
     );
   }
-}
 
-/// Header do login no mobile: o único com base curva.
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final curve = Radius.elliptical(MediaQuery.sizeOf(context).width / 2, 48);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.only(bottom: 56),
-      decoration: BoxDecoration(
-        color: context.brand.navy,
-        borderRadius: BorderRadius.vertical(bottom: curve),
-      ),
-      child: SafeArea(
-        bottom: false,
+  Widget _form({required bool desktop}) {
+    final theme = _loginTheme(Theme.of(context), desktop: desktop);
+    final text = theme.textTheme;
+    final titulo = desktop ? 32.0 : 26.0;
+    final gap = desktop ? 22.0 : 14.0;
+    return Theme(
+      data: theme,
+      child: Form(
+        key: _formKey,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Align(
-              alignment: Alignment.centerRight,
-              child: BotaoAlternarTema(color: Colors.white),
-            ),
-            const AppLogo(size: 72),
-            const SizedBox(height: AppSpacing.md),
             Text(
-              'Clínica Odonto',
-              textAlign: TextAlign.center,
-              style: text.displaySmall!.copyWith(color: Colors.white),
+              'Bem-vindo(a) de volta!',
+              style: text.headlineSmall!.copyWith(
+                fontSize: titulo,
+                height: desktop ? 40 / 32 : 32 / 26,
+                fontWeight: FontWeight.w700,
+              ),
             ),
+            const SizedBox(height: AppSpacing.sm),
             Text(
-              'Prontuário Digital',
-              style: text.bodyMedium!.copyWith(color: onNavySecondary),
+              'Acesse sua conta para continuar.',
+              style: text.bodyLarge!.copyWith(
+                color: context.brand.textSecondary,
+              ),
+            ),
+            SizedBox(height: gap),
+            AppTextField(
+              label: 'E-mail institucional',
+              hint: 'nome@uninassau.edu.br',
+              icon: Icons.mail_outline,
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.username],
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Informe seu e-mail.' : null,
+            ),
+            SizedBox(height: gap),
+            AppTextField(
+              label: 'Senha',
+              hint: 'Digite sua senha',
+              icon: Icons.lock_outline,
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              onFieldSubmitted: (_) => _submit(),
+              suffix: IconButton(
+                tooltip: _obscurePassword ? 'Mostrar senha' : 'Ocultar senha',
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                ),
+              ),
+              validator: (v) =>
+                  v == null || v.isEmpty ? 'Informe sua senha.' : null,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            // Wrap: com texto ampliado, o link passa para a linha de baixo.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                InkWell(
+                  onTap: () => setState(() => _rememberMe = !_rememberMe),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: MergeSemantics(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          height: 48,
+                          width: 24,
+                          child: Checkbox(
+                            value: _rememberMe,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            onChanged: (v) =>
+                                setState(() => _rememberMe = v ?? false),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: Text('Lembrar de mim', style: text.bodyMedium),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _openForgotPassword,
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  child: const Text('Esqueceu sua senha?'),
+                ),
+              ],
+            ),
+            Consumer<AutenticacaoViewModel>(
+              builder: (context, auth, _) => auth.errorMessage == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: AppNotice.error(
+                          key: const Key('login-error'),
+                          title: auth.errorMessage!,
+                        ),
+                      ),
+                    ),
             ),
             const SizedBox(height: AppSpacing.md),
-            const LinhaDourada(),
+            Consumer<AutenticacaoViewModel>(
+              builder: (context, auth, _) => FilledButton(
+                onPressed: auth.isLoading ? null : _submit,
+                child: auth.isLoading
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: 'Entrando',
+                        ),
+                      )
+                    : const Text('Entrar'),
+              ),
+            ),
+            SizedBox(height: gap),
+            AppNotice(
+              title: 'Acesso restrito',
+              message: desktop
+                  ? 'Este sistema é exclusivo para alunos, professores e funcionários da clínica. Use suas credenciais institucionais para acessar.'
+                  : 'Exclusivo para alunos, professores e funcionários da clínica. Use suas credenciais institucionais.',
+            ),
+            if (_showTestAccounts) ...[
+              const Divider(height: AppSpacing.xxl),
+              Text(
+                'Contas de teste',
+                textAlign: TextAlign.center,
+                style: text.labelSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final account in _testAccounts)
+                    ActionChip(
+                      label: Text(account.label),
+                      onPressed: () =>
+                          _fillTestAccount(account.email, account.senha),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
