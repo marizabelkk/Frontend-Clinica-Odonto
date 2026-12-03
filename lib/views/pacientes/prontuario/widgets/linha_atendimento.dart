@@ -29,7 +29,7 @@ class _LinhaAtendimento extends StatelessWidget {
 
   final Map<String, dynamic> item;
 
-  /// Na lista de avaliações iniciais, o título é a data.
+  /// Na lista de avaliações iniciais, a data vem como "Realizada em".
   final bool avaliacao;
 
   /// Só o aluno dono do atendimento.
@@ -55,10 +55,10 @@ class _LinhaAtendimento extends StatelessWidget {
           ? Icons.assignment_outlined
           : Icons.medical_services_outlined,
       title: avaliacao
-          ? 'Realizada em $data'
+          ? 'Avaliação inicial'
           : item.especialidade ?? 'Atendimento',
       line1: aluno == null ? null : 'Aluno: $aluno',
-      line2: avaliacao ? null : data,
+      line2: avaliacao ? 'Realizada em $data' : data,
       status: switch (status) {
         null => null,
         StatusFicha.rascunho => FichaStatus.rascunho,

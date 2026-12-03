@@ -655,7 +655,7 @@ Todos em `lib/ui/components/`, prefixo `App`.
 ### 6.16 Abas (`TabBar`)
 
 - Indicador `gold` de 3px, rótulo `labelMedium` com peso 600, badge de contagem à direita do rótulo.
-- **Abas de status:** ordem fixa Rascunho · Aguardando aprovação · Correção solicitada · Aprovadas.
+- **Abas de status:** (Atendimentos começa com **Todos**) ordem fixa Rascunho · Aguardando aprovação · Correção solicitada · Aprovadas.
 - **Abas de seção com ícone** (prontuário: Resumo / Avaliação inicial / Atendimentos / Odontogramas):
   - ícone de 24 acima do rótulo;
   - ativo com ícone filled em `primary` e indicador `gold`;
@@ -684,7 +684,7 @@ Todos em `lib/ui/components/`, prefixo `App`.
 | **Prontuário** | `PageHeader` interno ("Prontuário do paciente") + cartão do paciente sobreposto (`AppAvatar` 64, nome, CPF mascarado, idade, sexo, telefone, RG, `AppIdChip` do código, `edit` e "Ver mais", que abre o resto do cadastro) → abas com ícone → conteúdo da aba em `AppCard`s. Atualizar: botão do Resumo ou puxar a tela no celular. Ao recarregar, a aba continua a mesma. Tocar no atendimento visualiza; editar fica visível; excluir fica no `more_vert` |
 | **Resumo clínico** | `AppCard` "Resumo clínico" + tonal "Atualizar" → 3 blocos neutros (regra 2.4; um embaixo do outro no celular) → `AppNotice` com "Ver tudo", que abre a lista completa no próprio card. **Alergias aparecem sempre todas**; os outros blocos mostram 2 e "+N" |
 | **Fichas** (Semiologia, Odontograma e demais) | `PageHeader` interno com título da ficha + `AppStatusChip` no subtítulo → formulário em seções (`AppCard` por seção, título `titleLarge`) → barra de ações fixa no rodapé: "Salvar rascunho" (secundário) + "Enviar para aprovação" (primário). Em "Correção solicitada", o `AppNotice` no topo mostra o comentário do professor |
-| **Atendimentos** | `PageHeader` raiz → abas de status → lista |
+| **Atendimentos** | `PageHeader` raiz → `AppSearchField` → abas (**Todos**, só aqui, e as de status) → `AppDataTable` no desktop, lista nas demais, 50 por vez. Tocar abre o prontuário; uma ação visível (Editar ou Visualizar) e o resto no `more_vert`; observação do professor em `AppNotice` abaixo do item. Sem ficha: texto, sem chip. "Novo atendimento" fixo embaixo, ou no alto à direita no desktop. Atualizar: puxar a tela, ou botão no desktop |
 | **Perfil** | `PageHeader` raiz (**sem voltar**) → card de identificação (`AppAvatar` 64, nome, e-mail, `AppIdChip` do perfil) → "Dados da conta" → grupos "Conta", "Aparência" (tema) e "Suporte e recursos" (`ListTile` com `AppIconCircle`) → `AppLogoutButton` → "Clínica Odonto · Versão x.y.z" |
 
 No desktop, o Aluno usa o mesmo `AppShell`:

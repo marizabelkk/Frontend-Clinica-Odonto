@@ -72,6 +72,7 @@ class AppDataTable<T> extends StatelessWidget {
     required this.items,
     required this.listItemBuilder,
     this.onRowTap,
+    this.rowDetail,
     this.search,
     this.filters = const [],
     this.primaryAction,
@@ -85,6 +86,9 @@ class AppDataTable<T> extends StatelessWidget {
   final Widget Function(BuildContext context, T item) listItemBuilder;
   final ValueChanged<T>? onRowTap;
   final Widget? search, primaryAction;
+
+  /// Na tabela, aparece abaixo da linha (ex.: observação do professor).
+  final Widget? Function(BuildContext context, T item)? rowDetail;
   final List<Widget> filters;
 
   /// Com menos espaço que isto, vira lista mesmo no desktop.
@@ -208,6 +212,7 @@ class AppDataTable<T> extends StatelessWidget {
               ),
             ),
           ),
+          ?rowDetail?.call(context, item),
         ],
       ],
     );
