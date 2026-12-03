@@ -9,6 +9,7 @@ class AppCard extends StatelessWidget {
     this.title,
     this.actionLabel = 'Ver todos',
     this.onAction,
+    this.trailing,
     this.onTap,
     this.padding,
     super.key,
@@ -18,6 +19,9 @@ class AppCard extends StatelessWidget {
   final String? title;
   final String actionLabel;
   final VoidCallback? onAction, onTap;
+
+  /// Botão ao lado do título, quando não é um link.
+  final Widget? trailing;
   final EdgeInsetsGeometry? padding;
 
   @override
@@ -50,6 +54,7 @@ class AppCard extends StatelessWidget {
                       icon: const Icon(Icons.chevron_right, size: 20),
                       label: Text(actionLabel),
                     ),
+                  ?trailing,
                 ],
               ),
             ),

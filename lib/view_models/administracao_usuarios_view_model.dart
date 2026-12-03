@@ -1,9 +1,8 @@
-import 'package:flutter/foundation.dart';
-
 import '../models/usuario_model.dart';
 import '../services/repositories/autenticacao_repository.dart';
+import 'sessao_view_model.dart';
 
-class AdministracaoUsuariosViewModel extends ChangeNotifier {
+class AdministracaoUsuariosViewModel extends SessaoViewModel {
   AdministracaoUsuariosViewModel({
     required AutenticacaoRepository authRepository,
   }) : _repository = authRepository;

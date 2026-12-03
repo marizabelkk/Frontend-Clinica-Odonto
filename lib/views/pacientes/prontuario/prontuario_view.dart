@@ -1,35 +1,28 @@
-
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/api_date.dart';
+import '../../../core/utils/paciente_formato.dart';
+import '../../../models/ficha_semiologia_model.dart';
 import '../../../models/paciente_model.dart';
 import '../../../models/prontuario_model.dart';
-import '../../../models/ficha_semiologia_model.dart';
 import '../../../models/usuario_model.dart';
+import '../../../ui/components/components.dart';
+import '../../../ui/shell/app_headers.dart';
 import '../../../view_models/atendimento_view_model.dart';
 import '../../../view_models/autenticacao_view_model.dart';
 import '../../../view_models/paciente_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
-import '../../odontograma/odontograma_view.dart';
+import '../../../widgets/botao_alternar_tema.dart';
 import '../../atendimentos/iniciar_atendimento_view.dart';
 import '../../atendimentos/semiologia/formulario_semiologia_view.dart';
+import '../../odontograma/odontograma_view.dart';
 import '../cadastrar_paciente_view.dart';
-import '../../../widgets/cabecalho_pagina_aluno.dart';
 
-
-part 'widgets/prontuario_header.dart';
-part 'widgets/prontuario_controls.dart';
-part 'widgets/patient_profile_card.dart';
-part 'widgets/record_tabs.dart';
-part 'widgets/attendance_row.dart';
-
-Color _heading(bool dark) => dark ? AppTheme.darkText : AppTheme.navy;
-Color _link(bool dark) => dark ? const Color(0xFF9DBBFF) : const Color(0xFF1D4ED8);
-Color _softFill(bool dark) => dark ? const Color(0xFF16304F) : const Color(0xFFE4ECFB);
-Color _softBox(bool dark) => dark ? const Color(0xFF12233A) : const Color(0xFFEEF3FC);
+part 'widgets/cartao_paciente.dart';
+part 'widgets/linha_atendimento.dart';
+part 'widgets/resumo_clinico.dart';
 
 class ProntuarioView extends StatefulWidget {
   const ProntuarioView({required this.pacienteId, super.key});
@@ -40,649 +33,500 @@ class ProntuarioView extends StatefulWidget {
   State<ProntuarioView> createState() => _ProntuarioViewState();
 }
 
-class _ProntuarioViewState extends State<ProntuarioView> {
+class _ProntuarioViewState extends State<ProntuarioView>
+    with SingleTickerProviderStateMixin {
+  static const _abaAvaliacao = 1;
+  static const _abaAtendimentos = 2;
+
+  late final _abas = TabController(length: 4, vsync: this);
+  bool _abrindoAvaliacao = false;
+
   @override
   void initState() {
     super.initState();
+    _abas.addListener(() {
+      if (!_abas.indexIsChanging) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<PacienteViewModel>().loadProntuario(widget.pacienteId);
+      if (mounted) _recarregar();
     });
   }
 
   @override
-  Widget build(BuildContext context) {
-    final usuario = context.watch<AutenticacaoViewModel>().usuario;
-    final perfil = usuario?.perfil;
-    final isStudent = perfil == PerfilUsuario.aluno;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final foreground = dark ? AppTheme.darkText : AppTheme.lightText;
-    final muted = dark ? const Color(0xFFB9C7DD) : const Color(0xFF52647E);
-
-    return Scaffold(
-      backgroundColor: EstiloPaginaAluno.background(context),
-      body: Theme(
-        data: EstiloPaginaAluno.readableTheme(context),
-        child: Column(children: [
-          _CabecalhoProntuario(
-            title: 'Prontuário do Paciente',
-            actions: [
-              PopupMenuButton<String>(
-                tooltip: 'Mais opções',
-                iconColor: Colors.white,
-                onSelected: (_) => context.read<PacienteViewModel>().loadProntuario(widget.pacienteId),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'refresh', child: Text('Atualizar prontuário')),
-                ],
-              ),
-            ],
-          ),
-          Expanded(
-            child: Consumer<PacienteViewModel>(
-              builder: (context, model, _) {
-                if (model.isLoading) return const Center(child: CircularProgressIndicator());
-                if (model.errorMessage != null) {
-                  return Center(child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.cloud_off_outlined, size: 44, color: dark ? AppTheme.gold : AppTheme.navy),
-                      const SizedBox(height: 12),
-                      Text(model.errorMessage!, textAlign: TextAlign.center, style: TextStyle(color: foreground, fontSize: 15)),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () => model.loadProntuario(widget.pacienteId),
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Tentar novamente'),
-                      ),
-                    ]),
-                  ));
-                }
-
-                final prontuario = model.prontuario;
-                if (prontuario == null) {
-                  return Center(child: Text('Paciente não encontrado.', style: TextStyle(color: foreground)));
-                }
-                return _RecordContent(
-                  prontuario: prontuario,
-                  canStartAttendance: isStudent,
-                  canEditPatient: perfil != PerfilUsuario.professor,
-                  canReviewFichas: perfil == PerfilUsuario.professor ||
-                      perfil == PerfilUsuario.admin,
-                  hideDrafts: perfil == PerfilUsuario.professor,
-                  currentUserId: usuario?.id,
-                  canViewOdontograma: perfil == PerfilUsuario.aluno || perfil == PerfilUsuario.professor || perfil == PerfilUsuario.admin,
-                  foreground: foreground,
-                  muted: muted,
-                  dark: dark,
-                );
-              },
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-}
-
-
-class _RecordContent extends StatefulWidget {
-  const _RecordContent({
-    required this.prontuario,
-    required this.canStartAttendance,
-    required this.canEditPatient,
-    required this.canReviewFichas,
-    required this.hideDrafts,
-    required this.currentUserId,
-    required this.canViewOdontograma,
-    required this.foreground,
-    required this.muted,
-    required this.dark,
-  });
-
-  final ProntuarioModel prontuario;
-  final bool canStartAttendance;
-  final bool canEditPatient;
-  final bool canReviewFichas;
-  final bool hideDrafts;
-  final int? currentUserId;
-  final bool canViewOdontograma;
-  final Color foreground;
-  final Color muted;
-  final bool dark;
-
-  @override
-  State<_RecordContent> createState() => _RecordContentState();
-}
-
-class _RecordContentState extends State<_RecordContent> {
-  int _tab = 0;
-  bool _showMore = false;
-
-  PacienteModel get paciente => widget.prontuario.paciente;
-
-  /// Rascunho é só do aluno: o professor vê o que foi enviado.
-  List<Map<String, dynamic>> get _atendimentos => widget.hideDrafts
-      ? widget.prontuario.atendimentos
-            .where((item) => _statusOf(item) != StatusFicha.rascunho)
-            .toList()
-      : widget.prontuario.atendimentos;
-
-  StatusFicha? _statusOf(Map<String, dynamic> item) {
-    final ficha = item['ficha'];
-    final nestedFicha = ficha is Map ? Map<String, dynamic>.from(ficha) : null;
-    final raw = (item['status'] ??
-            item['status_ficha'] ??
-            item['situacao'] ??
-            nestedFicha?['status'])
-        ?.toString()
-        .toUpperCase();
-    for (final status in StatusFicha.values) {
-      if (status.apiValue == raw) return status;
-    }
-    return null;
+  void dispose() {
+    _abas.dispose();
+    super.dispose();
   }
 
-  int? _intField(Map<String, dynamic> item, String key) {
-    final value = item[key];
-    if (value is int) return value;
-    if (value is String) return int.tryParse(value);
-    if (value is num) return value.toInt();
-    if (key == 'ficha_id' && item['ficha'] is Map) {
-      final nestedId = (item['ficha'] as Map)['id'];
-      if (nestedId is int) return nestedId;
-      if (nestedId is String) return int.tryParse(nestedId);
-      if (nestedId is num) return nestedId.toInt();
-    }
-    return null;
-  }
+  Future<void> _recarregar() =>
+      context.read<PacienteViewModel>().loadProntuario(widget.pacienteId);
 
-  Future<void> _openFicha(Map<String, dynamic> item, {required bool edit}) async {
-    final fichaId = _intField(item, 'ficha_id');
-    final atendimentoId = _intField(item, 'id');
-    final status = _statusOf(item);
-    final editable = status == StatusFicha.rascunho ||
+  // -------------------------------------------------------------------------
+  // Ações
+  // -------------------------------------------------------------------------
+
+  Future<void> _abrirFicha(
+    PacienteModel paciente,
+    Map<String, dynamic> item, {
+    required bool editar,
+  }) async {
+    final fichaId = item.fichaId;
+    final atendimentoId = item.atendimentoId;
+    final status = item.statusFicha;
+    final editavel =
+        status == StatusFicha.rascunho ||
         status == StatusFicha.correcaoSolicitada;
-    if (fichaId == null || atendimentoId == null || (edit && !editable)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Esta ficha não está disponível para esta ação.')),
+    if (fichaId == null || atendimentoId == null || (editar && !editavel)) {
+      showAppSnackBar(
+        context,
+        'Esta ficha não está disponível para esta ação.',
       );
       return;
     }
-    final viewModel = context.read<SemiologiaViewModel>();
-    final ficha = await viewModel.loadFicha(fichaId);
+    final semiologia = context.read<SemiologiaViewModel>();
+    final ficha = await semiologia.loadFicha(fichaId);
     if (!mounted) return;
     if (ficha == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(viewModel.errorMessage ?? 'Não foi possível abrir a ficha.')),
+      showAppSnackBar(
+        context,
+        semiologia.errorMessage ?? 'Não foi possível abrir a ficha.',
       );
       return;
     }
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => FormularioSemiologiaView(
-          paciente: paciente,
-          atendimentoId: atendimentoId,
-          ficha: ficha,
-          readOnly: !edit,
-          teacherComment: item['observacao_correcao']?.toString(),
-        ),
+    await _abrirFormulario(
+      FormularioSemiologiaView(
+        paciente: paciente,
+        atendimentoId: atendimentoId,
+        ficha: ficha,
+        readOnly: !editar,
+        teacherComment: item['observacao_correcao'] as String?,
       ),
     );
-    if (mounted && changed == true) {
-      // pega os view models antes do primeiro await: depois dele a tela pode ter sido fechada
-      final pacientes = context.read<PacienteViewModel>();
-      final atendimentos = context.read<AtendimentoViewModel>();
-      await pacientes.loadProntuario(widget.prontuario.pacienteId);
-      await atendimentos.loadMyAttendances();
-    }
   }
 
-  Future<void> _editPatient() async {
-    final updated = await Navigator.of(context).push<PacienteModel>(
+  Future<void> _abrirFormulario(FormularioSemiologiaView formulario) async {
+    final atendimentos = context.read<AtendimentoViewModel>();
+    final mudou = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => formulario));
+    if (!mounted || mudou != true) return;
+    await _recarregar();
+    await atendimentos.loadMyAttendances();
+  }
+
+  Future<void> _editarPaciente(PacienteModel paciente) async {
+    final atualizado = await Navigator.of(context).push<PacienteModel>(
       MaterialPageRoute<PacienteModel>(
-        builder: (_) => CadastrarPacienteView(
-          paciente: paciente,
-        ),
+        builder: (_) => CadastrarPacienteView(paciente: paciente),
       ),
     );
-    if (updated == null || !mounted) return;
-    await context.read<PacienteViewModel>().loadProntuario(widget.prontuario.pacienteId);
+    if (atualizado == null || !mounted) return;
+    await _recarregar();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Cadastro atualizado.')),
-    );
+    showAppSnackBar(context, 'Cadastro atualizado.');
   }
 
-  Future<bool> _confirmDelete(String description) async =>
+  Future<bool> _confirmarExclusao(String descricao) async =>
       await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_rounded, color: AppTheme.gold),
           title: const Text('Confirmar exclusão'),
-          content: Text('Tem certeza que você quer excluir? $description'),
+          content: Text('Tem certeza que você quer excluir? $descricao'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Cancelar'),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFD92332),
-                foregroundColor: Colors.white,
-              ),
+            AppDangerButton.filled(
+              label: 'Excluir',
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Excluir'),
             ),
           ],
         ),
       ) ??
       false;
 
-  Future<void> _deleteEntry(Map<String, dynamic> item) async {
-    final status = _statusOf(item);
-    final fichaId = _intField(item, 'ficha_id');
-    final attendanceId = _intField(item, 'id');
+  Future<void> _excluir(Map<String, dynamic> item) async {
+    final status = item.statusFicha;
+    final fichaId = item.fichaId;
+    final atendimentoId = item.atendimentoId;
     if (status == StatusFicha.rascunho && fichaId != null) {
-      if (!await _confirmDelete('Se for a única ficha, o atendimento e os registros vinculados também serão removidos permanentemente.')) return;
+      final confirmou = await _confirmarExclusao(
+        'Se for a única ficha, o atendimento e os registros vinculados também serão removidos permanentemente.',
+      );
+      if (!confirmou || !mounted) return;
+      final semiologia = context.read<SemiologiaViewModel>();
+      final excluiu = await semiologia.deleteDraft(
+        fichaId: fichaId,
+        status: status!,
+      );
       if (!mounted) return;
-      final deleted = await context
-          .read<SemiologiaViewModel>()
-          .deleteDraft(fichaId: fichaId, status: status!);
-      if (!mounted) return;
-      if (!deleted) {
-        final error = context.read<SemiologiaViewModel>().errorMessage;
-        ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error ?? 'Falha ao iniciar a avaliacao de Semiologia.')),
+      if (!excluiu) {
+        showAppSnackBar(
+          context,
+          semiologia.errorMessage ?? 'Não foi possível excluir.',
         );
         return;
       }
-    } else if (fichaId == null && attendanceId != null) {
-      if (!await _confirmDelete('O atendimento será removido permanentemente.')) return;
+    } else if (fichaId == null && atendimentoId != null) {
+      final confirmou = await _confirmarExclusao(
+        'O atendimento será removido permanentemente.',
+      );
+      if (!confirmou || !mounted) return;
+      final erro = await context.read<AtendimentoViewModel>().deleteAttendance(
+        atendimentoId,
+      );
       if (!mounted) return;
-      final error = await context
-          .read<AtendimentoViewModel>()
-          .deleteAttendance(attendanceId);
-      if (!mounted) return;
-      if (error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      if (erro != null) {
+        showAppSnackBar(context, erro);
         return;
       }
     } else {
       return;
     }
-    await context.read<PacienteViewModel>().loadProntuario(widget.prontuario.pacienteId);
+    await _recarregar();
   }
 
-  Widget _attendanceRow(Map<String, dynamic> item, {bool highlight = false}) => _AttendanceRow(
-        item: item,
-        dark: widget.dark,
-        foreground: widget.foreground,
-        muted: widget.muted,
-        highlight: highlight,
-        canManage: widget.canStartAttendance &&
-            _intField(item, 'aluno_id') == widget.currentUserId,
-        canView: widget.canReviewFichas ||
-            _statusOf(item) == StatusFicha.aprovada ||
-            (widget.currentUserId != null &&
-                _intField(item, 'aluno_id') == widget.currentUserId),
-        onView: _intField(item, 'ficha_id') != null
-            ? () => _openFicha(item, edit: false)
-            : null,
-        onEdit: () => _openFicha(item, edit: true),
-        onDelete: () => _deleteEntry(item),
-      );
-
-  Widget _rowsBox(List<Widget> rows) {
-    final line = widget.dark ? const Color(0xFF263A56) : const Color(0xFFE3E9F3);
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: widget.dark ? const Color(0xFF0D1B2E) : Colors.white,
-        border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(children: [
-        for (var i = 0; i < rows.length; i++) ...[
-          rows[i],
-          if (i < rows.length - 1) Divider(height: 1, color: line),
-        ],
-      ]),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final line = widget.dark ? const Color(0xFF263A56) : const Color(0xFFE3E9F3);
-    final surface = widget.dark ? AppTheme.darkSurface : Colors.white;
-    return Column(children: [
-      Stack(children: [
-        Positioned(top: 0, left: 0, right: 0, height: 44, child: ColoredBox(color: AppTheme.navy)),
-        Positioned(
-          top: 5,
-          left: 14,
-          right: 14,
-          height: 44,
-          child: Align(
-            alignment: Alignment.topRight,
-            child: FractionallySizedBox(
-              widthFactor: .5,
-              child: Container(
-                height: 44,
-                decoration: const BoxDecoration(color: AppTheme.gold, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
-          child: _PatientProfileCard(
-            paciente: paciente,
-            prontuarioId: widget.prontuario.id,
-            expanded: _showMore,
-            onToggle: () => setState(() => _showMore = !_showMore),
-            onEdit: widget.canEditPatient ? _editPatient : null,
-            foreground: widget.foreground,
-            muted: widget.muted,
-            dark: widget.dark,
-          ),
-        ),
-      ]),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-        child: _RecordTabs(selected: _tab, dark: widget.dark, onSelected: (index) => setState(() => _tab = index)),
-      ),
-      Expanded(
-        child: Container(
-          color: EstiloPaginaAluno.background(context),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-            child: Center(child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1100),
-              child: switch (_tab) {
-                0 => _summary(context, surface, line),
-                1 => _attendanceList(context, surface, line, initialOnly: true),
-                2 => _attendanceList(context, surface, line),
-                _ => _odontogramPanel(context, surface, line),
-              },
-            )),
-          ),
-        ),
-      ),
-    ]);
-  }
-
-  Widget _summary(BuildContext context, Color surface, Color line) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _SectionCard(
-        surface: surface,
-        line: line,
-        title: 'Resumo Clínico',
-        trailing: _PillButton(
-          dark: widget.dark,
-          label: 'Atualizar',
-          onPressed: () => context.read<PacienteViewModel>().loadProntuario(widget.prontuario.pacienteId),
-        ),
-        child: Column(children: [
-          _clinicalSummary(),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-            decoration: BoxDecoration(color: _softBox(widget.dark), borderRadius: BorderRadius.circular(12)),
-            child: Row(children: [
-              Icon(Icons.info_outline, color: _link(widget.dark), size: 22),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Registros clínicos ativos do paciente. Os detalhes de cada avaliação estão nas fichas de Semiologia.',
-                  style: TextStyle(color: widget.foreground, fontSize: 12.5, height: 1.35),
-                ),
-              ),
-              TextButton(
-                onPressed: () => setState(() => _tab = 1),
-                style: TextButton.styleFrom(foregroundColor: _link(widget.dark), padding: const EdgeInsets.symmetric(horizontal: 8)),
-                child: const Text('Ver tudo', style: TextStyle(fontWeight: FontWeight.w800)),
-              ),
-            ]),
-          ),
-        ]),
-      ),
-      const SizedBox(height: 10),
-      _SectionCard(
-        surface: surface,
-        line: line,
-        title: 'Avaliação inicial (Semiologia)',
-        trailing: TextButton(onPressed: () => setState(() => _tab = 1), child: const Text('Ver avaliações')),
-        child: _recentAttendance(context, initialOnly: true),
-      ),
-      const SizedBox(height: 10),
-      _SectionCard(
-        surface: surface,
-        line: line,
-        title: 'Histórico de atendimentos',
-        trailing: TextButton(onPressed: () => setState(() => _tab = 2), child: const Text('Ver todos')),
-        child: Column(children: [
-          _recentAttendance(context),
-          if (widget.canStartAttendance) ...[
-            const SizedBox(height: 12),
-            SizedBox(width: double.infinity, child: OutlinedButton.icon(
-              onPressed: _startAttendance,
-              icon: const Icon(Icons.add, size: 24),
-              label: const Text('Novo atendimento', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: widget.dark ? AppTheme.gold : AppTheme.navy,
-                minimumSize: const Size.fromHeight(52),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                side: BorderSide(color: widget.dark ? AppTheme.gold : AppTheme.navy, width: 1.4),
-              ),
-            )),
-          ],
-        ]),
-      ),
-      const SizedBox(height: 10),
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: _softBox(widget.dark), border: Border.all(color: line), borderRadius: BorderRadius.circular(14)),
-        child: Row(children: [
-          Icon(Icons.lock_outline, color: widget.dark ? AppTheme.gold : AppTheme.navy, size: 26),
-          const SizedBox(width: 12),
-          Expanded(child: Text('Este prontuário contém informações confidenciais. Acesso restrito a alunos e professores autorizados.', style: TextStyle(color: widget.foreground, fontSize: 13, height: 1.35))),
-        ]),
-      ),
-    ],
-  );
-
-  static List<Map<String, dynamic>> _ativos(List<Map<String, dynamic>> itens) =>
-      itens.where((item) => item['ativo'] != false && item['ativa'] != false).toList();
-
-  Widget _clinicalSummary() {
-    final line = widget.dark ? const Color(0xFF263A56) : const Color(0xFFE4EAF4);
-    final categories = [
-      ('Condições médicas', _ativos(widget.prontuario.condicoesMedicas), widget.dark ? const Color(0xFF7FA8FF) : const Color(0xFF174A9A)),
-      ('Alergias', _ativos(widget.prontuario.alergias), const Color(0xFFD62935)),
-      ('Medicamentos em uso', _ativos(widget.prontuario.medicamentos), const Color(0xFF159457)),
-    ];
-    return Container(
-      decoration: BoxDecoration(
-        color: widget.dark ? const Color(0xFF0D1A2C) : const Color(0xFFFAFBFE),
-        border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var i = 0; i < categories.length; i++) ...[
-            if (i > 0) Container(width: 1, color: line),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(categories[i].$1, style: TextStyle(color: categories[i].$3, fontSize: 13, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  if (categories[i].$2.isEmpty)
-                    Text('Nenhuma informação cadastrada', style: TextStyle(color: widget.muted, fontSize: 12))
-                  else
-                    for (final item in categories[i].$2.take(2))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Padding(padding: const EdgeInsets.only(top: 5), child: Icon(Icons.circle, color: categories[i].$3, size: 8)),
-                          const SizedBox(width: 6),
-                          Expanded(child: Text(_itemLabel(item), maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: widget.foreground, fontSize: 12.5, height: 1.3))),
-                        ]),
-                      ),
-                ]),
-              ),
-            ),
-          ],
-        ]),
-      ),
-    );
-  }
-
-  Widget _recentAttendance(BuildContext context, {bool initialOnly = false}) {
-    var entries = _atendimentos;
-    if (initialOnly) {
-      final filtered = entries.where((item) => _itemLabel(item).toLowerCase().contains('semiologia')).toList();
-      entries = filtered;
-    }
-    if (entries.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(children: [
-          Icon(Icons.info_outline, color: widget.dark ? AppTheme.gold : AppTheme.navy),
-          const SizedBox(width: 8),
-          Expanded(child: Text(initialOnly ? 'Nenhuma avaliação de Semiologia foi registrada para este prontuário.' : 'Nenhum atendimento foi retornado para este prontuário.', style: TextStyle(color: widget.muted, fontSize: 13))),
-        ]),
-      );
-    }
-    final shown = initialOnly ? entries.take(1) : entries.take(4);
-    return _rowsBox([
-      for (final item in shown) _attendanceRow(item, highlight: initialOnly),
-    ]);
-  }
-
-  Widget _attendanceList(BuildContext context, Color surface, Color line, {bool initialOnly = false}) {
-    var entries = _atendimentos;
-    if (initialOnly) {
-      final filtered = entries.where((item) => _itemLabel(item).toLowerCase().contains('semiologia')).toList();
-      entries = filtered;
-    }
-    return _SectionCard(
-      surface: surface,
-      line: line,
-      title: initialOnly ? 'Avaliações de Semiologia' : 'Histórico de atendimentos',
-      child: Column(children: [
-        if (entries.isEmpty)
-          _emptySection(
-            surface,
-            line,
-            Icons.assignment_outlined,
-            initialOnly ? 'Nenhuma avaliação de Semiologia' : 'Nenhum atendimento',
-            initialOnly
-                ? 'As avaliações iniciais de Semiologia deste paciente serão exibidas aqui.'
-                : 'Os atendimentos registrados serão exibidos nesta lista.',
-          )
-        else
-          _rowsBox([for (final item in entries) _attendanceRow(item, highlight: initialOnly)]),
-        if (widget.canStartAttendance) ...[
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: initialOnly ? _startInitialAssessment : _startAttendance,
-              icon: const Icon(Icons.add),
-              label: Text(initialOnly ? 'Nova avaliação inicial' : 'Novo atendimento', style: const TextStyle(fontWeight: FontWeight.w700)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: widget.dark ? AppTheme.gold : AppTheme.navy,
-                minimumSize: const Size.fromHeight(50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                side: BorderSide(color: widget.dark ? AppTheme.gold : AppTheme.navy, width: 1.4),
-              ),
-            ),
-          ),
-        ],
-      ]),
-    );
-  }
-
-  Widget _odontogramPanel(BuildContext context, Color surface, Color line) => _SectionCard(
-    surface: surface,
-    line: line,
-    title: 'Odontogramas',
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Consulte o mapa odontológico e os registros vinculados ao prontuário.', style: TextStyle(color: widget.muted)),
-      const SizedBox(height: 12),
-      FilledButton.icon(
-        onPressed: widget.canViewOdontograma && paciente.prontuarioId != null
-            ? () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => OdontogramaView(
-                prontuarioId: paciente.prontuarioId!,
-                pacienteNome: paciente.nomeCompleto,
-              )))
-            : null,
-        icon: const Icon(Icons.grid_view_rounded),
-        label: const Text('Abrir odontograma'),
-        style: FilledButton.styleFrom(
-          backgroundColor: widget.dark ? AppTheme.gold : AppTheme.navy,
-          foregroundColor: widget.dark ? AppTheme.navy : Colors.white,
-          minimumSize: const Size(0, 48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      ),
-      if (paciente.prontuarioId == null)
-        Padding(padding: const EdgeInsets.only(top: 8), child: Text('O prontuario_id não foi retornado pela API.', style: TextStyle(color: widget.muted))),
-    ]),
-  );
-
-  Widget _emptySection(Color surface, Color line, IconData icon, String title, String message) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(color: surface, border: Border.all(color: line), borderRadius: BorderRadius.circular(16)),
-    child: Column(children: [
-      Icon(icon, size: 35, color: widget.dark ? AppTheme.gold : AppTheme.navy),
-      const SizedBox(height: 7),
-      Text(title, style: TextStyle(color: _heading(widget.dark), fontSize: 16, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 4),
-      Text(message, textAlign: TextAlign.center, style: TextStyle(color: widget.muted, fontSize: 13)),
-    ]),
-  );
-
-  Future<void> _startAttendance() async {
+  Future<void> _novoAtendimento(PacienteModel paciente) async {
     final id = paciente.prontuarioId;
-    if (!widget.canStartAttendance || id == null) return;
-    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => IniciarAtendimentoView(paciente: paciente, prontuarioId: id),
-    ));
-    if (mounted) {
-      await context.read<PacienteViewModel>().loadProntuario(widget.prontuario.pacienteId);
-    }
+    if (id == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            IniciarAtendimentoView(paciente: paciente, prontuarioId: id),
+      ),
+    );
+    if (mounted) await _recarregar();
   }
 
-  Future<void> _startInitialAssessment() async {
+  Future<void> _novaAvaliacao(PacienteModel paciente) async {
     final id = paciente.prontuarioId;
-    if (!widget.canStartAttendance || id == null) return;
-    final attendanceModel = context.read<AtendimentoViewModel>();
-    await attendanceModel.loadEspecialidades();
+    // Um segundo toque criaria outro atendimento.
+    if (id == null || _abrindoAvaliacao) return;
+    setState(() => _abrindoAvaliacao = true);
+    final model = context.read<AtendimentoViewModel>();
+    await model.loadEspecialidades();
     if (!mounted) return;
-    final ficha = await attendanceModel.startSemiologia(prontuarioId: id);
+    final ficha = await model.startSemiologia(prontuarioId: id);
     if (!mounted) return;
-    if (ficha == null || attendanceModel.atendimento == null) {
-      final error = attendanceModel.errorMessage ?? attendanceModel.specialtyErrorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error ?? 'Falha ao iniciar a avaliacao de Semiologia.')),
+    setState(() => _abrindoAvaliacao = false);
+    final atendimento = model.atendimento;
+    if (ficha == null || atendimento == null) {
+      showAppSnackBar(
+        context,
+        model.errorMessage ??
+            model.specialtyErrorMessage ??
+            'Não foi possível iniciar a avaliação de Semiologia.',
       );
       return;
     }
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => FormularioSemiologiaView(
-          paciente: paciente,
-          atendimentoId: attendanceModel.atendimento!.id,
-          ficha: ficha,
+    await _abrirFormulario(
+      FormularioSemiologiaView(
+        paciente: paciente,
+        atendimentoId: atendimento.id,
+        ficha: ficha,
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Tela
+  // -------------------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.watch<PacienteViewModel>();
+    final recebido = model.prontuario;
+    // Nunca mostra o prontuário de outro paciente enquanto este carrega.
+    final prontuario =
+        !model.isLoading && recebido?.pacienteId == widget.pacienteId
+        ? recebido
+        : null;
+    final expanded = context.isExpanded;
+    final margem = expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact;
+    return Scaffold(
+      appBar: expanded
+          ? AppTopBar(
+              title:
+                  prontuario?.paciente.nomeCompleto ?? 'Prontuário do paciente',
+              parentTitle: 'Pacientes',
+              themeButton: const BotaoAlternarTema(),
+            )
+          : PageHeader(
+              title: 'Prontuário do paciente',
+              actions: [
+                if (!context.isCompact)
+                  const BotaoAlternarTema(color: Colors.white),
+              ],
+            ),
+      body: SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: _recarregar,
+          notificationPredicate: (aviso) =>
+              context.isCompact && aviso.depth == 0,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Stack(
+              children: [
+                // Base do cabeçalho, por baixo do cartão do paciente.
+                if (!expanded)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: AppSpacing.xxxl,
+                    child: ColoredBox(color: context.brand.navy),
+                  ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    margem,
+                    expanded ? margem : AppSpacing.sm,
+                    margem,
+                    margem,
+                  ),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppSpacing.maxContentWidth,
+                      ),
+                      child: _estado(model, prontuario),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
-    if (mounted && changed == true) {
-      await context.read<PacienteViewModel>().loadProntuario(widget.prontuario.pacienteId);
-      await context.read<AtendimentoViewModel>().loadMyAttendances();
+  }
+
+  Widget _estado(PacienteViewModel model, ProntuarioModel? prontuario) {
+    final erro = model.isLoading ? null : model.errorMessage;
+    if (erro != null) {
+      return AppCard(
+        child: AppErrorState(
+          title: 'Não foi possível carregar o prontuário',
+          message: erro,
+          onRetry: _recarregar,
+        ),
+      );
     }
+    if (prontuario == null) {
+      return const AppCard(
+        padding: EdgeInsets.zero,
+        child: AppListSkeleton(itemCount: 6),
+      );
+    }
+    final usuario = context.watch<AutenticacaoViewModel>().usuario;
+    final perfil = usuario?.perfil;
+    final professor = perfil == PerfilUsuario.professor;
+    final aluno = perfil == PerfilUsuario.aluno;
+    final revisor = professor || perfil == PerfilUsuario.admin;
+    final paciente = prontuario.paciente;
+    // Rascunho é só do aluno: o professor vê o que foi enviado.
+    final atendimentos = professor
+        ? prontuario.atendimentos
+              .where((item) => item.statusFicha != StatusFicha.rascunho)
+              .toList()
+        : prontuario.atendimentos;
+    final avaliacoes = atendimentos.where((item) => item.ehSemiologia).toList();
+
+    Widget linhas(
+      List<Map<String, dynamic>> itens, {
+      required bool avaliacao,
+    }) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, item) in itens.indexed) ...[
+          if (i > 0) const Divider(),
+          Builder(
+            builder: (context) {
+              final meu = usuario?.id != null && item.alunoId == usuario!.id;
+              return _LinhaAtendimento(
+                item: item,
+                avaliacao: avaliacao,
+                podeGerenciar: aluno && meu,
+                podeVer:
+                    revisor || item.statusFicha == StatusFicha.aprovada || meu,
+                onAbrir: ({required editar}) =>
+                    _abrirFicha(paciente, item, editar: editar),
+                onExcluir: () => _excluir(item),
+              );
+            },
+          ),
+        ],
+      ],
+    );
+
+    Widget cartao({
+      required String titulo,
+      required List<Map<String, dynamic>> itens,
+      required bool avaliacao,
+      String verMais = '',
+      VoidCallback? onVerMais,
+      Widget? botao,
+    }) => AppCard(
+      title: titulo,
+      actionLabel: verMais,
+      onAction: onVerMais,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (itens.isEmpty)
+            AppEmptyState(
+              icon: Icons.assignment_outlined,
+              title: avaliacao
+                  ? 'Nenhuma avaliação de Semiologia'
+                  : 'Nenhum atendimento',
+              message: avaliacao
+                  ? 'As avaliações iniciais deste paciente aparecem aqui.'
+                  : 'Os atendimentos registrados aparecem aqui.',
+            )
+          else
+            linhas(itens, avaliacao: avaliacao),
+          if (botao != null) ...[
+            const Divider(),
+            Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: botao),
+          ],
+        ],
+      ),
+    );
+
+    final novoAtendimento = aluno
+        ? OutlinedButton.icon(
+            onPressed: () => _novoAtendimento(paciente),
+            icon: const Icon(Icons.add, size: 20),
+            label: const Text('Novo atendimento'),
+          )
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CartaoPaciente(
+          prontuario: prontuario,
+          onEditar: professor ? null : () => _editarPaciente(paciente),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppTabBar(
+          controller: _abas,
+          tabs: const [
+            AppTab.icon(
+              'Resumo',
+              icon: Icons.view_agenda_outlined,
+              activeIcon: Icons.view_agenda,
+            ),
+            AppTab.icon(
+              'Avaliação inicial',
+              icon: Icons.assignment_outlined,
+              activeIcon: Icons.assignment,
+            ),
+            AppTab.icon(
+              'Atendimentos',
+              icon: Icons.medical_services_outlined,
+              activeIcon: Icons.medical_services,
+            ),
+            AppTab.icon(
+              'Odontogramas',
+              icon: Icons.grid_view_outlined,
+              activeIcon: Icons.grid_view_sharp,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        ...switch (_abas.index) {
+          _abaAvaliacao => [
+            cartao(
+              titulo: 'Avaliações de Semiologia',
+              itens: avaliacoes,
+              avaliacao: true,
+              botao: aluno
+                  ? OutlinedButton.icon(
+                      onPressed: _abrindoAvaliacao
+                          ? null
+                          : () => _novaAvaliacao(paciente),
+                      icon: const Icon(Icons.add, size: 20),
+                      label: const Text('Nova avaliação inicial'),
+                    )
+                  : null,
+            ),
+          ],
+          _abaAtendimentos => [
+            cartao(
+              titulo: 'Histórico de atendimentos',
+              itens: atendimentos,
+              avaliacao: false,
+              botao: novoAtendimento,
+            ),
+          ],
+          0 => [
+            _ResumoClinico(prontuario: prontuario, onAtualizar: _recarregar),
+            const SizedBox(height: AppSpacing.lg),
+            cartao(
+              titulo: 'Avaliação inicial (Semiologia)',
+              itens: avaliacoes.take(1).toList(),
+              avaliacao: true,
+              verMais: 'Ver avaliações',
+              onVerMais: () => _abas.animateTo(_abaAvaliacao),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            cartao(
+              titulo: 'Histórico de atendimentos',
+              itens: atendimentos.take(4).toList(),
+              avaliacao: false,
+              verMais: 'Ver todos',
+              onVerMais: () => _abas.animateTo(_abaAtendimentos),
+              botao: novoAtendimento,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            const AppNotice(
+              title: 'Informações confidenciais',
+              message: 'Acesso restrito a alunos e professores autorizados.',
+            ),
+          ],
+          _ => [_odontogramas(paciente, pode: aluno || revisor)],
+        },
+      ],
+    );
+  }
+
+  Widget _odontogramas(PacienteModel paciente, {required bool pode}) {
+    final id = paciente.prontuarioId;
+    final secundario = Theme.of(
+      context,
+    ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary);
+    return AppCard(
+      title: 'Odontogramas',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            id == null
+                ? 'Odontograma indisponível para este paciente.'
+                : 'Consulte o mapa odontológico e os registros vinculados ao prontuário.',
+            style: secundario,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton.icon(
+            onPressed: pode && id != null
+                ? () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => OdontogramaView(
+                        prontuarioId: id,
+                        pacienteNome: paciente.nomeCompleto,
+                      ),
+                    ),
+                  )
+                : null,
+            icon: const Icon(Icons.grid_view_rounded, size: 20),
+            label: const Text('Abrir odontograma'),
+          ),
+        ],
+      ),
+    );
   }
 }

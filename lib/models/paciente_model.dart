@@ -10,6 +10,7 @@ class PacienteModel {
     this.dataNascimento,
     this.sexo,
     this.celular,
+    this.complemento = const {},
     this.criadoEm,
   });
 
@@ -26,6 +27,9 @@ class PacienteModel {
   final String? sexo;
   final String? celular;
 
+  /// Resto do cadastro, só para leitura: rótulo e valor preenchido.
+  final Map<String, String> complemento;
+
   /// Data do cadastro, enviada pela API nas listas.
   final DateTime? criadoEm;
 
@@ -40,8 +44,26 @@ class PacienteModel {
     dataNascimento: json['data_nascimento']?.toString(),
     sexo: json['sexo'] as String?,
     celular: json['celular'] as String?,
+    complemento: {
+      for (final campo in _complemento.entries)
+        if (json[campo.key] case final String valor
+            when valor.trim().isNotEmpty)
+          campo.value: valor.trim(),
+    },
     criadoEm: parseApiDate(json['criado_em']),
   );
+
+  static const _complemento = {
+    'telefone': 'Telefone fixo',
+    'endereco': 'Endereço',
+    'cep': 'CEP',
+    'uf': 'UF',
+    'naturalidade': 'Naturalidade',
+    'estado_civil': 'Estado civil',
+    'etnia': 'Etnia',
+    'profissao': 'Profissão',
+    'escolaridade': 'Escolaridade',
+  };
 
   static int? _optionalInt(Object? value, String field) {
     if (value == null) return null;

@@ -14,6 +14,10 @@ class AutenticacaoViewModel extends ChangeNotifier {
   String? _errorMessage;
   bool _isLoading = false;
 
+  /// Muda a cada saída da conta.
+  int _sessao = 0;
+  int get sessao => _sessao;
+
   UsuarioModel? get usuario => _usuario;
   String? get accessToken => _accessToken;
   String? get errorMessage => _errorMessage;
@@ -98,6 +102,7 @@ class AutenticacaoViewModel extends ChangeNotifier {
 
   void logout() {
     repository.clearAccessToken();
+    _sessao++;
     _usuario = null;
     _accessToken = null;
     _errorMessage = null;

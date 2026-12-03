@@ -1,0 +1,106 @@
+part of '../prontuario_view.dart';
+
+extension on Map<String, dynamic> {
+  int? get fichaId => this['ficha_id'] as int?;
+  int? get atendimentoId => this['id'] as int?;
+  int? get alunoId => this['aluno_id'] as int?;
+  String? get especialidade => this['especialidade_nome'] as String?;
+
+  bool get ehSemiologia =>
+      especialidade?.toLowerCase().contains('semiologia') ?? false;
+
+  StatusFicha? get statusFicha {
+    for (final status in StatusFicha.values) {
+      if (status.apiValue == this['status']) return status;
+    }
+    return null;
+  }
+}
+
+class _LinhaAtendimento extends StatelessWidget {
+  const _LinhaAtendimento({
+    required this.item,
+    required this.avaliacao,
+    required this.podeGerenciar,
+    required this.podeVer,
+    required this.onAbrir,
+    required this.onExcluir,
+  });
+
+  final Map<String, dynamic> item;
+
+  /// Na lista de avaliações iniciais, o título é a data.
+  final bool avaliacao;
+
+  /// Só o aluno dono do atendimento.
+  final bool podeGerenciar;
+  final bool podeVer;
+  final void Function({required bool editar}) onAbrir;
+  final VoidCallback onExcluir;
+
+  @override
+  Widget build(BuildContext context) {
+    final inicio = parseApiDate(item['iniciado_em']);
+    final data = inicio == null
+        ? 'Data não informada'
+        : formatarDataHora(inicio);
+    final aluno = item['aluno_nome'] as String?;
+    final observacao = (item['observacao_correcao'] as String?)?.trim() ?? '';
+    final status = item.statusFicha;
+    final temFicha = item.fichaId != null;
+    final rascunho = status == StatusFicha.rascunho;
+    final editavel = rascunho || status == StatusFicha.correcaoSolicitada;
+    final linha = AppListItem(
+      icon: avaliacao
+          ? Icons.assignment_outlined
+          : Icons.medical_services_outlined,
+      title: avaliacao
+          ? 'Realizada em $data'
+          : item.especialidade ?? 'Atendimento',
+      line1: aluno == null ? null : 'Aluno: $aluno',
+      line2: avaliacao ? null : data,
+      status: switch (status) {
+        null => null,
+        StatusFicha.rascunho => FichaStatus.rascunho,
+        StatusFicha.aguardandoAprovacao => FichaStatus.aguardando,
+        StatusFicha.correcaoSolicitada => FichaStatus.correcao,
+        StatusFicha.aprovada => FichaStatus.aprovada,
+      },
+      action: podeGerenciar && temFicha && editavel
+          ? IconButton(
+              tooltip: 'Editar ficha',
+              onPressed: () => onAbrir(editar: true),
+              icon: const Icon(Icons.edit_outlined, size: 20),
+            )
+          : null,
+      menu: [
+        if (podeGerenciar && (rascunho || !temFicha))
+          AppMenuAction(
+            rascunho ? 'Excluir rascunho' : 'Excluir atendimento',
+            onExcluir,
+            destructive: true,
+          ),
+      ],
+      onTap: podeVer && temFicha ? () => onAbrir(editar: false) : null,
+    );
+    if (observacao.isEmpty) return linha;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        linha,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.md,
+          ),
+          child: AppNotice(
+            title: 'Observação do professor',
+            message: observacao,
+          ),
+        ),
+      ],
+    );
+  }
+}

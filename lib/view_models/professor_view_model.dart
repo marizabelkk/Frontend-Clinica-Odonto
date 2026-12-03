@@ -1,13 +1,12 @@
-import 'package:flutter/foundation.dart';
-
 import '../models/atendimento_model.dart';
 import '../models/ficha_revisao_model.dart';
 import '../models/ficha_semiologia_model.dart';
 import '../models/paciente_model.dart';
 import '../models/professor_ficha_model.dart';
 import '../services/repositories/professor_repository.dart';
+import 'sessao_view_model.dart';
 
-class ProfessorViewModel extends ChangeNotifier {
+class ProfessorViewModel extends SessaoViewModel {
   ProfessorViewModel({required this.repository});
 
   final ProfessorRepository repository;

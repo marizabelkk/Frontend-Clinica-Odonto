@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_avatar.dart';
 import 'app_chips.dart';
+import 'app_icon_circle.dart';
 
 class AppMenuAction {
   const AppMenuAction(this.label, this.onSelected, {this.destructive = false});
@@ -44,16 +45,21 @@ class AppListItem extends StatelessWidget {
     required this.title,
     this.line1,
     this.line2,
+    this.icon,
     this.status,
     this.action,
     this.menu = const [],
     this.onTap,
     this.asCard = false,
+    this.statusBesideFrom = 480,
     super.key,
   });
 
   final String title;
   final String? line1, line2;
+
+  /// No lugar das iniciais, quando o item não é uma pessoa.
+  final IconData? icon;
   final FichaStatus? status;
 
   /// No máximo uma ação visível; as demais vão em [menu].
@@ -63,6 +69,9 @@ class AppListItem extends StatelessWidget {
 
   /// Use em listas soltas, com espaço de 8 entre itens.
   final bool asCard;
+
+  /// Largura a partir da qual o status fica ao lado do nome.
+  final double statusBesideFrom;
 
   @override
   Widget build(BuildContext context) {
@@ -80,11 +89,13 @@ class AppListItem extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             // Em telas estreitas o status desce, para o nome caber.
-            final narrow = constraints.maxWidth < 480;
+            final narrow =
+                constraints.maxWidth <
+                MediaQuery.textScalerOf(context).scale(statusBesideFrom);
             final chip = status == null ? null : AppStatusChip(status!);
             return Row(
               children: [
-                AppAvatar(title),
+                icon == null ? AppAvatar(title) : AppIconCircle(icon!),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(

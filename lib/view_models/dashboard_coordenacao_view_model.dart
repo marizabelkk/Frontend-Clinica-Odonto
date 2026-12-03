@@ -1,9 +1,8 @@
-import 'package:flutter/foundation.dart';
-
 import '../models/dashboard_coordenacao_model.dart';
 import '../services/repositories/dashboard_repository.dart';
+import 'sessao_view_model.dart';
 
-class DashboardCoordenacaoViewModel extends ChangeNotifier {
+class DashboardCoordenacaoViewModel extends SessaoViewModel {
   DashboardCoordenacaoViewModel({required this.repository});
 
   final DashboardRepository repository;

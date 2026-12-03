@@ -1,29 +1,20 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
-
-/// Emblema oficial em círculo branco com borda dourada.
+/// Emblema oficial: a própria imagem já é um círculo com borda.
 class AppLogo extends StatelessWidget {
   const AppLogo({this.size = 36, super.key});
 
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    padding: EdgeInsets.all(size / 12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      shape: BoxShape.circle,
-      border: Border.all(color: context.brand.gold, width: 2),
-    ),
-    child: ClipOval(
-      child: Image.asset(
-        'assets/images/uninassau_odontologia_logo.png',
-        fit: BoxFit.contain,
-        semanticLabel: 'Odontologia UNINASSAU',
-      ),
+  Widget build(BuildContext context) => ClipOval(
+    child: Image.asset(
+      'assets/images/uninassau_odontologia_logo.png',
+      width: size,
+      height: size,
+      // Nítida mesmo muito reduzida.
+      filterQuality: FilterQuality.medium,
+      semanticLabel: 'Odontologia UNINASSAU',
     ),
   );
 }

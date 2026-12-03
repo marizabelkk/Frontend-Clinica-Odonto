@@ -60,8 +60,7 @@ Este documento é a **fonte única de verdade** para o visual do sistema. Toda t
    - menu lateral e barra lateral, à esquerda do item.
 2. **Acento de marca sobre `navy`:**
    - traço sob o título do login (32×3px);
-   - palavra destacada no hero do login desktop;
-   - borda de 2px do emblema.
+   - palavra destacada no hero do login desktop.
 3. **Borda esquerda de 3px do componente `AppNotice`** (seção 6.6).
 
 **Proibido:**
@@ -182,7 +181,7 @@ Grade de 4: `xs 4` · `sm 8` · `md 12` · `lg 16` · `xl 24` · `xxl 32` · `xx
 
 ### 2.11 Marca
 
-- **Logo oficial:** emblema "Odontologia UNINASSAU" em círculo branco com borda `gold` de 2px.
+- **Logo oficial:** emblema "Odontologia UNINASSAU", que já é circular e tem borda própria. Preenche todo o espaço: **proibido** círculo, borda, fundo ou padding por fora.
   - 72px no login e no header de destaque mobile.
   - 36px no menu lateral desktop.
   - **Proibido** usar ícones genéricos (escudo, grupo de pessoas, admin) no lugar do logo.
@@ -449,7 +448,7 @@ Regras:
 
 ### 4.6 Tema claro/escuro
 
-- **Mobile:** só em Perfil › Aparência (`SegmentedButton`: Claro / Escuro / Sistema).
+- **Mobile:** só em Perfil › Aparência (`SegmentedButton`: Claro / Escuro).
 - **Desktop e tablet:** também como ícone na `AppTopBar`.
 - **Removido de:** headers mobile, telas internas e o antigo menu sanduíche.
 - **Exceção:** o login mantém o ícone no canto superior direito.
@@ -660,7 +659,8 @@ Todos em `lib/ui/components/`, prefixo `App`.
 - **Abas de seção com ícone** (prontuário: Resumo / Avaliação inicial / Atendimentos / Odontogramas):
   - ícone de 24 acima do rótulo;
   - ativo com ícone filled em `primary` e indicador `gold`;
-  - **sem** quadrado azul preenchido atrás do ícone.
+  - **sem** quadrado azul preenchido atrás do ícone;
+  - as quatro cabem na largura do celular (rótulo em 2 linhas).
 
 ### 6.17 Estados vazios, de carregamento e de erro
 
@@ -681,8 +681,8 @@ Todos em `lib/ui/components/`, prefixo `App`.
 |---|---|
 | **Início** | `HeroHeader` + busca sobreposta → `AppNotice` "Encontre o paciente primeiro" → "Acesso rápido" (4 `AppQuickAction`: Buscar paciente, Cadastrar novo paciente, Novo atendimento, Minhas fichas) → "Meus atendimentos" (`AppCard` com abas de status + `AppListItem` com `AppStatusChip`) |
 | **Pacientes / Buscar** | `PageHeader` raiz (sem voltar) com subtítulo → `AppSearchField` → ordenação (`TextButton` + `expand_more`) → lista → botão primário fixo "Cadastrar novo paciente" acima da bottom nav |
-| **Prontuário** | `PageHeader` interno ("Prontuário do paciente") + cartão do paciente sobreposto (`AppAvatar` 64, nome, CPF mascarado, idade, sexo, telefone, RG, `AppIdChip` do código, `edit` e "Ver mais") → abas com ícone → conteúdo da aba em `AppCard`s |
-| **Resumo clínico** | `AppCard` "Resumo clínico" + tonal "Atualizar" → 3 blocos neutros (regra 2.4) → `AppNotice` com "Ver tudo" |
+| **Prontuário** | `PageHeader` interno ("Prontuário do paciente") + cartão do paciente sobreposto (`AppAvatar` 64, nome, CPF mascarado, idade, sexo, telefone, RG, `AppIdChip` do código, `edit` e "Ver mais", que abre o resto do cadastro) → abas com ícone → conteúdo da aba em `AppCard`s. Atualizar: botão do Resumo ou puxar a tela no celular. Ao recarregar, a aba continua a mesma. Tocar no atendimento visualiza; editar fica visível; excluir fica no `more_vert` |
+| **Resumo clínico** | `AppCard` "Resumo clínico" + tonal "Atualizar" → 3 blocos neutros (regra 2.4; um embaixo do outro no celular) → `AppNotice` com "Ver tudo", que abre a lista completa no próprio card. **Alergias aparecem sempre todas**; os outros blocos mostram 2 e "+N" |
 | **Fichas** (Semiologia, Odontograma e demais) | `PageHeader` interno com título da ficha + `AppStatusChip` no subtítulo → formulário em seções (`AppCard` por seção, título `titleLarge`) → barra de ações fixa no rodapé: "Salvar rascunho" (secundário) + "Enviar para aprovação" (primário). Em "Correção solicitada", o `AppNotice` no topo mostra o comentário do professor |
 | **Atendimentos** | `PageHeader` raiz → abas de status → lista |
 | **Perfil** | `PageHeader` raiz (**sem voltar**) → card de identificação (`AppAvatar` 64, nome, e-mail, `AppIdChip` do perfil) → "Dados da conta" → grupos "Conta", "Aparência" (tema) e "Suporte e recursos" (`ListTile` com `AppIconCircle`) → `AppLogoutButton` → "Clínica Odonto · Versão x.y.z" |

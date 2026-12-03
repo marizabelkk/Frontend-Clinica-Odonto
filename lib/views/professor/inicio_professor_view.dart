@@ -14,7 +14,14 @@ import '../../widgets/botao_alternar_tema.dart';
 import 'abrir_ficha.dart';
 
 class InicioProfessorView extends StatefulWidget {
-  const InicioProfessorView({required this.onAbrirRevisoes, super.key});
+  const InicioProfessorView({
+    required this.onAbrirRevisoes,
+    required this.onBuscar,
+    super.key,
+  });
+
+  /// Abre Pacientes com a busca pronta para digitar.
+  final VoidCallback onBuscar;
 
   /// Abre a tela Revisões na aba do status.
   final ValueChanged<FichaStatus> onAbrirRevisoes;
@@ -54,7 +61,7 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
       appBar: expanded
           ? AppTopBar(
               title: 'Olá, $primeiroNome!',
-              search: AppSearchField(readOnly: true, onTap: _abrirPacientes),
+              search: AppSearchField(readOnly: true, onTap: widget.onBuscar),
               themeButton: const BotaoAlternarTema(),
             )
           : compact
@@ -325,6 +332,8 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
                   title: f.pacienteNome,
                   line1: f.tipoLabel,
                   line2: _alunoEData(f, data(f)),
+                  status: status,
+                  statusBesideFrom: 340,
                   onTap: () => abrirFicha(context, f),
                 ),
               ],

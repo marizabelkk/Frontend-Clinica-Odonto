@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../models/atendimento_model.dart';
 import '../models/especialidade_model.dart';
 import '../models/ficha_semiologia_model.dart';
@@ -7,8 +5,9 @@ import '../models/paciente_model.dart';
 import '../services/repositories/atendimento_repository.dart';
 import '../services/repositories/paciente_repository.dart';
 import '../services/repositories/semiologia_repository.dart';
+import 'sessao_view_model.dart';
 
-class AtendimentoViewModel extends ChangeNotifier {
+class AtendimentoViewModel extends SessaoViewModel {
   AtendimentoViewModel({
     required this.atendimentoRepository,
     required this.semiologiaRepository,

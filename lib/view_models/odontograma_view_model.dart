@@ -1,10 +1,9 @@
-import 'package:flutter/foundation.dart';
-
 import '../core/network/api_errors.dart';
 import '../models/odontograma_model.dart';
 import '../services/repositories/odontograma_repository.dart';
+import 'sessao_view_model.dart';
 
-class OdontogramaViewModel extends ChangeNotifier {
+class OdontogramaViewModel extends SessaoViewModel {
   OdontogramaViewModel({required this.repository});
 
   final OdontogramaRepository repository;

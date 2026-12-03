@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -19,6 +20,7 @@ import 'package:ondonto_uninassau/view_models/atendimento_view_model.dart';
 import 'package:ondonto_uninassau/view_models/tema_view_model.dart';
 import 'package:ondonto_uninassau/views/atendimentos/semiologia/formulario_semiologia_view.dart';
 import 'package:ondonto_uninassau/views/pacientes/prontuario/prontuario_view.dart';
+import 'package:ondonto_uninassau/views/pacientes/buscar_paciente_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -106,6 +108,47 @@ void main() {
     expect(conteudo.width, AppSpacing.maxContentWidth);
     expect(conteudo.center.dx, moreOrLessEquals(area.center.dx, epsilon: 1));
   });
+
+  for (final depois in [false, true]) {
+    testWidgets('ao sair, nada da conta fica; resposta atrasada: $depois', (
+      tester,
+    ) async {
+      final api = _Api();
+      await entrar(tester, api, 1440);
+      final antigo = tester
+          .element(find.text('Olá, Joana!'))
+          .read<AtendimentoViewModel>();
+      expect(antigo.myAttendances, isNotEmpty);
+      final carga = Completer<void>();
+      if (depois) {
+        api.espera = carga.future;
+        unawaited(antigo.loadMyAttendances());
+      }
+      await tester.tap(find.text('Sair'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Sair'));
+      await tester.pumpAndSettle();
+      carga.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // outra conta, com o servidor falhando
+      api
+        ..espera = null
+        ..falhar = true;
+      await tester.enterText(find.byType(TextFormField).at(0), 'b@x.br');
+      await tester.enterText(find.byType(TextFormField).at(1), 'senha');
+      await tester.tap(find.widgetWithText(FilledButton, 'Entrar'));
+      await tester.pumpAndSettle();
+      final novo = tester
+          .element(find.text('Olá, Joana!'))
+          .read<AtendimentoViewModel>();
+      expect(novo, isNot(same(antigo)));
+      expect(novo.myAttendances, isEmpty);
+      expect(find.text('Maria Oliveira'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('até 5 por aba; o lápis só em rascunho e correção', (
     tester,
@@ -218,7 +261,7 @@ void main() {
     }
     for (final nome in ['Buscar paciente', 'Novo atendimento']) {
       await tocar(tester, find.text(nome));
-      expect(find.text('Resultados da busca'), findsOneWidget);
+      expect(find.byType(BuscarPacienteView), findsOneWidget);
       await tocar(tester, find.text('Início').last);
     }
   });
@@ -261,6 +304,7 @@ Widget _app(_Api api) {
 
 class _Api implements HttpClientAdapter {
   bool falhar = false;
+  Future<void>? espera;
   List<Object?> atendimentos = [
     for (var i = 1; i <= 7; i++) _atendimento(i, 'RASCUNHO', ficha: 100 + i),
     _atendimento(8, 'AGUARDANDO_APROVACAO', ficha: 108),
@@ -290,6 +334,7 @@ class _Api implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    await espera;
     final (codigo, corpo) = switch ('${options.method} ${options.path}') {
       'POST auth/login' => (
         200,

@@ -13,6 +13,7 @@ import 'package:ondonto_uninassau/services/repositories/semiologia_repository.da
 import 'package:ondonto_uninassau/services/repositories/professor_repository.dart';
 import 'package:ondonto_uninassau/main.dart';
 import 'package:ondonto_uninassau/ui/shell/app_bottom_nav.dart';
+import 'package:ondonto_uninassau/views/pacientes/buscar_paciente_view.dart';
 import 'package:ondonto_uninassau/ui/shell/app_sidebar.dart';
 
 void main() {
@@ -74,6 +75,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(app().themeMode, ThemeMode.light);
   });
+
+  for (final perfil in ['ALUNO', 'PROFESSOR', 'RECEPCAO', 'ADMIN']) {
+    testWidgets('$perfil troca o tema no Perfil do celular', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _loginAs(tester, perfil);
+      await _resize(tester, 360);
+      await tester.tap(find.text('Perfil').last);
+      await tester.pumpAndSettle();
+      ThemeMode? modo() =>
+          tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode;
+      for (final (nome, esperado) in [
+        ('Escuro', ThemeMode.dark),
+        ('Claro', ThemeMode.light),
+      ]) {
+        await tester.ensureVisible(find.text(nome));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(nome));
+        await tester.pumpAndSettle();
+        expect(modo(), esperado);
+      }
+      await _resize(tester, 1440);
+      expect(find.text('Aparência'), findsNothing);
+    });
+  }
 
   testWidgets('password recovery asks for the code and then the new password', (
     tester,
@@ -222,7 +248,7 @@ void main() {
     }
 
     await abrir('Pacientes');
-    await tester.tap(find.text('Cadastrar novo paciente'));
+    await tester.tap(find.text('Cadastrar paciente'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'Maria');
     await abrir('Perfil');
@@ -235,7 +261,7 @@ void main() {
     await abrir('Pacientes');
     await tester.tap(find.widgetWithText(FilledButton, 'Sair do formulário'));
     await tester.pumpAndSettle();
-    expect(find.text('Resultados da busca'), findsOneWidget);
+    expect(find.byType(BuscarPacienteView), findsOneWidget);
   });
 
   testWidgets('routes an aluno to the student area', (tester) async {
@@ -288,7 +314,7 @@ void main() {
     await tester.ensureVisible(find.text('Buscar paciente'));
     await tester.tap(find.text('Buscar paciente'));
     await tester.pumpAndSettle();
-    expect(find.text('Resultados da busca'), findsOneWidget);
+    expect(find.byType(BuscarPacienteView), findsOneWidget);
     expect(find.text('Nenhum paciente encontrado'), findsOneWidget);
 
     await tester.tap(find.text('Cadastrar novo paciente'));

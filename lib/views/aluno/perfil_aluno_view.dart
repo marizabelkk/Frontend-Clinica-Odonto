@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../models/usuario_model.dart';
 import '../../ui/components/app_logout_button.dart';
+import '../../ui/components/app_responsive.dart';
+import '../../view_models/tema_view_model.dart';
 import '../../widgets/cabecalho_pagina_aluno.dart';
 import '../autenticacao/recuperar_senha_view.dart';
 
@@ -100,6 +103,15 @@ class PerfilAlunoView extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 14),
+                        // Nas telas maiores o tema é trocado no topo.
+                        if (context.isCompact) ...[
+                          const _ProfileSection(
+                            title: 'Aparência',
+                            icon: Icons.palette_outlined,
+                            child: _EscolhaTema(),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
                         _ProfileSection(
                           title: 'Suporte e recursos',
                           icon: Icons.menu_book_outlined,
@@ -196,6 +208,32 @@ class PerfilAlunoView extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _EscolhaTema extends StatelessWidget {
+  const _EscolhaTema();
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = context.watch<TemaViewModel>();
+    return SegmentedButton<bool>(
+      segments: const [
+        ButtonSegment(
+          value: false,
+          icon: Icon(Icons.light_mode_outlined),
+          label: Text('Claro'),
+        ),
+        ButtonSegment(
+          value: true,
+          icon: Icon(Icons.dark_mode_outlined),
+          label: Text('Escuro'),
+        ),
+      ],
+      selected: {tema.isDark},
+      showSelectedIcon: false,
+      onSelectionChanged: (_) => tema.toggle(),
+    );
+  }
 }
 
 class _ProfileCard extends StatelessWidget {

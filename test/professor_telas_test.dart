@@ -20,6 +20,7 @@ import 'package:ondonto_uninassau/ui/components/components.dart';
 import 'package:ondonto_uninassau/view_models/professor_view_model.dart';
 import 'package:ondonto_uninassau/view_models/tema_view_model.dart';
 import 'package:ondonto_uninassau/views/professor/lista_revisoes_view.dart';
+import 'package:ondonto_uninassau/views/pacientes/buscar_paciente_view.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -71,7 +72,7 @@ void main() {
     expect(tester.takeException(), isNull);
     // número e seção
     expect(find.text('Aguardando aprovação'), findsNWidgets(2));
-    expect(find.text('Correção solicitada'), findsNWidgets(2));
+    expect(find.text('Correção solicitada'), findsNWidgets(3));
     expect(find.textContaining('👋'), findsNothing);
     expect(find.text('Busca rápida de paciente'), findsNothing);
     expect(find.text('Ações rápidas'), findsNothing);
@@ -338,7 +339,7 @@ void main() {
     await entrar(tester, _FakeApi(api));
     await menu(tester, 'Pacientes');
 
-    expect(find.text('Resultados da busca'), findsOneWidget);
+    expect(find.byType(BuscarPacienteView), findsOneWidget);
     expect(find.text(nomePaciente), findsWidgets);
 
     await tester.tap(find.text(nomePaciente).first);
@@ -447,6 +448,32 @@ void main() {
     });
   }
 
+  testWidgets('listas do Início mostram o status com a cor', (tester) async {
+    await entrar(tester, _FakeApi(api));
+    for (final largura in [1440.0, 390.0]) {
+      tester.view.physicalSize = Size(largura, 2400);
+      await tester.pumpAndSettle();
+      for (final (titulo, status) in [
+        ('Correção solicitada', FichaStatus.correcao),
+        ('Aprovações recentes', FichaStatus.aprovada),
+      ]) {
+        final chip = find.descendant(
+          of: find.widgetWithText(AppCard, titulo).last,
+          matching: find.byType(AppStatusChip),
+        );
+        expect(tester.widget<AppStatusChip>(chip).status, status);
+        final item = tester.getRect(
+          find.ancestor(of: chip, matching: find.byType(AppListItem)),
+        );
+        // no computador, à direita do nome
+        if (largura == 1440) {
+          expect(tester.getCenter(chip).dx, greaterThan(item.center.dx));
+        }
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('números abrem a lista certa; Início mostra as 5 mais recentes', (
     tester,
   ) async {
@@ -477,7 +504,7 @@ void main() {
     }
     await tester.tap(find.byType(AppSearchField));
     await tester.pumpAndSettle();
-    expect(find.text('Resultados da busca'), findsOneWidget);
+    expect(find.byType(BuscarPacienteView), findsOneWidget);
   });
 
   testWidgets('Revisões: filtro, ordem e mostrar mais', (tester) async {

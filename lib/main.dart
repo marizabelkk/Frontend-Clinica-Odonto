@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 
 import 'core/network/api_client.dart';
 import 'core/network/auth_token_store.dart';
@@ -20,6 +21,7 @@ import 'view_models/odontograma_view_model.dart';
 import 'view_models/tema_view_model.dart';
 import 'view_models/paciente_view_model.dart';
 import 'view_models/semiologia_view_model.dart';
+import 'view_models/sessao_view_model.dart';
 import 'view_models/professor_view_model.dart';
 import 'view_models/administracao_usuarios_view_model.dart';
 import 'views/autenticacao/ativar_conta_view.dart';
@@ -51,6 +53,16 @@ void main() {
     ),
   );
 }
+
+/// Cria dados novos a cada sessão: uma conta nunca vê os dados da anterior.
+SingleChildWidget _porSessao<T extends SessaoViewModel>(T Function() criar) =>
+    ChangeNotifierProxyProvider<AutenticacaoViewModel, T>(
+      create: (context) =>
+          criar()..sessao = context.read<AutenticacaoViewModel>().sessao,
+      update: (_, auth, atual) => atual!.sessao == auth.sessao
+          ? atual
+          : (criar()..sessao = auth.sessao),
+    );
 
 class MyApp extends StatelessWidget {
   const MyApp({
@@ -87,35 +99,28 @@ class MyApp extends StatelessWidget {
       ChangeNotifierProvider(
         create: (_) => AutenticacaoViewModel(repository: authRepository),
       ),
-      ChangeNotifierProvider(
-        create: (_) =>
-            AdministracaoUsuariosViewModel(authRepository: authRepository),
+      _porSessao(
+        () => AdministracaoUsuariosViewModel(authRepository: authRepository),
       ),
-      ChangeNotifierProvider(
-        create: (_) => DashboardCoordenacaoViewModel(
+      _porSessao(
+        () => DashboardCoordenacaoViewModel(
           repository:
               dashboardRepository ??
               DashboardRepository(apiClient: authRepository.apiClient),
         ),
       ),
-      ChangeNotifierProvider(
-        create: (_) => PacienteViewModel(repository: patientRepository),
-      ),
-      ChangeNotifierProvider(
-        create: (_) => AtendimentoViewModel(
+      _porSessao(() => PacienteViewModel(repository: patientRepository)),
+      _porSessao(
+        () => AtendimentoViewModel(
           atendimentoRepository: atendimentoRepository,
           semiologiaRepository: semiologiaRepository,
           patientRepository: patientRepository,
         ),
       ),
-      ChangeNotifierProvider(
-        create: (_) => SemiologiaViewModel(repository: semiologiaRepository),
-      ),
-      ChangeNotifierProvider(
-        create: (_) => ProfessorViewModel(repository: professorRepository),
-      ),
-      ChangeNotifierProvider(
-        create: (_) => OdontogramaViewModel(
+      _porSessao(() => SemiologiaViewModel(repository: semiologiaRepository)),
+      _porSessao(() => ProfessorViewModel(repository: professorRepository)),
+      _porSessao(
+        () => OdontogramaViewModel(
           repository:
               odontogramaRepository ??
               OdontogramaRepository(apiClient: authRepository.apiClient),

@@ -36,7 +36,7 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
   /// Aba da tela Revisões, escolhida também pelos atalhos do início.
   final _abaRevisoes = ValueNotifier(FichaStatus.aguardando);
 
-  /// A Recepção pediu para abrir Pacientes já na busca.
+  /// O Início pediu para abrir Pacientes já na busca.
   final _pedidoBusca = ValueNotifier(false);
 
   UsuarioModel get usuario => widget.usuario;
@@ -48,6 +48,11 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
     super.dispose();
   }
 
+  void _abrirBusca(BuildContext context) {
+    _pedidoBusca.value = true;
+    AppShellScope.of(context).select(AppDestination.pacientes);
+  }
+
   Widget _pagina(AppDestination destino) => switch (destino) {
     AppDestination.inicio => switch (usuario.perfil) {
       PerfilUsuario.professor => Builder(
@@ -56,25 +61,27 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
             _abaRevisoes.value = status;
             AppShellScope.of(context).select(AppDestination.revisoes);
           },
+          onBuscar: () => _abrirBusca(context),
         ),
       ),
       PerfilUsuario.recepcao => Builder(
-        builder: (context) => InicioRecepcaoView(
-          onBuscar: () {
-            _pedidoBusca.value = true;
-            AppShellScope.of(context).select(AppDestination.pacientes);
-          },
-        ),
+        builder: (context) =>
+            InicioRecepcaoView(onBuscar: () => _abrirBusca(context)),
       ),
       PerfilUsuario.admin => const DashboardCoordenacaoView(),
-      _ => InicioAlunoView(usuario: usuario),
+      _ => Builder(
+        builder: (context) => InicioAlunoView(
+          usuario: usuario,
+          onBuscar: () => _abrirBusca(context),
+        ),
+      ),
     },
     AppDestination.revisoes => RevisoesView(aba: _abaRevisoes),
     // A recepção não abre o prontuário clínico.
     AppDestination.pacientes =>
       usuario.perfil == PerfilUsuario.recepcao
           ? PacientesRecepcaoView(pedidoBusca: _pedidoBusca)
-          : const BuscarPacienteView(),
+          : BuscarPacienteView(pedidoBusca: _pedidoBusca),
     AppDestination.atendimentos => const MeusAtendimentosView(),
     AppDestination.usuarios => const InicioAdministradorView(),
     AppDestination.perfil => PerfilAlunoView(

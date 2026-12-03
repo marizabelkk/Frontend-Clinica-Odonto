@@ -18,9 +18,16 @@ import '../pacientes/cadastrar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
 class InicioAlunoView extends StatefulWidget {
-  const InicioAlunoView({required this.usuario, super.key});
+  const InicioAlunoView({
+    required this.usuario,
+    required this.onBuscar,
+    super.key,
+  });
 
   final UsuarioModel usuario;
+
+  /// Abre Pacientes com a busca pronta para digitar.
+  final VoidCallback onBuscar;
 
   @override
   State<InicioAlunoView> createState() => _InicioAlunoViewState();
@@ -168,7 +175,7 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
     AppSearchField busca({bool floating = false}) => AppSearchField(
       readOnly: true,
       floating: floating,
-      onTap: _openPatients,
+      onTap: widget.onBuscar,
     );
     return Scaffold(
       appBar: expanded

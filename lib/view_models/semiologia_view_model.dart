@@ -1,9 +1,8 @@
-import 'package:flutter/foundation.dart';
-
 import '../models/ficha_semiologia_model.dart';
 import '../services/repositories/semiologia_repository.dart';
+import 'sessao_view_model.dart';
 
-class SemiologiaViewModel extends ChangeNotifier {
+class SemiologiaViewModel extends SessaoViewModel {
   SemiologiaViewModel({required this.repository});
 
   final SemiologiaRepository repository;

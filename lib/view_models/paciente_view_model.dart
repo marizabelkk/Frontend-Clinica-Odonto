@@ -1,15 +1,20 @@
-import 'package:flutter/foundation.dart';
-
 import '../models/paciente_model.dart';
 import '../models/prontuario_model.dart';
 import '../services/repositories/paciente_repository.dart';
+import 'sessao_view_model.dart';
 
-class PacienteViewModel extends ChangeNotifier {
+class PacienteViewModel extends SessaoViewModel {
   PacienteViewModel({required this.repository});
 
   final PacienteRepository repository;
 
   List<PacienteModel> _pacientes = const [];
+
+  /// Só vale a resposta da última busca.
+  int _ultimaBusca = 0;
+
+  /// Só vale a resposta do último prontuário pedido.
+  int _ultimoProntuario = 0;
   ProntuarioModel? _prontuario;
   String? _errorMessage;
   String? _saveErrorMessage;
@@ -28,29 +33,36 @@ class PacienteViewModel extends ChangeNotifier {
   bool get isDeleting => _isDeleting;
 
   Future<void> loadPatients({String? query}) async {
+    final busca = ++_ultimaBusca;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
       final normalizedQuery = query?.trim() ?? '';
+      final List<PacienteModel> encontrados;
       if (normalizedQuery.isEmpty) {
-        _pacientes = await repository.searchPatients();
+        encontrados = await repository.searchPatients();
       } else if (_looksLikeCpf(normalizedQuery)) {
         final digits = normalizedQuery.replaceAll(RegExp(r'\D'), '');
         // A API só acha CPF completo; número menor é código do prontuário.
-        _pacientes = digits.isEmpty || digits.length >= 11
+        encontrados = digits.isEmpty || digits.length >= 11
             ? await repository.searchPatients(cpf: normalizedQuery)
             : await repository.searchPatients(nome: digits);
       } else {
-        _pacientes = await repository.searchPatients(nome: normalizedQuery);
+        encontrados = await repository.searchPatients(nome: normalizedQuery);
       }
+      if (busca == _ultimaBusca) _pacientes = encontrados;
     } catch (error) {
-      _pacientes = const [];
-      _errorMessage = PacienteRepository.userMessageFor(error);
+      if (busca == _ultimaBusca) {
+        _pacientes = const [];
+        _errorMessage = PacienteRepository.userMessageFor(error);
+      }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (busca == _ultimaBusca) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -111,18 +123,24 @@ class PacienteViewModel extends ChangeNotifier {
   }
 
   Future<void> loadProntuario(int pacienteId) async {
+    final pedido = ++_ultimoProntuario;
     _isLoading = true;
     _errorMessage = null;
     _prontuario = null;
     notifyListeners();
 
     try {
-      _prontuario = await repository.getProntuario(pacienteId);
+      final recebido = await repository.getProntuario(pacienteId);
+      if (pedido == _ultimoProntuario) _prontuario = recebido;
     } catch (error) {
-      _errorMessage = PacienteRepository.userMessageFor(error);
+      if (pedido == _ultimoProntuario) {
+        _errorMessage = PacienteRepository.userMessageFor(error);
+      }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (pedido == _ultimoProntuario) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
