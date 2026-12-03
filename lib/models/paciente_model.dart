@@ -1,3 +1,5 @@
+import '../core/utils/api_date.dart';
+
 class PacienteModel {
   const PacienteModel({
     this.pacienteId,
@@ -8,6 +10,7 @@ class PacienteModel {
     this.dataNascimento,
     this.sexo,
     this.celular,
+    this.criadoEm,
   });
 
   /// `paciente_id` appears in the documented patient creation response.
@@ -23,6 +26,9 @@ class PacienteModel {
   final String? sexo;
   final String? celular;
 
+  /// Data do cadastro, enviada pela API nas listas.
+  final DateTime? criadoEm;
+
   factory PacienteModel.fromJson(Map<String, dynamic> json) => PacienteModel(
     // The create response uses `paciente_id`; patient list/detail responses
     // expose the same identifier as `id`.
@@ -34,6 +40,7 @@ class PacienteModel {
     dataNascimento: json['data_nascimento']?.toString(),
     sexo: json['sexo'] as String?,
     celular: json['celular'] as String?,
+    criadoEm: parseApiDate(json['criado_em']),
   );
 
   static int? _optionalInt(Object? value, String field) {

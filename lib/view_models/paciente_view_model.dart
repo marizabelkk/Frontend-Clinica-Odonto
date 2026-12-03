@@ -35,7 +35,11 @@ class PacienteViewModel extends ChangeNotifier {
       if (normalizedQuery.isEmpty) {
         _pacientes = await repository.searchPatients();
       } else if (_looksLikeCpf(normalizedQuery)) {
-        _pacientes = await repository.searchPatients(cpf: normalizedQuery);
+        final digits = normalizedQuery.replaceAll(RegExp(r'\D'), '');
+        // A API só acha CPF completo; número menor é código do prontuário.
+        _pacientes = digits.isEmpty || digits.length >= 11
+            ? await repository.searchPatients(cpf: normalizedQuery)
+            : await repository.searchPatients(nome: digits);
       } else {
         _pacientes = await repository.searchPatients(nome: normalizedQuery);
       }

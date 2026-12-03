@@ -6,6 +6,8 @@ import 'app_responsive.dart';
 class AppSearchField extends StatelessWidget {
   const AppSearchField({
     this.controller,
+    this.focusNode,
+    this.suffix,
     this.onChanged,
     this.onSubmitted,
     this.onTap,
@@ -16,6 +18,8 @@ class AppSearchField extends StatelessWidget {
   });
 
   final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final Widget? suffix;
   final ValueChanged<String>? onChanged, onSubmitted;
   final VoidCallback? onTap;
   final bool readOnly;
@@ -31,6 +35,7 @@ class AppSearchField extends StatelessWidget {
     borderRadius: BorderRadius.circular(AppRadius.md),
     child: TextField(
       controller: controller,
+      focusNode: focusNode,
       readOnly: readOnly,
       onTap: onTap,
       onChanged: onChanged,
@@ -46,6 +51,7 @@ class AppSearchField extends StatelessWidget {
           horizontal: AppSpacing.md,
           vertical: (context.controlHeight - 20) / 2,
         ),
+        suffixIcon: suffix,
         prefixIcon: const Icon(Icons.search, size: 20),
         prefixIconConstraints: BoxConstraints(
           minWidth: 44,

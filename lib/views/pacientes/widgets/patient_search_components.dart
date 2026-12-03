@@ -9,8 +9,6 @@ class _PatientCard extends StatelessWidget {
     required this.border,
     this.onTap,
     this.onEdit,
-    this.onDelete,
-    this.isDeleting = false,
   });
   final PacienteModel paciente;
   final bool dark;
@@ -19,8 +17,6 @@ class _PatientCard extends StatelessWidget {
   final Color border;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
-  final bool isDeleting;
 
   @override
   Widget build(BuildContext context) {
@@ -97,10 +93,10 @@ class _PatientCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onEdit != null || onDelete != null) ...[
+              if (onEdit != null) ...[
                 IconButton(
                   tooltip: 'Editar paciente',
-                  onPressed: isDeleting ? null : onEdit,
+                  onPressed: onEdit,
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
                     Icons.edit_outlined,
@@ -108,17 +104,6 @@ class _PatientCard extends StatelessWidget {
                     size: 21,
                   ),
                 ),
-                if (onDelete != null)
-                  IconButton(
-                    tooltip: 'Excluir paciente',
-                    onPressed: isDeleting ? null : onDelete,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      color: Colors.red,
-                      size: 21,
-                    ),
-                  ),
                 if (onTap != null)
                   Icon(
                     Icons.chevron_right,

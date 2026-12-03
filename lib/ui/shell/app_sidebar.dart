@@ -38,23 +38,39 @@ class AppSidebar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surface,
-      shape: Border(right: BorderSide(color: scheme.outlineVariant)),
       child: SizedBox(
         width: collapsed ? 72 : 256,
         child: Column(
           children: [
             _brand(context),
+            // A borda fica só no corpo, para não riscar o bloco azul.
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                children: [
-                  for (final destination in destinations)
-                    _item(context, destination),
-                ],
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  border: Border(
+                    right: BorderSide(color: scheme.outlineVariant),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.md,
+                        ),
+                        children: [
+                          for (final destination in destinations)
+                            _item(context, destination),
+                        ],
+                      ),
+                    ),
+                    const Divider(),
+                    SafeArea(top: false, right: false, child: _footer(context)),
+                  ],
+                ),
               ),
             ),
-            const Divider(),
-            SafeArea(top: false, right: false, child: _footer(context)),
           ],
         ),
       ),
@@ -75,6 +91,8 @@ class AppSidebar extends StatelessWidget {
             icon: Icon(collapsed ? Icons.chevron_right : Icons.chevron_left),
           );
     return Container(
+      key: const Key('sidebar-brand'),
+      width: double.infinity,
       color: context.brand.navy,
       child: SafeArea(
         bottom: false,
@@ -84,7 +102,12 @@ class AppSidebar extends StatelessWidget {
           child: collapsed
               ? Column(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: [const AppLogo(), ?toggle],
+                  children: [
+                    // Compensa a folga de 4 do botão da seta.
+                    if (toggle != null) const SizedBox(height: AppSpacing.xs),
+                    const AppLogo(),
+                    ?toggle,
+                  ],
                 )
               : Padding(
                   padding: const EdgeInsets.only(left: AppSpacing.lg, right: 4),

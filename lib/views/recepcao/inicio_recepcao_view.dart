@@ -1,179 +1,136 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/theme/app_theme.dart';
 
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/api_date.dart';
+import '../../core/utils/paciente_formato.dart';
 import '../../models/paciente_model.dart';
+import '../../ui/components/components.dart';
 import '../../ui/shell/app_destinations.dart';
+import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/autenticacao_view_model.dart';
-import '../pacientes/cadastrar_paciente_view.dart';
+import '../../view_models/paciente_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import '../../widgets/cabecalho_pagina_aluno.dart';
+import '../pacientes/cadastrar_paciente_view.dart';
 
-class InicioRecepcaoView extends StatelessWidget {
-  const InicioRecepcaoView({super.key});
+class InicioRecepcaoView extends StatefulWidget {
+  const InicioRecepcaoView({required this.onBuscar, super.key});
 
-  Future<void> _createPatient(BuildContext context) async {
-    final created = await Navigator.of(context).push<PacienteModel>(
-      MaterialPageRoute<PacienteModel>(
-        builder: (_) =>
-            const CadastrarPacienteView(),
-      ),
-    );
-    if (!context.mounted || created == null) return;
-    AppShellScope.of(context).select(AppDestination.pacientes);
-  }
+  /// Abre Pacientes com a busca pronta para digitar.
+  final VoidCallback onBuscar;
 
   @override
-  Widget build(BuildContext context) {
-    final user = context.watch<AutenticacaoViewModel>().usuario;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: EstiloPaginaAluno.background(context),
-      body: Theme(
-        data: EstiloPaginaAluno.readableTheme(context),
-        child: Column(
-          children: [
-            _ReceptionHeader(
-              name: user?.nome ?? 'Recepção',
-            ),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 680),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(18, 24, 18, 24),
-                    children: [
-                      Text(
-                        'Acesso rápido',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 12),
-                      _ReceptionAction(
-                        icon: Icons.person_search_outlined,
-                        title: 'Buscar pacientes',
-                        description:
-                            'Localize e atualize cadastros por nome ou CPF.',
-                        onPressed: () => AppShellScope.of(
-                          context,
-                        ).select(AppDestination.pacientes),
-                      ),
-                      const SizedBox(height: 12),
-                      _ReceptionAction(
-                        icon: Icons.person_add_alt_1_outlined,
-                        title: 'Cadastrar paciente',
-                        description:
-                            'Registre os dados cadastrais e crie o prontuário.',
-                        onPressed: () => _createPatient(context),
-                      ),
-                      const SizedBox(height: 18),
-                      Card(
-                        color: dark ? AppTheme.darkSurface : Colors.white,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.info_outline,
-                                color: dark ? AppTheme.gold : AppTheme.navy,
-                              ),
-                              const SizedBox(width: 12),
-                              const Expanded(
-                                child: Text(
-                                  'A recepção pode manter os dados cadastrais. O acesso às informações clínicas permanece restrito aos perfis autorizados.',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  State<InicioRecepcaoView> createState() => _InicioRecepcaoViewState();
 }
 
-class _ReceptionHeader extends StatelessWidget {
-  const _ReceptionHeader({required this.name});
+class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
+    with AppTabAware {
+  bool _pediuDados = false;
 
-  final String name;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Números e tabela só existem no computador.
+    if (!context.isExpanded || _pediuDados) return;
+    _pediuDados = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _recarregar();
+    });
+  }
+
+  @override
+  void onTabResumed() {
+    if (_pediuDados && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      _recarregar();
+    }
+  }
+
+  Future<void> _recarregar() =>
+      context.read<PacienteViewModel>().loadPatients();
+
+  void _abrirPacientes() =>
+      AppShellScope.of(context).select(AppDestination.pacientes);
+
+  Future<void> _cadastrar() async {
+    // O formulário usa o mesmo estado: não pode mostrar o erro da lista.
+    context.read<PacienteViewModel>().clearError();
+    final criado = await Navigator.of(context).push<PacienteModel>(
+      MaterialPageRoute<PacienteModel>(
+        builder: (_) => const CadastrarPacienteView(),
+      ),
+    );
+    if (!mounted) return;
+    if (criado != null) {
+      _abrirPacientes();
+    } else if (_pediuDados) {
+      await _recarregar();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 600;
-    final top = MediaQuery.paddingOf(context).top;
-    return SizedBox(
-      height: top + (compact ? 190 : 220),
-      child: Stack(
-        fit: StackFit.expand,
+    final nome =
+        context.watch<AutenticacaoViewModel>().usuario?.nome ?? 'Recepção';
+    final primeiroNome = nome.split(' ').first;
+    const linhaPerfil = 'Recepção · Gestão de pacientes';
+    AppSearchField busca({bool floating = false}) => AppSearchField(
+      readOnly: true,
+      floating: floating,
+      onTap: widget.onBuscar,
+    );
+
+    if (context.isExpanded) {
+      return Scaffold(
+        appBar: AppTopBar(
+          title: 'Olá, $primeiroNome!',
+          search: busca(),
+          themeButton: const BotaoAlternarTema(),
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.pageExpanded),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: _desktop(context.watch<PacienteViewModel>()),
+            ),
+          ),
+        ),
+      );
+    }
+    final compact = context.isCompact;
+    return Scaffold(
+      appBar: compact
+          ? null
+          : PageHeader(
+              title: 'Olá, $primeiroNome!',
+              subtitle: linhaPerfil,
+              actions: const [BotaoAlternarTema(color: Colors.white)],
+            ),
+      body: ListView(
+        padding: EdgeInsets.zero,
         children: [
-          Image.asset(
-            'assets/images/brand_background.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-          ),
-          ColoredBox(
-            color: const Color(0xFF05285A).withValues(
-              alpha: Theme.of(context).brightness == Brightness.dark
-                  ? .82
-                  : .72,
+          if (compact)
+            HeroHeader(
+              firstName: primeiroNome,
+              profileLine: linhaPerfil,
+              search: busca(floating: true),
             ),
-          ),
-          Positioned(
-            left: 18,
-            right: 12,
-            top: top + 8,
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.people_alt_outlined,
-                  color: Colors.white,
-                  size: 27,
-                ),
-                const Spacer(),
-                const BotaoAlternarTema(color: Colors.white),
-              ],
-            ),
-          ),
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 24,
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.pageCompact),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Olá, ${name.split(' ').first}!',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: compact ? 27 : 34,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'Recepção · Gestão de pacientes',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .94),
-                    fontSize: compact ? 15 : 18,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  'Clínica-escola de Odontologia',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .86),
-                    fontSize: compact ? 13 : 16,
-                  ),
-                ),
+                if (!compact) ...[
+                  busca(),
+                  const SizedBox(height: AppSpacing.xl),
+                ],
+                _acessoRapido(),
+                const SizedBox(height: AppSpacing.xl),
+                _aviso,
               ],
             ),
           ),
@@ -181,49 +138,130 @@ class _ReceptionHeader extends StatelessWidget {
       ),
     );
   }
-}
 
-class _ReceptionAction extends StatelessWidget {
-  const _ReceptionAction({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.onPressed,
-  });
+  static const _aviso = AppNotice(
+    title: 'Informações clínicas restritas',
+    message:
+        'A recepção pode manter os dados cadastrais. O acesso às informações clínicas permanece restrito aos perfis autorizados.',
+  );
 
-  final IconData icon;
-  final String title;
-  final String description;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Card(
-      color: dark ? AppTheme.darkSurface : Colors.white,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
-        leading: CircleAvatar(
-          backgroundColor: dark
-              ? const Color(0xFF1B2A40)
-              : const Color(0xFFFFF5D2),
-          foregroundColor: dark ? AppTheme.gold : AppTheme.navy,
-          child: Icon(icon),
-        ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(description),
-        ),
-        trailing: Icon(
-          Icons.chevron_right,
-          color: dark ? AppTheme.gold : AppTheme.navy,
-        ),
-        onTap: onPressed,
+  Widget _acessoRapido() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Acesso rápido', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: AppSpacing.md),
+      AppCardGrid(
+        children: [
+          AppQuickAction(
+            icon: Icons.person_search_outlined,
+            title: 'Buscar pacientes',
+            description: 'Por nome, CPF ou código.',
+            onTap: _abrirPacientes,
+          ),
+          AppQuickAction(
+            icon: Icons.person_add_alt_1_outlined,
+            title: 'Cadastrar paciente',
+            description: 'Crie cadastro e prontuário.',
+            onTap: _cadastrar,
+          ),
+        ],
       ),
+    ],
+  );
+
+  Widget _desktop(PacienteViewModel model) {
+    final pacientes = model.pacientes;
+    final carregando = model.isLoading && pacientes.isEmpty;
+    final erro = model.errorMessage;
+    final semDados = carregando || erro != null;
+    final agora = DateTime.now();
+    final hoje = pacientes
+        .where((p) => DateUtils.isSameDay(p.criadoEm, agora))
+        .length;
+    final recentes = pacientes.where((p) => p.criadoEm != null).toList()
+      ..sort((a, b) => b.criadoEm!.compareTo(a.criadoEm!));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppCardGrid(
+          children: [
+            AppKpiCard(
+              icon: Icons.people_outline,
+              value: semDados ? '—' : '${pacientes.length}',
+              label: 'Pacientes cadastrados',
+              onTap: _abrirPacientes,
+            ),
+            AppKpiCard(
+              icon: Icons.today_outlined,
+              value: semDados ? '—' : '$hoje',
+              label: 'Cadastros hoje',
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        _acessoRapido(),
+        const SizedBox(height: AppSpacing.xl),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Cadastrados recentemente',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _abrirPacientes,
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.chevron_right, size: 20),
+              label: const Text('Ver todos'),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (carregando)
+          const AppListSkeleton()
+        else if (erro != null)
+          AppErrorState(
+            title: 'Não foi possível carregar os pacientes',
+            message: erro,
+            onRetry: _recarregar,
+          )
+        else if (recentes.isEmpty)
+          const AppEmptyState(
+            icon: Icons.people_outline,
+            title: 'Nenhum paciente cadastrado',
+          )
+        else
+          AppDataTable<PacienteModel>(
+            items: recentes.take(5).toList(),
+            columns: [
+              AppDataColumn(
+                label: 'Nome',
+                flex: 2,
+                cell: (_, p) => AppNameCell(p.nomeCompleto ?? 'Paciente'),
+              ),
+              AppDataColumn(
+                label: 'CPF',
+                cell: (_, p) => Text(mascararCpf(p.cpf)),
+              ),
+              AppDataColumn(
+                label: 'Prontuário',
+                cell: (_, p) => Text(formatarProntuario(p.prontuarioId)),
+              ),
+              AppDataColumn(
+                label: 'Cadastrado em',
+                cell: (_, p) => Text(
+                  formatarDataHora(p.criadoEm!).replaceFirst(' ', ' · '),
+                ),
+              ),
+            ],
+            listItemBuilder: (_, p) =>
+                AppListItem(title: p.nomeCompleto ?? 'Paciente'),
+          ),
+        const SizedBox(height: AppSpacing.xl),
+        _aviso,
+      ],
     );
   }
 }

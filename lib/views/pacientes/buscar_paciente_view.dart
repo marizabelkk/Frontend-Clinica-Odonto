@@ -18,12 +18,10 @@ part 'widgets/patient_search_components.dart';
 
 class BuscarPacienteView extends StatefulWidget {
   const BuscarPacienteView({
-    this.allowOpenRecord = true,
     this.openAttendanceSelectorAfterSelection = false,
     super.key,
   });
 
-  final bool allowOpenRecord;
   final bool openAttendanceSelectorAfterSelection;
 
   @override
@@ -81,13 +79,7 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView>
       query: _searchController.text,
     );
     if (!mounted) return;
-    if (widget.allowOpenRecord) {
-      await _openRecord(created!);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Paciente cadastrado com sucesso.')),
-      );
-    }
+    await _openRecord(created!);
   }
 
   Future<void> _openRecord(PacienteModel paciente) async {
@@ -121,47 +113,6 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView>
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Cadastro atualizado.')));
-  }
-
-  Future<void> _deletePatient(PacienteModel paciente) async {
-    final id = paciente.pacienteId;
-    if (id == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Excluir paciente'),
-        content: Text(
-          'Tem certeza que deseja excluir ${paciente.nomeCompleto ?? 'este paciente'}? Esta ação não pode ser desfeita.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    final model = context.read<PacienteViewModel>();
-    final deleted = await model.deletePatient(id);
-    if (!mounted) return;
-    if (deleted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Paciente excluído.')));
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            model.errorMessage ?? 'Não foi possível excluir o paciente.',
-          ),
-        ),
-      );
-    }
   }
 
   @override
@@ -202,13 +153,6 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!widget.allowOpenRecord)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 10),
-                          child: Text(
-                            'A recepção pode cadastrar e editar pacientes. A exclusão fica disponível para cadastros sem atendimentos vinculados.',
-                          ),
-                        ),
                       TextField(
                         controller: _searchController,
                         onChanged: _onSearchChanged,
@@ -355,16 +299,10 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView>
                                 foreground: foreground,
                                 muted: muted,
                                 border: border,
-                                onTap: widget.allowOpenRecord
-                                    ? () => _openRecord(patients[index])
-                                    : null,
+                                onTap: () => _openRecord(patients[index]),
                                 onEdit: somenteConsulta
                                     ? null
                                     : () => _editPatient(patients[index]),
-                                onDelete: widget.allowOpenRecord
-                                    ? null
-                                    : () => _deletePatient(patients[index]),
-                                isDeleting: model.isDeleting,
                               ),
                             );
                           },

@@ -18,6 +18,7 @@ import '../pacientes/buscar_paciente_view.dart';
 import '../professor/inicio_professor_view.dart';
 import '../professor/revisoes_view.dart';
 import '../recepcao/inicio_recepcao_view.dart';
+import '../recepcao/pacientes_recepcao_view.dart';
 import 'perfil_nao_reconhecido_view.dart';
 import 'perfil_navegacao.dart';
 
@@ -35,11 +36,15 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
   /// Aba da tela Revisões, escolhida também pelos atalhos do início.
   final _abaRevisoes = ValueNotifier(FichaStatus.aguardando);
 
+  /// A Recepção pediu para abrir Pacientes já na busca.
+  final _pedidoBusca = ValueNotifier(false);
+
   UsuarioModel get usuario => widget.usuario;
 
   @override
   void dispose() {
     _abaRevisoes.dispose();
+    _pedidoBusca.dispose();
     super.dispose();
   }
 
@@ -53,15 +58,23 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
           },
         ),
       ),
-      PerfilUsuario.recepcao => const InicioRecepcaoView(),
+      PerfilUsuario.recepcao => Builder(
+        builder: (context) => InicioRecepcaoView(
+          onBuscar: () {
+            _pedidoBusca.value = true;
+            AppShellScope.of(context).select(AppDestination.pacientes);
+          },
+        ),
+      ),
       PerfilUsuario.admin => const DashboardCoordenacaoView(),
       _ => InicioAlunoView(usuario: usuario),
     },
     AppDestination.revisoes => RevisoesView(aba: _abaRevisoes),
-    AppDestination.pacientes => BuscarPacienteView(
-      // A recepção não abre o prontuário clínico.
-      allowOpenRecord: usuario.perfil != PerfilUsuario.recepcao,
-    ),
+    // A recepção não abre o prontuário clínico.
+    AppDestination.pacientes =>
+      usuario.perfil == PerfilUsuario.recepcao
+          ? PacientesRecepcaoView(pedidoBusca: _pedidoBusca)
+          : const BuscarPacienteView(),
     AppDestination.atendimentos => const MeusAtendimentosView(),
     AppDestination.usuarios => const InicioAdministradorView(),
     AppDestination.perfil => PerfilAlunoView(

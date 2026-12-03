@@ -125,6 +125,23 @@ void main() {
     expect(find.textContaining('Acompanhe as atividades'), findsOneWidget);
   });
 
+  testWidgets('o bloco azul ocupa toda a largura do menu', (tester) async {
+    await _loginAs(tester, 'RECEPCAO');
+    void conferir(double largura) {
+      final bloco = tester.getRect(find.byKey(const Key('sidebar-brand')));
+      expect(bloco, Rect.fromLTWH(0, 0, largura, 88));
+      expect(tester.takeException(), isNull);
+    }
+
+    await _resize(tester, 768);
+    conferir(72);
+    await _resize(tester, 1440);
+    conferir(256);
+    await tester.tap(find.byTooltip('Recolher menu'));
+    await tester.pumpAndSettle();
+    conferir(72);
+  });
+
   testWidgets('professor sidebar can collapse and expand repeatedly', (
     tester,
   ) async {
@@ -242,7 +259,7 @@ void main() {
     await tester.tap(find.text('Buscar pacientes'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Resultados da busca'), findsOneWidget);
+    expect(find.text('Permissões da Recepção'), findsOneWidget);
     expect(
       find.text(
         'A recepção pode cadastrar e editar pacientes. A exclusão fica disponível para cadastros sem atendimentos vinculados.',
