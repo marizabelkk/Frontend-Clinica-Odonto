@@ -402,6 +402,32 @@ void main() {
     expect(api.chamadas.where((c) => c == 'POST atendimentos'), hasLength(1));
   });
 
+  testWidgets('com rascunho, a nova avaliação oferece continuar', (
+    tester,
+  ) async {
+    final api = _Api('ALUNO')
+      ..criar = true
+      ..meus = [
+        {
+          'id': 1,
+          'prontuario_id': 111,
+          'especialidade_id': 1,
+          'ficha_id': 101,
+          'status': 'RASCUNHO',
+        },
+      ];
+    await abrir(tester, api, 1440);
+    await tocar(tester, aba('Avaliação inicial'));
+    await tocar(tester, naTela(find.text('Nova avaliação inicial')));
+    expect(find.text('Você já tem um rascunho'), findsOneWidget);
+    await tocar(tester, find.text('Continuar rascunho'));
+    final form = tester.widget<FormularioSemiologiaView>(
+      find.byType(FormularioSemiologiaView),
+    );
+    expect(form.ficha.id, 101);
+    expect(api.chamadas.where((c) => c == 'POST atendimentos'), isEmpty);
+  });
+
   testWidgets('avaliação nova não enviada aparece no prontuário', (
     tester,
   ) async {
@@ -540,6 +566,7 @@ class _Api implements HttpClientAdapter {
   bool falharClinico = false;
   final List<String> chamadas = [];
   final Map<String, Object?> corpos = {};
+  List<Object?> meus = [];
   List<Object?> atendimentos = [
     _atendimento(1, 'Semiologia', 'RASCUNHO'),
     _atendimento(2, 'Semiologia', 'CORRECAO_SOLICITADA'),
@@ -582,7 +609,8 @@ class _Api implements HttpClientAdapter {
       ),
       'GET usuarios/me' => (200, usuario),
       'GET pacientes' => (200, [_paciente]),
-      'GET atendimentos/meus' || 'GET fichas' => (200, <Object>[]),
+      'GET atendimentos/meus' => (200, meus),
+      'GET fichas' => (200, <Object>[]),
       'GET fichas/101' => (200, ficha(101, 'RASCUNHO')),
       'GET fichas/102' => (200, ficha(102, 'CORRECAO_SOLICITADA')),
       'GET fichas/104' => (200, ficha(104, 'APROVADA')),

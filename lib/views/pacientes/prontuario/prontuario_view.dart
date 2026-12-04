@@ -21,6 +21,7 @@ import '../../../view_models/semiologia_view_model.dart';
 import '../../atendimentos/cancelar_envio.dart';
 import '../../atendimentos/widgets/botao_corrigir.dart';
 import '../../atendimentos/iniciar_atendimento_view.dart';
+import '../../atendimentos/rascunho_existente.dart';
 import '../../atendimentos/semiologia/formulario_semiologia_view.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../cadastrar_paciente_view.dart';
@@ -220,6 +221,25 @@ class _ProntuarioViewState extends State<ProntuarioView>
     final model = context.read<AtendimentoViewModel>();
     await model.loadEspecialidades();
     if (!mounted) return;
+    final rascunho = await model.procurarRascunhoSemiologia(id);
+    if (!mounted) return;
+    if (rascunho != null || model.errorMessage != null) {
+      setState(() => _abrindoAvaliacao = false);
+      if (rascunho == null) {
+        showAppSnackBar(context, model.errorMessage!);
+      } else if (await perguntarContinuarRascunho(context, rascunho) &&
+          mounted) {
+        await _abrirFormulario(
+          FormularioSemiologiaView(
+            paciente: paciente,
+            atendimentoId: rascunho.atendimento.id,
+            ficha: rascunho.ficha,
+          ),
+          nova: true,
+        );
+      }
+      return;
+    }
     final ficha = await model.startSemiologia(prontuarioId: id);
     if (!mounted) return;
     setState(() => _abrindoAvaliacao = false);

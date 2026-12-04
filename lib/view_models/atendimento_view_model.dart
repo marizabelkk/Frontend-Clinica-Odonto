@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../models/atendimento_model.dart';
 import '../models/especialidade_model.dart';
 import '../models/ficha_semiologia_model.dart';
@@ -6,6 +8,14 @@ import '../services/repositories/atendimento_repository.dart';
 import '../services/repositories/paciente_repository.dart';
 import '../services/repositories/semiologia_repository.dart';
 import 'sessao_view_model.dart';
+
+/// Rascunho de Semiologia que o aluno já tem para um paciente.
+class RascunhoSemiologia {
+  const RascunhoSemiologia({required this.atendimento, required this.ficha});
+
+  final AtendimentoModel atendimento;
+  final FichaSemiologiaModel ficha;
+}
 
 class AtendimentoViewModel extends SessaoViewModel {
   AtendimentoViewModel({
@@ -118,12 +128,65 @@ class AtendimentoViewModel extends SessaoViewModel {
     }
   }
 
+  /// Cada aluno tem no máximo um rascunho de cada tipo de ficha por paciente.
+  ///
+  /// Devolve o rascunho de Semiologia que o aluno já tem para este
+  /// prontuário, ou null quando não há nenhum. Se a busca falhar, também
+  /// devolve null, mas preenche [errorMessage]: nesse caso não crie outra
+  /// ficha, porque pode já existir um rascunho.
+  Future<RascunhoSemiologia?> procurarRascunhoSemiologia(
+    int prontuarioId,
+  ) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final especialidadeId = semiologiaEspecialidadeId;
+      final rascunhos = await atendimentoRepository.listMine(
+        status: StatusFicha.rascunho,
+      );
+      // Filtra de novo aqui: o status vem da ficha mais recente do atendimento.
+      final candidatos =
+          rascunhos
+              .where(
+                (item) =>
+                    item.prontuarioId == prontuarioId &&
+                    item.fichaId != null &&
+                    item.status == StatusFicha.rascunho &&
+                    (especialidadeId == null ||
+                        item.especialidadeId == null ||
+                        item.especialidadeId == especialidadeId),
+              )
+              .toList()
+            ..sort(
+              (a, b) => (b.iniciadoEm ?? DateTime(0)).compareTo(
+                a.iniciadoEm ?? DateTime(0),
+              ),
+            );
+      if (candidatos.isEmpty) return null;
+      final atendimento = candidatos.first;
+      final ficha = await semiologiaRepository.getFicha(atendimento.fichaId!);
+      // Pode ter sido enviada ou excluída em outro aparelho.
+      if (ficha.status != StatusFicha.rascunho) return null;
+      return RascunhoSemiologia(atendimento: atendimento, ficha: ficha);
+    } catch (error) {
+      _errorMessage =
+          'Não foi possível verificar se você já tem um rascunho para este '
+          'paciente. ${AtendimentoRepository.userMessageFor(error)}';
+      return null;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<FichaSemiologiaModel?> startSemiologia({
     required int prontuarioId,
   }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
+    var criouAtendimento = false;
     try {
       final especialidadeId = semiologiaEspecialidadeId;
       if (especialidadeId == null) {
@@ -140,10 +203,18 @@ class AtendimentoViewModel extends SessaoViewModel {
         );
         _activeProntuarioId = prontuarioId;
         _ficha = null;
+        criouAtendimento = true;
       }
       _ficha = await semiologiaRepository.createFicha(_atendimento!.id);
       return _ficha;
     } catch (error) {
+      // A API recusou com 409: já existe um rascunho deste tipo (ex.: criado
+      // em outro aparelho). O atendimento novo ficaria vazio, então é desfeito.
+      if (criouAtendimento &&
+          error is DioException &&
+          error.response?.statusCode == 409) {
+        await _desfazerAtendimentoVazio();
+      }
       _errorMessage = error is FormatException
           ? AtendimentoRepository.userMessageFor(error)
           : SemiologiaRepository.userMessageFor(error);
@@ -151,6 +222,18 @@ class AtendimentoViewModel extends SessaoViewModel {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _desfazerAtendimentoVazio() async {
+    final atendimento = _atendimento;
+    _atendimento = null;
+    _activeProntuarioId = null;
+    if (atendimento == null) return;
+    try {
+      await atendimentoRepository.deleteAttendance(atendimento.id);
+    } catch (_) {
+      // Sem fichas, ele não aparece para ninguém; a API pode limpar depois.
     }
   }
 

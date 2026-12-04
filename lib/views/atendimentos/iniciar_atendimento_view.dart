@@ -3,12 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/paciente_formato.dart';
+import '../../models/ficha_semiologia_model.dart';
 import '../../models/paciente_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/atendimento_view_model.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
+import 'rascunho_existente.dart';
 import 'semiologia/formulario_semiologia_view.dart';
 
 class IniciarAtendimentoView extends StatefulWidget {
@@ -47,14 +49,27 @@ class _IniciarAtendimentoViewState extends State<IniciarAtendimentoView> {
     // Um segundo toque criaria outro atendimento.
     if (prontuario == null || model.isLoading) return;
 
-    final ficha = await model.startSemiologia(prontuarioId: prontuario);
-    final atendimento = model.atendimento;
-    if (!mounted || ficha == null || atendimento == null) return;
+    final rascunho = await model.procurarRascunhoSemiologia(prontuario);
+    if (!mounted || model.errorMessage != null) return;
+    final int atendimentoId;
+    final FichaSemiologiaModel ficha;
+    if (rascunho != null) {
+      final continuar = await perguntarContinuarRascunho(context, rascunho);
+      if (!mounted || !continuar) return;
+      atendimentoId = rascunho.atendimento.id;
+      ficha = rascunho.ficha;
+    } else {
+      final nova = await model.startSemiologia(prontuarioId: prontuario);
+      final atendimento = model.atendimento;
+      if (!mounted || nova == null || atendimento == null) return;
+      atendimentoId = atendimento.id;
+      ficha = nova;
+    }
     final enviou = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => FormularioSemiologiaView(
           paciente: widget.paciente,
-          atendimentoId: atendimento.id,
+          atendimentoId: atendimentoId,
           ficha: ficha,
         ),
       ),

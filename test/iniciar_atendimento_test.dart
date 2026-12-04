@@ -131,9 +131,86 @@ void main() {
         find.text('Rascunho salvo em Atendimentos.'),
         enviou ? findsNothing : findsOneWidget,
       );
-      expect(api.total('GET atendimentos/meus'), antes + 1);
+      // uma para procurar rascunho, outra para atualizar a lista
+      expect(api.total('GET atendimentos/meus'), antes + 2);
     });
   }
+
+  Map<String, Object?> rascunho({
+    int prontuario = 111,
+    int especialidade = 1,
+  }) => {
+    'id': 40,
+    'prontuario_id': prontuario,
+    'especialidade_id': especialidade,
+    'ficha_id': 70,
+    'status': 'RASCUNHO',
+    'iniciado_em': '2026-12-01T10:00:00',
+  };
+
+  testWidgets('com rascunho, continuar abre o mesmo e não cria outro', (
+    tester,
+  ) async {
+    final api = _Api()..meus = [rascunho()];
+    await abrir(tester, api, 390);
+    await tocar(tester, semiologia);
+    expect(find.text('Você já tem um rascunho'), findsOneWidget);
+    expect(find.textContaining('iniciado em 01/12/2026'), findsOneWidget);
+    await tocar(tester, find.text('Continuar rascunho'));
+    final form = tester.widget<FormularioSemiologiaView>(
+      find.byType(FormularioSemiologiaView),
+    );
+    expect(form.atendimentoId, 40);
+    expect(form.ficha.id, 70);
+    expect(api.total('POST atendimentos'), 0);
+  });
+
+  testWidgets('com rascunho, cancelar não cria nem abre nada', (tester) async {
+    final api = _Api()..meus = [rascunho()];
+    await abrir(tester, api, 390);
+    await tocar(tester, semiologia);
+    await tocar(tester, find.text('Cancelar'));
+    expect(find.byType(FormularioSemiologiaView), findsNothing);
+    expect(find.byType(IniciarAtendimentoView), findsOneWidget);
+    expect(api.total('POST atendimentos'), 0);
+  });
+
+  testWidgets('rascunho de outro paciente ou de outra ficha não conta', (
+    tester,
+  ) async {
+    final api = _Api()
+      ..meus = [rascunho(prontuario: 999), rascunho(especialidade: 2)];
+    await abrir(tester, api, 390);
+    await tocar(tester, semiologia);
+    expect(find.text('Você já tem um rascunho'), findsNothing);
+    expect(find.byType(FormularioSemiologiaView), findsOneWidget);
+    expect(api.total('POST atendimentos'), 1);
+  });
+
+  testWidgets('sem conseguir procurar rascunhos, não cria outro', (
+    tester,
+  ) async {
+    final api = _Api()..falharMeus = true;
+    await abrir(tester, api, 390);
+    await tocar(tester, semiologia);
+    expect(find.text('Não foi possível iniciar o atendimento'), findsOneWidget);
+    expect(find.textContaining('já tem um rascunho'), findsOneWidget);
+    expect(api.total('POST atendimentos'), 0);
+  });
+
+  testWidgets('se a API recusar por rascunho, desfaz o atendimento vazio', (
+    tester,
+  ) async {
+    final api = _Api()..conflito = true;
+    await abrir(tester, api, 390);
+    await tocar(tester, semiologia);
+    expect(
+      find.text('Você já tem um rascunho de Semiologia deste paciente.'),
+      findsOneWidget,
+    );
+    expect(api.total('DELETE atendimentos/50'), 1);
+    expect(find.byType(FormularioSemiologiaView), findsNothing);
+  });
 
   testWidgets('erro mantém o botão e repetir não cria outro atendimento', (
     tester,
@@ -221,6 +298,8 @@ Widget _app(_Api api) {
 
 class _Api implements HttpClientAdapter {
   bool falhar = false, falharFicha = false, ativa = true;
+  bool falharMeus = false, conflito = false;
+  List<Object?> meus = [];
   int? prontuario = 111;
   Future<void>? espera;
   final List<String> chamadas = [];
@@ -262,7 +341,17 @@ class _Api implements HttpClientAdapter {
           },
         ],
       ),
-      'GET atendimentos/meus' => (200, <Object>[]),
+      'GET atendimentos/meus' when falharMeus => (500, {'detail': 'erro'}),
+      'GET atendimentos/meus' => (200, meus),
+      'GET fichas/70' => (
+        200,
+        {'id': 70, 'atendimento_id': 40, 'status': 'RASCUNHO', 'versao': 1},
+      ),
+      'POST atendimentos/50/fichas/semiologia' when conflito => (
+        409,
+        {'detail': 'Você já tem um rascunho de Semiologia deste paciente.'},
+      ),
+      'DELETE atendimentos/50' => (200, <String, Object>{}),
       'GET especialidades' => (
         200,
         [
