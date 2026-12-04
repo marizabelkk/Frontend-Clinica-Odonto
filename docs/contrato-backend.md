@@ -25,10 +25,10 @@ O documento é atualizado a cada etapa do front-end. Os endpoints seguem o padr�
 
 | Campo | Valores |
 |---|---|
-| `status` da ficha | `RASCUNHO`, `AGUARDANDO_APROVACAO`, `CORRECAO_SOLICITADA`, `APROVADA` |
-| `perfil` do usuário | `ALUNO`, `PROFESSOR`, `RECEPCAO`, `ADMIN` |
+| `status` da ficha | `RASCUNHO`, `AGUARDANDO_APROVACAO`, `CORRECAO_SOLICITADA`, `APROVADA`, `ANULADA` |
+| `perfil` do usuário | `ALUNO`, `PROFESSOR`, `RECEPCAO`, `ADMIN`, `RESPONSAVEL_TECNICA` |
 
-O valor previsto para a próxima etapa é `ANULADA` (status). O perfil `RESPONSAVEL_TECNICA` já é reconhecido pelo app: veja a seção 7.
+O app também já reconhece o perfil `RESPONSAVEL_TECNICA` (seção 7) e o status `ANULADA` (seção 8).
 
 ## 2. Cadastro de paciente e comentário ao aprovar
 
@@ -404,3 +404,66 @@ PATIENT_DELETE = (P.ADMIN, P.RESPONSAVEL_TECNICA)   # a RECEPCAO sai
 | `GET /usuarios?perfil=RECEPCAO` recusado | O cartão mostra "Ainda não disponível" e esconde "Criar conta" |
 | `POST /usuarios` responde `403` | "O servidor ainda não permite que a Responsável Técnica crie contas." |
 | `DELETE /pacientes/{id}` responde `403` | A mensagem de permissão aparece, e a lista não muda |
+
+## 8. Anular ficha
+
+**Situação no front-end:** pronto. O app reconhece `status = "ANULADA"`: mostra a etiqueta "Anulada", deixa a ficha só para leitura e mostra o motivo e quem anulou. A Coordenação ganhou a ação "Anular ficha" e a lista de fichas anuladas.
+
+### 8.1 Regras de negócio (decididas no app; a API precisa garantir)
+
+1. **Quem anula:** só a Coordenação (`ADMIN`). Qualquer outro perfil recebe `403`.
+2. **De que status:** `AGUARDANDO_APROVACAO`, `CORRECAO_SOLICITADA` ou `APROVADA`. Rascunho não se anula (o aluno exclui), e uma ficha já anulada responde `409`.
+3. **Motivo obrigatório,** com pelo menos 10 caracteres sem contar os espaços das pontas. Sem isso, `422` com mensagem.
+4. **É definitivo.** Não há "desfazer". Para refazer, o aluno começa uma ficha nova, e a anulada não conta no limite de rascunhos da seção 3.
+5. **A ficha anulada fica só para leitura** para todos: não aceita edição, envio, decisão, reabertura, cancelamento de envio nem transferência. Essas rotas respondem `409` com a mensagem "A ficha foi anulada.".
+6. **Visibilidade:** quem já via a ficha continua vendo, agora anulada. O professor vê as anuladas que não eram rascunho. O aluno vê as próprias. Dos colegas, o aluno só vê as que estavam aprovadas antes de anular, como já acontece com as aprovadas.
+7. **Pedido de correção em aberto:** ao anular uma ficha `CORRECAO_SOLICITADA`, `observacao_correcao` deixa de vir no atendimento.
+8. **Odontograma:** as marcas da ficha anulada não entram no odontograma consolidado do paciente. Elas continuam visíveis na própria ficha.
+
+### 8.2 Endpoint
+
+`PATCH /api/v1/fichas/{id}/anular`, no mesmo formato de `/reabrir`:
+
+```json
+{ "motivo": "Ficha feita no paciente errado." }
+```
+
+A resposta é `200` com a ficha atualizada. Os erros são `403`, `404` (ficha não encontrada, **com** `detail`), `409` (status não permite) e `422` (motivo).
+
+### 8.3 Dados nas respostas
+
+Nas respostas de `GET /fichas/{id}`, `GET /fichas?status=ANULADA`, da ficha do aluno e de cada atendimento do prontuário, quando a ficha estiver anulada:
+
+```json
+"anulacao": {
+  "motivo": "Ficha feita no paciente errado.",
+  "anulada_por": "Fernanda Souza",
+  "anulada_por_id": 1,
+  "anulada_perfil": "ADMIN",
+  "anulada_em": "2026-12-03T13:00:00",
+  "status_anterior": "APROVADA"
+}
+```
+
+- `GET /fichas?status=ANULADA` precisa funcionar para o `ADMIN`. A lista "Anuladas" da Coordenação é ordenada por `anulada_em`.
+- **Histórico** (`GET /fichas/{id}/historico`): um passo com `status_novo = "ANULADA"`, `status_anterior`, `evento = "FICHA_ANULADA"`, o autor (`usuario_*`) e o motivo em `observacao`. Esse campo é novo no histórico e é opcional. O app também aceita `motivo`.
+
+### 8.4 Banco
+
+- Incluir `ANULADA` no ENUM de `fichas.status` (e de `historico_status`, se for ENUM).
+- Tabela `ficha_anulacoes`: `id`, `ficha_id` (único), `motivo` (TEXT), `anulada_por_id` (FK `usuarios`), `status_anterior`, `anulada_em`. Outra opção são colunas na própria `fichas`. A tabela separada mantém o histórico limpo.
+- Coluna `observacao` (TEXT, nula) em `historico_status`, para o motivo.
+
+### 8.5 Painel e contagens
+
+As anuladas **não entram** em `fichas` (rascunho, aguardando, correção, aprovada) nem nos destaques e totais do Painel da Coordenação. Uma aprovação que depois foi anulada deixa de contar para o aluno e para o professor. Se quiserem mostrar o número no futuro, o campo `fichas.anulada` é opcional e hoje o app o ignora.
+
+### 8.6 Enquanto não existir
+
+| Situação no servidor | O que o app faz |
+|---|---|
+| `PATCH /anular` responde `405`, ou `404` sem `detail` | "O servidor ainda não permite anular fichas.", e a ficha não muda |
+| `PATCH /anular` responde `403` | Mostra o `detail` da API, ou "Só a Coordenação pode anular fichas." |
+| `GET /fichas?status=ANULADA` responde `400` ou `422` | A lista "Anuladas" mostra "Ainda não disponível" |
+| O filtro é ignorado e vêm outras fichas | O app mostra só as que têm `status = ANULADA` |
+| Ficha `ANULADA` sem o bloco `anulacao` | O aviso diz "Motivo: não informado" e esconde o autor |
