@@ -48,6 +48,7 @@ class AppListItem extends StatelessWidget {
     this.icon,
     this.status,
     this.action,
+    this.textAction,
     this.menu = const [],
     this.onTap,
     this.asCard = false,
@@ -64,6 +65,9 @@ class AppListItem extends StatelessWidget {
 
   /// No máximo uma ação visível; as demais vão em [menu].
   final Widget? action;
+
+  /// Botão com texto, abaixo dos dados para não apertar o nome.
+  final Widget? textAction;
   final List<AppMenuAction> menu;
   final VoidCallback? onTap;
 
@@ -112,6 +116,10 @@ class AppListItem extends StatelessWidget {
                       if (chip != null && narrow) ...[
                         const SizedBox(height: AppSpacing.xs),
                         chip,
+                      ],
+                      if (textAction != null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        textAction!,
                       ],
                     ],
                   ),

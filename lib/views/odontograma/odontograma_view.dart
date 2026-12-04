@@ -11,6 +11,7 @@ import '../../view_models/odontograma_view_model.dart';
 import 'widgets/grafico_odontograma.dart';
 import 'widgets/mapa_dentes.dart';
 
+part 'widgets/odontograma_da_ficha.dart';
 part 'widgets/odontograma_detalhes_widgets.dart';
 part 'widgets/registro_odontograma_dialog.dart';
 
@@ -133,6 +134,11 @@ class _OdontogramaViewState extends State<OdontogramaView> {
           : const AppCard(child: AppListSkeleton());
     }
 
+    final atendimentoId = _atendimentoEditavel;
+    final meusDentes = {
+      if (atendimentoId != null)
+        for (final r in model.doAtendimento(atendimentoId)) r.numeroDente,
+    };
     final mapa = AppCard(
       title: 'Mapa dos dentes',
       trailing: IconButton(
@@ -149,6 +155,8 @@ class _OdontogramaViewState extends State<OdontogramaView> {
             registrosPorDente: model.registrosPorDente,
             selectedTooth: model.selectedTooth,
             onToothTap: model.selectTooth,
+            realcados: meusDentes,
+            textoRealce: 'com marca sua, que você pode editar',
             corDe: (registro) => context.condition.of(
               registro.condicaoId,
               model.condicaoCodigo(registro.condicaoId),
@@ -163,7 +171,11 @@ class _OdontogramaViewState extends State<OdontogramaView> {
               ),
             )
           else
-            _Legenda(model: model),
+            _Legenda(
+              model: model,
+              registros: model.registros,
+              realce: meusDentes.isEmpty ? null : 'Suas marcas, pode editar',
+            ),
         ],
       ),
     );

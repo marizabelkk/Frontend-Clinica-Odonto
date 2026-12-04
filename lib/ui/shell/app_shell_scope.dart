@@ -78,8 +78,18 @@ class _AppOpenFormState extends State<AppOpenForm> {
   ValueNotifier<int>? _forms;
 
   @override
+  void didUpdateWidget(AppOpenForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _registrar();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _registrar();
+  }
+
+  void _registrar() {
     if (_forms != null || !widget.enabled) return;
     _forms = AppTabScope.maybeOf(context)?.openForms;
     _forms?.value++;

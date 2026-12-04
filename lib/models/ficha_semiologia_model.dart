@@ -117,8 +117,8 @@ class SemiologiaDraftModel {
     if (diagnostico != null) 'diagnostico': diagnostico,
     if (planoTratamento != null) 'plano_tratamento': planoTratamento,
     'necessita_encaminhamento': necessitaEncaminhamento,
-    if (especialidadeEncaminhamentoId != null)
-      'especialidade_encaminhamento_id': especialidadeEncaminhamentoId,
+    // Sempre vai, porque null retira a especialidade.
+    'especialidade_encaminhamento_id': especialidadeEncaminhamentoId,
     if (motivoEncaminhamento != null)
       'motivo_encaminhamento': motivoEncaminhamento,
   };

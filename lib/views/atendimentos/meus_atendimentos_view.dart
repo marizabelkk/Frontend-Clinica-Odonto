@@ -19,6 +19,7 @@ import '../pacientes/buscar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 import 'cancelar_envio.dart';
 import 'semiologia/formulario_semiologia_view.dart';
+import 'widgets/botao_corrigir.dart';
 
 part 'widgets/tabela_atendimentos.dart';
 
@@ -97,6 +98,11 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
     if (mounted) _recarregar();
   }
 
+  /// Ficha devolvida abre direto na correção.
+  void _abrir(MeuAtendimentoModel item) => _devolvida(item)
+      ? _abrirFicha(item, editar: true)
+      : _abrirProntuario(item);
+
   Future<void> _abrirFicha(
     MeuAtendimentoModel item, {
     required bool editar,
@@ -139,7 +145,7 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
         ),
       ),
     );
-    if (mounted && editar && mudou == true) _recarregar();
+    if (mounted && mudou == true) _recarregar();
   }
 
   Future<bool> _confirmarExclusao(String descricao) async =>
@@ -341,8 +347,9 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
               else if (itens.isNotEmpty)
                 _TabelaAtendimentos(
                   itens: itens.take(_limite).toList(),
-                  onAbrir: _abrirProntuario,
+                  onAbrir: _abrir,
                   acao: _acao,
+                  corrigir: _corrigir,
                   menu: _menu,
                 )
               else if (erro == null || model.myAttendances.isNotEmpty)
@@ -370,7 +377,16 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
       item.status == StatusFicha.rascunho ||
       item.status == StatusFicha.correcaoSolicitada;
 
+  static bool _devolvida(MeuAtendimentoModel item) =>
+      item.status == StatusFicha.correcaoSolicitada &&
+      item.atendimento.fichaId != null;
+
+  Widget? _corrigir(MeuAtendimentoModel item) => _devolvida(item)
+      ? BotaoCorrigir(onPressed: () => _abrirFicha(item, editar: true))
+      : null;
+
   Widget? _acao(MeuAtendimentoModel item) {
+    if (_devolvida(item)) return null;
     final editavel = _editavel(item);
     if (!editavel && item.atendimento.fichaId == null) return null;
     return IconButton(
@@ -386,6 +402,8 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
   List<AppMenuAction> _menu(MeuAtendimentoModel item) => [
     if (_editavel(item) && item.atendimento.fichaId != null)
       AppMenuAction('Visualizar ficha', () => _abrirFicha(item, editar: false)),
+    if (_devolvida(item))
+      AppMenuAction('Abrir prontuário', () => _abrirProntuario(item)),
     if (item.status == StatusFicha.aguardandoAprovacao &&
         item.atendimento.fichaId != null)
       AppMenuAction('Cancelar envio', () => _cancelarEnvio(item)),

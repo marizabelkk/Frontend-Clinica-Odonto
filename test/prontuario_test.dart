@@ -120,11 +120,12 @@ void main() {
       // só as fichas próprias em rascunho ou correção
       expect(
         naTela(find.byTooltip('Editar ficha')),
-        aluno ? findsNWidgets(2) : findsNothing,
+        aluno ? findsOneWidget : findsNothing,
       );
+      expect(naTela(find.text('Corrigir ficha')), se(aluno));
       expect(
         naTela(find.byType(AppMoreMenu)),
-        aluno ? findsNWidgets(2) : findsNothing,
+        aluno ? findsNWidgets(3) : findsNothing,
       );
       // de outro aluno, o aluno só vê a aprovada
       VoidCallback? toque(String nome) => tester
@@ -179,6 +180,38 @@ void main() {
     await tocar(tester, naTela(find.text('Ver mais')));
     expect(naTela(find.text('Dentista')), findsOneWidget);
   });
+
+  for (final (perfil, dono, edita) in [
+    ('ALUNO', 4, true),
+    ('ALUNO', 9, null), // ficha devolvida de outro aluno: nem abre
+    ('PROFESSOR', 4, false),
+  ]) {
+    testWidgets('ficha devolvida: $perfil, dono $dono, edita $edita', (
+      tester,
+    ) async {
+      final api = _Api(perfil)
+        ..atendimentos = [
+          _atendimento(2, 'Cirurgia', 'CORRECAO_SOLICITADA', aluno: dono),
+        ];
+      await abrir(tester, api, 390);
+      await tocar(tester, aba('Atendimentos'));
+      expect(
+        naTela(find.text('Corrigir ficha')),
+        edita == true ? findsOneWidget : findsNothing,
+      );
+      await tocar(tester, naTela(find.text('Cirurgia')));
+      final tela = find.byType(FormularioSemiologiaView);
+      if (edita == null) {
+        expect(tela, findsNothing);
+        return;
+      }
+      expect(tester.widget<FormularioSemiologiaView>(tela).readOnly, !edita);
+      expect(
+        find.text('Corrigir ficha'),
+        edita ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('editar abre a ficha e a aba continua a mesma ao voltar', (
     tester,
@@ -417,6 +450,7 @@ class _Api implements HttpClientAdapter {
       'GET pacientes' => (200, [_paciente]),
       'GET atendimentos/meus' || 'GET fichas' => (200, <Object>[]),
       'GET fichas/101' => (200, ficha(101, 'RASCUNHO')),
+      'GET fichas/102' => (200, ficha(102, 'CORRECAO_SOLICITADA')),
       'GET fichas/104' => (200, ficha(104, 'APROVADA')),
       'POST atendimentos' when criar => (
         201,

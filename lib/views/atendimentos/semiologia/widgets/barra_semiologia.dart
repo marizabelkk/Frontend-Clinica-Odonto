@@ -8,13 +8,14 @@ class BarraSemiologia extends StatelessWidget {
     required this.erro,
     required this.mostrarSalvo,
     required this.ocupado,
+    required this.corrigindo,
     required this.onSalvar,
     required this.onRevisar,
     super.key,
   });
 
   final String? erro;
-  final bool mostrarSalvo, ocupado;
+  final bool mostrarSalvo, ocupado, corrigindo;
   final VoidCallback onSalvar, onRevisar;
 
   @override
@@ -39,7 +40,11 @@ class BarraSemiologia extends StatelessWidget {
           style: FilledButton.styleFrom(padding: padding),
           onPressed: ocupado ? null : onRevisar,
           child: Text(
-            ocupado ? 'Salvando…' : 'Revisar e enviar',
+            ocupado
+                ? 'Salvando…'
+                : corrigindo
+                ? 'Revisar e reenviar'
+                : 'Revisar e enviar',
             textAlign: TextAlign.center,
           ),
         ),

@@ -1,14 +1,17 @@
 part of '../odontograma_view.dart';
 
 class _Legenda extends StatelessWidget {
-  const _Legenda({required this.model});
+  const _Legenda({required this.model, required this.registros, this.realce});
 
   final OdontogramaViewModel model;
+  final List<OdontogramaRegistroModel> registros;
+
+  /// O que quer dizer um dente realçado; null se não há nenhum.
+  final String? realce;
 
   @override
   Widget build(BuildContext context) {
-    final ids = {for (final r in model.registros) r.condicaoId}.toList()
-      ..sort();
+    final ids = {for (final r in registros) r.condicaoId}.toList()..sort();
     return Wrap(
       spacing: AppSpacing.lg,
       runSpacing: AppSpacing.sm,
@@ -20,6 +23,15 @@ class _Legenda extends StatelessWidget {
             children: [
               _Cor(context.condition.of(id, model.condicaoCodigo(id))),
               Flexible(child: Text(model.condicaoNome(id))),
+            ],
+          ),
+        if (realce case final texto?)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.sm,
+            children: [
+              const Icon(Icons.star, size: 16),
+              Flexible(child: Text('Estrela e contorno tracejado: $texto')),
             ],
           ),
       ],
@@ -99,19 +111,41 @@ class _PainelDente extends StatelessWidget {
           else if (registros.isEmpty)
             Text('Nenhuma condição registrada neste dente.', style: secundario)
           else
-            for (final (i, registro) in registros.indexed) ...[
-              if (i > 0) const Divider(height: AppSpacing.xl),
-              _Registro(
-                registro: registro,
-                model: model,
-                // Só o que foi marcado neste atendimento.
-                podeAlterar:
-                    atendimentoId != null &&
-                    registro.atendimentoId == atendimentoId,
-                travado: travado || model.listaDesatualizada,
-                onEdit: () => onEdit(registro),
-                onDelete: () => onDelete(registro),
+            for (final (g, grupo) in [
+              // Só o que foi marcado neste atendimento pode mudar.
+              (
+                titulo: 'Suas marcas, pode editar',
+                minhas: true,
+                itens: [
+                  for (final r in registros)
+                    if (r.atendimentoId == atendimentoId) r,
+                ],
               ),
+              (
+                titulo: 'De outros atendimentos, só leitura',
+                minhas: false,
+                itens: [
+                  for (final r in registros)
+                    if (r.atendimentoId != atendimentoId) r,
+                ],
+              ),
+            ].where((grupo) => grupo.itens.isNotEmpty).indexed) ...[
+              if (g > 0) const Divider(height: AppSpacing.xl),
+              if (atendimentoId != null) ...[
+                Text(grupo.titulo, style: text.labelMedium),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              for (final (i, registro) in grupo.itens.indexed) ...[
+                if (i > 0) const Divider(height: AppSpacing.xl),
+                _Registro(
+                  registro: registro,
+                  model: model,
+                  podeAlterar: grupo.minhas,
+                  travado: travado || model.listaDesatualizada,
+                  onEdit: () => onEdit(registro),
+                  onDelete: () => onDelete(registro),
+                ),
+              ],
             ],
           if (dente != null && atendimentoId != null) ...[
             const SizedBox(height: AppSpacing.lg),
@@ -150,14 +184,18 @@ class _Registro extends StatelessWidget {
     required this.model,
     required this.podeAlterar,
     required this.travado,
-    required this.onEdit,
-    required this.onDelete,
+    this.onEdit,
+    this.onDelete,
+    this.daFicha = false,
   });
 
   final OdontogramaRegistroModel registro;
   final OdontogramaViewModel model;
   final bool podeAlterar, travado;
-  final VoidCallback onEdit, onDelete;
+  final VoidCallback? onEdit, onDelete;
+
+  /// Marca da ficha que está sendo revisada.
+  final bool daFicha;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +224,13 @@ class _Registro extends StatelessWidget {
               if (observacao.isNotEmpty)
                 Text(observacao, style: text.bodyMedium),
               if (data != null) Text(formatarDataHora(data), style: secundario),
-              Text('Atendimento ${registro.atendimentoId}', style: secundario),
+              Text(
+                [
+                  'Atendimento ${registro.atendimentoId}',
+                  if (daFicha) 'Desta ficha' else ?registro.situacao?.label,
+                ].join(' · '),
+                style: secundario,
+              ),
             ],
           ),
         ),

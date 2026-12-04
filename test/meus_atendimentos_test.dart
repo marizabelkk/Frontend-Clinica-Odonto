@@ -125,8 +125,9 @@ void main() {
     expect(menus('Rita'), ['Visualizar ficha', 'Excluir rascunho']);
     expect(acao('Ana'), 'Visualizar ficha');
     expect(menus('Ana'), ['Cancelar envio']);
-    expect(acao('Caio'), 'Editar ficha');
-    expect(menus('Caio'), ['Visualizar ficha']);
+    expect(acao('Caio'), isNull);
+    expect(menus('Caio'), ['Visualizar ficha', 'Abrir prontuário']);
+    expect(naTela(find.text('Corrigir ficha')), findsOneWidget);
     expect(acao('Paula'), 'Visualizar ficha');
     expect(menus('Paula'), isEmpty);
     expect(acao('Saulo'), isNull);
@@ -206,15 +207,15 @@ void main() {
     expect(api.chamadas.where((c) => c.contains('fichas/')), isEmpty);
   });
 
-  testWidgets('editar e visualizar; só editar recarrega', (tester) async {
+  testWidgets('corrigir e visualizar; só recarrega se mudou', (tester) async {
     final api = _Api();
     await abrir(tester, api, 390);
     FormularioSemiologiaView form() =>
         tester.widget(find.byType(FormularioSemiologiaView));
-    Future<void> voltar() async {
+    Future<void> voltar(bool? mudou) async {
       Navigator.of(
         tester.element(find.byType(FormularioSemiologiaView)),
-      ).pop(true);
+      ).pop(mudou);
       await tester.pumpAndSettle();
     }
 
@@ -222,20 +223,24 @@ void main() {
     await acaoDoMenu(tester, 'Caio', 'Visualizar ficha');
     expect(form().readOnly, isTrue);
     expect(form().teacherComment, 'Refazer o exame');
-    await voltar();
+    await voltar(null);
     expect(api.listas, antes);
 
     await tocar(
       tester,
-      find.descendant(
-        of: linha('Caio'),
-        matching: find.byTooltip('Editar ficha'),
-      ),
+      find.descendant(of: linha('Caio'), matching: find.text('Corrigir ficha')),
     );
     expect(form().readOnly, isFalse);
     expect(form().atendimentoId, 3);
-    await voltar();
+    await voltar(true);
     expect(api.listas, antes + 1);
+
+    // tocar na linha também abre a correção
+    await tocar(tester, naTela(find.text('Caio')));
+    expect(form().readOnly, isFalse);
+    await voltar(null);
+    await acaoDoMenu(tester, 'Caio', 'Abrir prontuário');
+    expect(find.byType(ProntuarioView), findsOneWidget);
   });
 
   testWidgets('toque duplo abre a ficha uma vez só', (tester) async {

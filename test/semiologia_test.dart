@@ -74,6 +74,8 @@ void main() {
     double largura = 390,
     String status = 'RASCUNHO',
     bool leitura = false,
+    int dono = 4,
+    int? destino,
     bool esperar = true,
   }) async {
     final retornos = <bool?>[];
@@ -91,7 +93,11 @@ void main() {
                   'atendimento_id': 50,
                   'status': status,
                   'versao': 1,
-                  'semiologia': {'queixa_principal': 'Dor'},
+                  'aluno': {'id': dono},
+                  'semiologia': {
+                    'queixa_principal': 'Dor',
+                    'especialidade_encaminhamento_id': destino,
+                  },
                 }),
                 readOnly: leitura,
                 teacherComment: status == 'CORRECAO_SOLICITADA'
@@ -160,11 +166,19 @@ void main() {
           expect(card.center.dx, moreOrLessEquals(area.center.dx, epsilon: 1));
         }
         expect(
-          botao('Revisar e enviar'),
+          botao('Revisar e reenviar'),
+          aluno ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.textContaining('Corrigir ficha', findRichText: true),
           aluno ? findsOneWidget : findsNothing,
         );
         if (!aluno) return;
-        await tocar(tester, botao('Revisar e enviar'));
+        // o pedido do professor continua visível no fim da ficha
+        await tester.ensureVisible(campo('Observações gerais'));
+        await tester.pumpAndSettle();
+        expect(find.text('Refazer o exame').hitTestable(), findsOneWidget);
+        await tocar(tester, botao('Revisar e reenviar'));
         expect(resumo, findsOneWidget);
         await conferir();
       });
@@ -184,7 +198,11 @@ void main() {
       await abrir(tester, _Api(), status: status, leitura: leitura);
       final quando = edita ? findsOneWidget : findsNothing;
       expect(botao('Salvar rascunho'), quando);
-      expect(botao('Revisar e enviar'), quando);
+      final corrige = status == 'CORRECAO_SOLICITADA';
+      expect(
+        botao(corrige ? 'Revisar e reenviar' : 'Revisar e enviar'),
+        quando,
+      );
       expect(find.text('Dor'), findsOneWidget);
       if (edita) return;
       expect(find.byType(TextField), findsNothing);
@@ -274,22 +292,107 @@ void main() {
     testWidgets('$status: revisar, erro, enviar uma vez', (tester) async {
       final api = _Api()..falhar.add(_enviar);
       final retornos = await abrir(tester, api, status: status);
-      await tocar(tester, botao('Revisar e enviar'));
+      final corrige = status == 'CORRECAO_SOLICITADA';
+      final enviar = corrige
+          ? 'Reenviar para aprovação'
+          : 'Enviar para aprovação';
+      await tocar(
+        tester,
+        botao(corrige ? 'Revisar e reenviar' : 'Revisar e enviar'),
+      );
       expect(api.total('PATCH fichas/60'), 1);
       expect(find.text('Temperatura: 36.5 °C'), findsOneWidget);
       expect(find.text('Dente 11, Vestibular: Cárie'), findsOneWidget);
-      await tocar(tester, botao('Enviar para aprovação'));
+      await tocar(tester, botao(enviar));
       expect(resumo, findsOneWidget);
       expect(find.text('Não foi possível enviar a ficha'), findsOneWidget);
       api.falhar.clear();
-      await tester.tap(botao('Enviar para aprovação'));
-      await tester.tap(botao('Enviar para aprovação'));
+      await tester.tap(botao(enviar));
+      await tester.tap(botao(enviar));
       await tester.pumpAndSettle();
       expect(api.total(_enviar), 2); // o erro e um envio
       expect(form, findsNothing);
       expect(retornos, [true]);
     });
   }
+
+  for (final (dono, perfil, pode) in [
+    (4, 'ALUNO', true),
+    (9, 'ALUNO', false),
+    (4, 'PROFESSOR', false),
+  ]) {
+    testWidgets('devolvida só leitura: $perfil, dono $dono, corrige: $pode', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        _Api(perfil),
+        status: 'CORRECAO_SOLICITADA',
+        leitura: true,
+        dono: dono,
+      );
+      expect(find.byType(TextField), findsNothing);
+      expect(botao('Corrigir ficha'), pode ? findsOneWidget : findsNothing);
+      if (!pode) return;
+      await tocar(tester, botao('Corrigir ficha'));
+      expect(tester.takeException(), isNull);
+      expect(botao('Revisar e reenviar'), findsOneWidget);
+      expect(find.text('Refazer o exame'), findsOneWidget);
+      await digitar(tester, 'Diagnóstico', 'Cárie');
+      await voltar(tester);
+      expect(find.text('Sair sem salvar?'), findsOneWidget);
+    });
+  }
+
+  testWidgets('vitais em branco: confirma, desiste e depois apaga', (
+    tester,
+  ) async {
+    final api = _Api();
+    await abrir(tester, api, status: 'CORRECAO_SOLICITADA');
+    await digitar(tester, 'Temperatura (°C)', '');
+    await tocar(tester, botao('Salvar rascunho'));
+    expect(find.text('Apagar os sinais vitais?'), findsOneWidget);
+    await tocar(tester, find.text('Cancelar'));
+    expect(valor(tester, 'Temperatura (°C)'), '36.5');
+    expect(api.total(_apagarVital) + api.total('PATCH fichas/60'), 0);
+
+    api.falhar.add(_apagarVital);
+    await digitar(tester, 'Temperatura (°C)', '');
+    await tocar(tester, botao('Salvar rascunho'));
+    await tocar(tester, find.text('Apagar'));
+    expect(find.text('Não foi possível salvar a ficha'), findsOneWidget);
+    expect(api.total('PATCH fichas/60'), 0);
+
+    api.falhar.clear();
+    await tocar(tester, botao('Salvar rascunho'));
+    await tocar(tester, find.text('Apagar'));
+    expect(api.total(_apagarVital), 2);
+    expect(api.total(_postVitais), 0);
+    expect(find.text('Rascunho salvo.'), findsOneWidget);
+    // já apagado: não pergunta de novo
+    await tocar(tester, botao('Salvar rascunho'));
+    expect(find.text('Apagar os sinais vitais?'), findsNothing);
+    expect(api.total('PATCH fichas/60'), 2);
+
+    // um valor novo depois de apagar é gravado
+    await digitar(tester, 'Peso (kg)', '70');
+    await tocar(tester, botao('Salvar rascunho'));
+    expect(api.corpos[_postVitais], {'peso': 70});
+  });
+
+  testWidgets('retirar a especialidade envia vazio', (tester) async {
+    final api = _Api();
+    await abrir(tester, api, destino: 1);
+    final lista = find.byType(DropdownButtonFormField<int?>);
+    await tocar(tester, lista);
+    await tester.tap(find.text('Não informada').last);
+    await tester.pumpAndSettle();
+    await tocar(tester, botao('Salvar rascunho'));
+    expect(
+      api.corpos['PATCH fichas/60'],
+      containsPair('especialidade_encaminhamento_id', null),
+    );
+  });
 
   testWidgets('durante o envio o resumo não fecha', (tester) async {
     final api = _Api();
@@ -448,6 +551,7 @@ const _getVitais = 'GET atendimentos/50/sinais-vitais';
 const _postVitais = 'POST atendimentos/50/sinais-vitais';
 const _enviar = 'PATCH fichas/60/submeter';
 
+const _apagarVital = 'DELETE atendimentos/50/sinais-vitais/1';
 const _paciente = {
   'id': 11,
   'prontuario_id': 111,
@@ -507,6 +611,7 @@ class _Api implements HttpClientAdapter {
           {'id': 1, 'temperatura': 36.5},
         ],
       ),
+      _apagarVital => (204, null),
       _postVitais => (201, <String, Object?>{}),
       'PATCH fichas/60' => (200, <String, Object?>{}),
       _enviar => (200, {'status': 'AGUARDANDO_APROVACAO'}),
@@ -519,6 +624,14 @@ class _Api implements HttpClientAdapter {
               'atendimento_id': 50,
               'numero_dente': 11,
               'face': 'VESTIBULAR',
+              'condicao_id': 2,
+            },
+            // de outro atendimento: fora do resumo desta ficha
+            {
+              'id': 2,
+              'atendimento_id': 40,
+              'numero_dente': 12,
+              'face': 'MESIAL',
               'condicao_id': 2,
             },
           ],

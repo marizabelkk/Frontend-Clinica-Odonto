@@ -182,6 +182,16 @@ class AtendimentoViewModel extends SessaoViewModel {
     }
   }
 
+  /// Devolve a mensagem de erro, ou null se apagou.
+  Future<String?> clearVitalSigns(int attendanceId) async {
+    try {
+      await atendimentoRepository.clearVitalSigns(attendanceId);
+      return null;
+    } catch (error) {
+      return AtendimentoRepository.userMessageFor(error);
+    }
+  }
+
   void clearError() {
     _errorMessage = null;
     notifyListeners();

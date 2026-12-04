@@ -42,12 +42,42 @@ class OdontogramaViewModel extends SessaoViewModel {
       _registros.where((r) => r.numeroDente == _selectedTooth).toList()
         ..sort((a, b) => b.id.compareTo(a.id));
 
-  Map<int, List<OdontogramaRegistroModel>> get registrosPorDente {
+  Map<int, List<OdontogramaRegistroModel>> get registrosPorDente =>
+      agrupar(_registros);
+
+  static Map<int, List<OdontogramaRegistroModel>> agrupar(
+    Iterable<OdontogramaRegistroModel> registros,
+  ) {
     final map = <int, List<OdontogramaRegistroModel>>{};
-    for (final registro in _registros) {
+    for (final registro in registros) {
       map.putIfAbsent(registro.numeroDente, () => []).add(registro);
     }
     return map;
+  }
+
+  List<OdontogramaRegistroModel> doAtendimento(int atendimentoId) => [
+    for (final r in _registros)
+      if (r.atendimentoId == atendimentoId) r,
+  ];
+
+  /// Marcas aprovadas antes de [registro], no mesmo dente e na mesma face:
+  /// só as do atendimento mais recente.
+  List<OdontogramaRegistroModel> aprovadasAntes(
+    OdontogramaRegistroModel registro,
+  ) {
+    final antes = [
+      for (final r in _registros)
+        if (r.id < registro.id &&
+            r.atendimentoId != registro.atendimentoId &&
+            r.situacao == SituacaoMarca.aprovada &&
+            r.numeroDente == registro.numeroDente &&
+            r.face == registro.face)
+          r,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+    return [
+      for (final r in antes)
+        if (r.atendimentoId == antes.last.atendimentoId) r,
+    ];
   }
 
   String condicaoNome(int condicaoId) {

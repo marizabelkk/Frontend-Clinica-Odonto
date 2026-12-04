@@ -146,7 +146,7 @@ class SecoesSemiologia extends StatelessWidget {
           prontuarioId == null
               ? 'Odontograma indisponível para este paciente.'
               : editavel
-              ? 'Marque no odontograma as condições de cada dente (cárie, fratura, restauração...).'
+              ? 'Marque no odontograma as condições de cada dente (cárie, fratura, restauração...). Você pode editar as suas marcas; as de outros atendimentos são só leitura.'
               : 'Consulte no odontograma as condições de cada dente.',
         ),
         if (prontuarioId != null)

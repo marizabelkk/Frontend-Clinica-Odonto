@@ -20,6 +20,7 @@ import '../../../view_models/semiologia_view_model.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../revisao_ficha_aluno_view.dart';
 import '../widgets/aviso_reabertura.dart';
+import '../widgets/botao_corrigir.dart';
 import '../widgets/cartao_historico_ficha.dart';
 import '../widgets/cartao_paciente_ficha.dart';
 import 'campos_semiologia.dart';
@@ -83,10 +84,22 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
   /// "Rascunho salvo." fica na barra: um aviso flutuante cobriria os botões.
   bool _mostrarSalvo = false;
 
+  /// Aberta só para ler, até o aluno tocar em "Corrigir ficha".
+  late bool _soLeitura = widget.readOnly;
+
+  bool get _devolvida => widget.ficha.status == StatusFicha.correcaoSolicitada;
+
   bool get _podeEditar =>
-      !widget.readOnly &&
+      !_soLeitura &&
       (widget.ficha.status == StatusFicha.rascunho ||
           widget.ficha.status == StatusFicha.correcaoSolicitada);
+
+  bool _podeCorrigir(UsuarioModel? usuario) =>
+      _soLeitura &&
+      _devolvida &&
+      usuario != null &&
+      usuario.perfil == PerfilUsuario.aluno &&
+      usuario.id == widget.ficha.alunoId;
 
   /// O histórico é do aluno dono, do professor e da Coordenação.
   bool _veHistorico(UsuarioModel? usuario) =>
@@ -148,6 +161,46 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
   // Salvar e enviar
   // -------------------------------------------------------------------------
 
+  bool get _temVitaisSalvos =>
+      _salvo.entries.any((e) => e.key.startsWith('vital.') && e.value != '');
+
+  /// Deixou tudo em branco: confirma e apaga o que estava salvo.
+  Future<bool> _zerarVitais() async {
+    final confirmou = await showAppConfirm(
+      context,
+      title: 'Apagar os sinais vitais?',
+      message:
+          'Todos os campos estão em branco. Os sinais vitais salvos neste '
+          'atendimento serão apagados.',
+      confirmLabel: 'Apagar',
+    );
+    if (!mounted) return false;
+    if (!confirmou) {
+      // Volta ao que está salvo, para não ficar preso na pergunta.
+      setState(() {
+        for (final campo in _campos.vitais.entries) {
+          campo.value.text = '${_salvo['vital.${campo.key}'] ?? ''}';
+        }
+        _vitaisEditados.clear();
+        _vitaisSalvos = true;
+      });
+      return false;
+    }
+    final erro = await context.read<AtendimentoViewModel>().clearVitalSigns(
+      widget.atendimentoId,
+    );
+    if (!mounted) return false;
+    if (erro != null) {
+      setState(() => _erro = erro);
+      return false;
+    }
+    for (final key in _campos.vitais.keys) {
+      _salvo['vital.$key'] = '';
+    }
+    _vitaisEditados.clear();
+    return true;
+  }
+
   Future<bool> _salvar() async {
     // Um valor inválido não pode ficar escondido em uma seção fechada.
     if (!_campos.vitaisValidos) {
@@ -159,6 +212,13 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
     }
     _formKey.currentState!.validate();
     await _cargaVitais;
+    if (!mounted) return false;
+    if (!_vitaisSalvos &&
+        _temVitaisSalvos &&
+        _campos.sinaisVitais().toJson().isEmpty &&
+        !await _zerarVitais()) {
+      return false;
+    }
     if (!mounted) return false;
     final atendimento = context.read<AtendimentoViewModel>();
     final semiologia = context.read<SemiologiaViewModel>();
@@ -252,7 +312,12 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
       ),
     );
     if (enviou != true || !mounted) return;
-    showAppSnackBar(context, 'Ficha enviada para aprovação.');
+    showAppSnackBar(
+      context,
+      _devolvida
+          ? 'Ficha reenviada para aprovação.'
+          : 'Ficha enviada para aprovação.',
+    );
     Navigator.of(context).pop(true);
   }
 
@@ -297,14 +362,15 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
         preenchido: false,
       );
     }
+    final registros = model.doAtendimento(widget.atendimentoId);
     return (
-      resumo: model.registros.isEmpty
-          ? 'Nenhuma condição registrada no odontograma.'
+      resumo: registros.isEmpty
+          ? 'Nenhuma condição registrada neste atendimento.'
           : [
-              for (final r in model.registros)
+              for (final r in registros)
                 'Dente ${r.numeroDente}, ${r.face.label}: ${model.condicaoNome(r.condicaoId)}',
             ].join(' · '),
-      preenchido: model.registros.isNotEmpty,
+      preenchido: registros.isNotEmpty,
     );
   }
 
@@ -384,11 +450,19 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
   @override
   Widget build(BuildContext context) {
     final expanded = context.isExpanded;
-    final titulo = _podeEditar ? 'Ficha de Semiologia' : 'Visualizar ficha';
-    final veHistorico = _veHistorico(
-      context.watch<AutenticacaoViewModel>().usuario,
-    );
+    final corrigindo = _podeEditar && _devolvida;
+    final titulo = corrigindo
+        ? 'Corrigir ficha'
+        : _podeEditar
+        ? 'Ficha de Semiologia'
+        : 'Visualizar ficha';
+    final usuario = context.watch<AutenticacaoViewModel>().usuario;
+    final veHistorico = _veHistorico(usuario);
     final observacao = widget.teacherComment?.trim() ?? '';
+    final pedido = AppNotice(
+      title: tituloObservacao(widget.ficha.ultimaDecisao),
+      message: observacao,
+    );
     return PopScope<bool>(
       canPop: !_podeEditar,
       onPopInvokedWithResult: (saiu, _) {
@@ -415,6 +489,25 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
             top: false,
             child: Column(
               children: [
+                // Na correção, o pedido do professor não rola com a ficha.
+                if (corrigindo && observacao.isNotEmpty)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * .22,
+                    ),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      child: AppPageBody(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: expanded
+                              ? AppSpacing.pageExpanded
+                              : AppSpacing.pageCompact,
+                          vertical: AppSpacing.sm,
+                        ),
+                        child: pedido,
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: Form(
                     key: _formKey,
@@ -433,14 +526,9 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                               const SizedBox(height: AppSpacing.lg),
                               AvisoReabertura(r),
                             ],
-                            if (observacao.isNotEmpty) ...[
+                            if (!corrigindo && observacao.isNotEmpty) ...[
                               const SizedBox(height: AppSpacing.lg),
-                              AppNotice(
-                                title: tituloObservacao(
-                                  widget.ficha.ultimaDecisao,
-                                ),
-                                message: observacao,
-                              ),
+                              pedido,
                             ],
                             const SizedBox(height: AppSpacing.sm),
                             Align(
@@ -492,8 +580,17 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                     erro: _erro,
                     mostrarSalvo: _mostrarSalvo,
                     ocupado: _ocupado,
+                    corrigindo: corrigindo,
                     onSalvar: () => _executar(_salvarRascunho),
                     onRevisar: () => _executar(_revisar),
+                  )
+                else if (_podeCorrigir(usuario))
+                  AppActionBar(
+                    children: [
+                      BotaoCorrigir(
+                        onPressed: () => setState(() => _soLeitura = false),
+                      ),
+                    ],
                   ),
               ],
             ),

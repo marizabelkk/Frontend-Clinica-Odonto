@@ -47,6 +47,26 @@ class CondicaoOdontologicaModel {
       );
 }
 
+/// Situação do atendimento em que a marca foi feita.
+enum SituacaoMarca {
+  rascunho('RASCUNHO', 'Rascunho'),
+  emRevisao('EM_REVISAO', 'Ainda em revisão'),
+  aprovada('APROVADA', 'Já aprovada');
+
+  const SituacaoMarca(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  /// Null quando a API não informa.
+  static SituacaoMarca? tentar(Object? value) {
+    for (final situacao in values) {
+      if (situacao.apiValue == value) return situacao;
+    }
+    return null;
+  }
+}
+
 /// Uma condição registrada em um dente/face durante um atendimento.
 class OdontogramaRegistroModel {
   const OdontogramaRegistroModel({
@@ -57,6 +77,7 @@ class OdontogramaRegistroModel {
     required this.condicaoId,
     this.observacao,
     this.registradoEm,
+    this.situacao,
   });
 
   final int id;
@@ -66,6 +87,7 @@ class OdontogramaRegistroModel {
   final int condicaoId;
   final String? observacao;
   final DateTime? registradoEm;
+  final SituacaoMarca? situacao;
 
   factory OdontogramaRegistroModel.fromJson(Map<String, dynamic> json) =>
       OdontogramaRegistroModel(
@@ -76,6 +98,7 @@ class OdontogramaRegistroModel {
         condicaoId: json['condicao_id'] as int,
         observacao: json['observacao'] as String?,
         registradoEm: parseApiDate(json['registrado_em']),
+        situacao: SituacaoMarca.tentar(json['situacao']),
       );
 }
 

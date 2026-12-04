@@ -40,12 +40,13 @@ class _TabelaAtendimentos extends StatelessWidget {
     required this.itens,
     required this.onAbrir,
     required this.acao,
+    required this.corrigir,
     required this.menu,
   });
 
   final List<MeuAtendimentoModel> itens;
   final ValueChanged<MeuAtendimentoModel> onAbrir;
-  final Widget? Function(MeuAtendimentoModel item) acao;
+  final Widget? Function(MeuAtendimentoModel item) acao, corrigir;
   final List<AppMenuAction> Function(MeuAtendimentoModel item) menu;
 
   @override
@@ -89,13 +90,19 @@ class _TabelaAtendimentos extends StatelessWidget {
       ),
       AppDataColumn(
         label: 'Ações',
-        flex: 3,
+        flex: 4,
         alignEnd: true,
         cell: (_, item) {
           final acoes = menu(item);
           return Row(
             mainAxisSize: MainAxisSize.min,
-            children: [?acao(item), if (acoes.isNotEmpty) AppMoreMenu(acoes)],
+            children: [
+              if (corrigir(item) case final botao?)
+                Flexible(child: botao)
+              else
+                ?acao(item),
+              if (acoes.isNotEmpty) AppMoreMenu(acoes),
+            ],
           );
         },
       ),
@@ -116,6 +123,7 @@ class _TabelaAtendimentos extends StatelessWidget {
             ].join('\n'),
             status: status,
             action: acao(item),
+            textAction: corrigir(item),
             menu: menu(item),
             onTap: () => onAbrir(item),
           ),

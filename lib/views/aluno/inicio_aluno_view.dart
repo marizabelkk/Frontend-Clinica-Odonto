@@ -14,6 +14,7 @@ import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/atendimento_view_model.dart';
 import '../../view_models/semiologia_view_model.dart';
 import '../atendimentos/semiologia/formulario_semiologia_view.dart';
+import '../atendimentos/widgets/botao_corrigir.dart';
 import '../pacientes/cadastrar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
@@ -118,6 +119,16 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
     );
   }
 
+  /// Ficha devolvida abre direto na correção.
+  void _abrir(MeuAtendimentoModel item) =>
+      item.status == StatusFicha.correcaoSolicitada &&
+          item.atendimento.fichaId != null &&
+          item.paciente != null
+      ? _editFromHome(item)
+      : _openPatientRecord(item);
+
+  bool _abrindoFicha = false;
+
   Future<void> _editFromHome(MeuAtendimentoModel item) async {
     final fichaId = item.atendimento.fichaId;
     final patient = item.paciente;
@@ -129,7 +140,11 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
       );
       return;
     }
+    // Um segundo toque abriria a ficha duas vezes.
+    if (_abrindoFicha) return;
+    _abrindoFicha = true;
     final ficha = await context.read<SemiologiaViewModel>().loadFicha(fichaId);
+    _abrindoFicha = false;
     if (!mounted) return;
     if (ficha == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -345,9 +360,13 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
   static String _nome(MeuAtendimentoModel item) =>
       item.paciente?.nomeCompleto ?? 'Atendimento #${item.atendimento.id}';
 
+  Widget? _corrigir(MeuAtendimentoModel item) =>
+      item.status == StatusFicha.correcaoSolicitada
+      ? BotaoCorrigir(onPressed: () => _editFromHome(item))
+      : null;
+
   Widget? _editar(MeuAtendimentoModel item) =>
-      item.status == StatusFicha.rascunho ||
-          item.status == StatusFicha.correcaoSolicitada
+      item.status == StatusFicha.rascunho
       ? IconButton(
           tooltip: 'Editar ficha',
           onPressed: () => _editFromHome(item),
@@ -360,7 +379,7 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
         items: itens,
         minTableWidth: 720,
         embedded: true,
-        onRowTap: _openPatientRecord,
+        onRowTap: _abrir,
         columns: [
           AppDataColumn(
             label: 'Paciente',
@@ -387,9 +406,10 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
           ),
           AppDataColumn(
             label: 'Ação',
-            flex: 2,
+            flex: 3,
             alignEnd: true,
-            cell: (_, item) => _editar(item) ?? const SizedBox.shrink(),
+            cell: (_, item) =>
+                _corrigir(item) ?? _editar(item) ?? const SizedBox.shrink(),
           ),
         ],
         listItemBuilder: (_, item) => AppListItem(
@@ -401,7 +421,8 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
           ].join('\n'),
           status: status,
           action: _editar(item),
-          onTap: () => _openPatientRecord(item),
+          textAction: _corrigir(item),
+          onTap: () => _abrir(item),
         ),
       );
 }

@@ -150,7 +150,7 @@ void main() {
     });
   }
 
-  testWidgets('até 5 por aba; o lápis só em rascunho e correção', (
+  testWidgets('até 5 por aba; lápis no rascunho, texto na correção', (
     tester,
   ) async {
     await entrar(tester, _Api(), 1440);
@@ -162,12 +162,16 @@ void main() {
     for (final (nome, linhas, lapis) in [
       ('Rascunho', 5, 5),
       ('Aguardando aprovação', 1, 0),
-      ('Correção solicitada', 1, 1),
+      ('Correção solicitada', 1, 0),
       ('Aprovadas', 1, 0),
     ]) {
       await tocar(tester, aba(nome));
       expect(find.byType(AppNameCell), findsNWidgets(linhas), reason: nome);
       expect(find.byTooltip('Editar ficha'), findsNWidgets(lapis));
+      expect(
+        find.text('Corrigir ficha'),
+        nome == 'Correção solicitada' ? findsOneWidget : findsNothing,
+      );
     }
     // o número leva à aba
     await tocar(tester, find.widgetWithText(AppKpiCard, 'Rascunhos'));
@@ -185,18 +189,23 @@ void main() {
     });
   }
 
-  testWidgets('o lápis abre a ficha com o comentário do professor', (
-    tester,
-  ) async {
-    await entrar(tester, _Api(), 390);
-    await tocar(tester, aba('Correção solicitada'));
-    await tocar(tester, find.byTooltip('Editar ficha'));
-    final tela = tester.widget<FormularioSemiologiaView>(
-      find.byType(FormularioSemiologiaView),
-    );
-    expect(tela.teacherComment, 'Rever o diagnóstico');
-    expect(tela.ficha.id, 109);
-  });
+  for (final alvo in ['Corrigir ficha', 'Maria Oliveira']) {
+    for (final largura in [390.0, 1440.0]) {
+      testWidgets('devolvida: tocar em "$alvo" abre a correção em $largura', (
+        tester,
+      ) async {
+        await entrar(tester, _Api(), largura);
+        await tocar(tester, aba('Correção solicitada'));
+        await tocar(tester, find.text(alvo));
+        final tela = tester.widget<FormularioSemiologiaView>(
+          find.byType(FormularioSemiologiaView),
+        );
+        expect(tela.teacherComment, 'Rever o diagnóstico');
+        expect(tela.ficha.id, 109);
+        expect(tela.readOnly, isFalse);
+      });
+    }
+  }
 
   testWidgets('avisa quando falta o paciente ou a ficha', (tester) async {
     final api = _Api()

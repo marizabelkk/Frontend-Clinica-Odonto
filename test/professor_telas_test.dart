@@ -256,6 +256,114 @@ void main() {
     });
   }
 
+  for (final largura in [360.0, 1440.0]) {
+    testWidgets('odontograma da ficha na revisão em $largura', (tester) async {
+      final semantica = tester.ensureSemantics();
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final ficha = api['ficha'] as Map<String, dynamic>;
+      final atual = ficha['atendimento_id'];
+      Map<String, Object?> marca(
+        int id,
+        Object? atendimento,
+        int dente,
+        int condicao,
+        String em,
+        String situacao,
+      ) => {
+        'id': id,
+        'atendimento_id': atendimento,
+        'numero_dente': dente,
+        'face': 'OCLUSAL',
+        'condicao_id': condicao,
+        'observacao': id == 4 ? 'Resina' : null,
+        'registrado_em': em,
+        'situacao': situacao,
+      };
+      final adapter = _FakeApi(api)
+        ..marcas = [
+          marca(1, 90, 16, 1, '2026-10-01T10:00:00', 'APROVADA'),
+          marca(2, 91, 17, 1, '2026-10-02T10:00:00', 'EM_REVISAO'),
+          marca(3, atual, 26, 1, '2026-12-01T10:00:00', 'EM_REVISAO'),
+          marca(4, atual, 16, 2, '2026-12-02T10:00:00', 'EM_REVISAO'),
+        ];
+      Future<void> tocar(Finder alvo) async {
+        await tester.ensureVisible(alvo);
+        await tester.pumpAndSettle();
+        await tester.tap(alvo);
+        await tester.pumpAndSettle();
+      }
+
+      await entrar(tester, adapter);
+      await tocar(find.text('Revisar').first);
+      tester.view.physicalSize = Size(largura, 900);
+      await tester.pumpAndSettle();
+      await tocar(find.widgetWithText(Tab, 'Odontograma'));
+      final tema = tester
+          .element(find.text('Nesta ficha'))
+          .read<TemaViewModel>();
+      for (var i = 0; i < 2; i++) {
+        expect(tester.takeException(), isNull);
+        tema.toggle();
+        await tester.pumpAndSettle();
+      }
+      // a correção foi pedida em 01/12 às 22:56
+      expect(find.text('Dente 26, oclusal: Cárie'), findsOneWidget);
+      expect(find.text('Nova nesta ficha'), findsOneWidget);
+      expect(find.text('Nova após a correção'), findsOneWidget);
+      expect(
+        find.text('Dente 16, oclusal. Antes: cárie. Agora: restauração.'),
+        findsOneWidget,
+      );
+      expect(find.text('Observação: Resina'), findsOneWidget);
+      expect(find.textContaining('Dente 17'), findsNothing);
+
+      Finder rotulo(String texto) => find.bySemanticsLabel(texto);
+      expect(
+        rotulo('Dente 16, 2 condições, com marca desta ficha'),
+        findsOneWidget,
+      );
+      expect(rotulo('Dente 17, 1 condição'), findsOneWidget);
+      expect(find.byIcon(Icons.star), findsNWidgets(3)); // 2 dentes e legenda
+      await tocar(find.text('Só esta ficha'));
+      expect(rotulo('Dente 16, 1 condição'), findsOneWidget);
+      expect(rotulo('Dente 17, sem condições'), findsOneWidget);
+      expect(find.byIcon(Icons.star), findsNothing);
+      await tocar(find.text('Só aprovado'));
+      expect(rotulo('Dente 16, 1 condição'), findsOneWidget);
+      expect(rotulo('Dente 26, sem condições'), findsOneWidget);
+      await tocar(find.byKey(const Key('dente-16')));
+      expect(find.text('Atendimento 90 · Já aprovada'), findsOneWidget);
+      await tocar(find.text('Destacar esta ficha'));
+      expect(find.text('Atendimento $atual · Desta ficha'), findsOneWidget);
+      expect(find.byTooltip('Editar condição'), findsNothing);
+      expect(tester.takeException(), isNull);
+      semantica.dispose();
+    });
+  }
+
+  testWidgets('odontograma da ficha: erro, tentar de novo e sem marcas', (
+    tester,
+  ) async {
+    final adapter = _FakeApi(api);
+    await entrar(tester, adapter);
+    await tester.tap(find.text('Revisar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Odontograma'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Não foi possível carregar o odontograma'),
+      findsOneWidget,
+    );
+    adapter.marcas = [];
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Esta ficha não tem marcas no odontograma.'),
+      findsOneWidget,
+    );
+  });
+
   for (final (perfil, largura) in [
     ('PROFESSOR', 1440.0),
     ('PROFESSOR', 390.0),
@@ -711,6 +819,9 @@ class _FakeApi implements HttpClientAdapter {
   bool fichaFalha = false, reabrirConflita = false;
   String perfil = 'PROFESSOR';
   List<Object?>? pendentes;
+
+  /// Sem marcas definidas, o odontograma falha.
+  List<Object?>? marcas;
   final List<String?> statusPedidos = [];
   final List<String> pedidos = [];
   final Map<String, Object?> corpos = {};
@@ -759,6 +870,18 @@ class _FakeApi implements HttpClientAdapter {
       };
     } else if (chave == 'GET fichas/${ficha['id']}') {
       corpo = ficha;
+    } else if (marcas != null && chave.endsWith('/odontograma')) {
+      corpo = {'registros': marcas};
+    } else if (chave == 'GET condicoes-odontologicas') {
+      corpo = [
+        {'id': 1, 'codigo': 'CARIE', 'nome': 'Cárie', 'ativo': true},
+        {
+          'id': 2,
+          'codigo': 'RESTAURACAO',
+          'nome': 'Restauração',
+          'ativo': true,
+        },
+      ];
     } else if (chave == 'GET usuarios') {
       corpo = <Object>[];
     } else if (chave.endsWith('/reabrir')) {

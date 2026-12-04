@@ -351,7 +351,7 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
         ),
         const SizedBox(height: AppSpacing.lg),
         switch (_tabs.index) {
-          1 => _OdontogramaCard(info: info),
+          1 => _OdontogramaAba(info: info, details: details),
           2 => _HistoricoCard(details: details),
           _ => _SecoesFicha(
             secoes: info.sections(details?.sinaisVitais),

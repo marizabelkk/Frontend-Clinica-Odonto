@@ -67,6 +67,8 @@ class _RevisaoFichaAlunoViewState extends State<RevisaoFichaAlunoView> {
 
   @override
   Widget build(BuildContext context) {
+    final corrigindo = widget.ficha.status == StatusFicha.correcaoSolicitada;
+    final titulo = corrigindo ? 'Revisar e reenviar' : 'Revisar e enviar';
     final expanded = context.isExpanded;
     const padding = EdgeInsets.symmetric(horizontal: AppSpacing.sm);
     // Sair no meio do envio esconderia o resultado.
@@ -74,13 +76,15 @@ class _RevisaoFichaAlunoViewState extends State<RevisaoFichaAlunoView> {
       canPop: !_enviando,
       child: Scaffold(
         appBar: expanded
-            ? const AppTopBar(
-                title: 'Revisar e enviar',
-                parentTitle: 'Ficha de Semiologia',
-                themeButton: BotaoAlternarTema(),
+            ? AppTopBar(
+                title: titulo,
+                parentTitle: corrigindo
+                    ? 'Corrigir ficha'
+                    : 'Ficha de Semiologia',
+                themeButton: const BotaoAlternarTema(),
               )
             : PageHeader(
-                title: 'Revisar e enviar',
+                title: titulo,
                 subtitle: 'Confira o resumo antes de enviar para aprovação.',
                 actions: [
                   if (!context.isCompact)
@@ -132,7 +136,11 @@ class _RevisaoFichaAlunoViewState extends State<RevisaoFichaAlunoView> {
                     style: FilledButton.styleFrom(padding: padding),
                     onPressed: _enviando ? null : _enviar,
                     child: Text(
-                      _enviando ? 'Enviando…' : 'Enviar para aprovação',
+                      _enviando
+                          ? 'Enviando…'
+                          : corrigindo
+                          ? 'Reenviar para aprovação'
+                          : 'Enviar para aprovação',
                       textAlign: TextAlign.center,
                     ),
                   ),

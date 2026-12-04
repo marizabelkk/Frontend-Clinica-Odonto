@@ -78,6 +78,15 @@ class AtendimentoRepository {
     );
   }
 
+  /// Apaga todos os sinais vitais do atendimento.
+  Future<void> clearVitalSigns(int attendanceId) async {
+    final rota = 'atendimentos/$attendanceId/sinais-vitais';
+    final response = await apiClient.dio.get<List<dynamic>>(rota);
+    for (final item in response.data ?? const <dynamic>[]) {
+      await apiClient.dio.delete<void>('$rota/${(item as Map)['id']}');
+    }
+  }
+
   Future<void> deleteAttendance(int attendanceId) async {
     await apiClient.dio.delete<void>('atendimentos/$attendanceId');
   }

@@ -51,7 +51,8 @@ class _LinhaAtendimento extends StatelessWidget {
     final status = item.statusFicha;
     final temFicha = item.fichaId != null;
     final rascunho = status == StatusFicha.rascunho;
-    final editavel = rascunho || status == StatusFicha.correcaoSolicitada;
+    final corrigir =
+        podeGerenciar && temFicha && status == StatusFicha.correcaoSolicitada;
     final linha = AppListItem(
       icon: avaliacao
           ? Icons.assignment_outlined
@@ -66,14 +67,19 @@ class _LinhaAtendimento extends StatelessWidget {
         if (observacao.isEmpty) ?decisao?.resumo,
       ].join('\n'),
       status: status?.visual,
-      action: podeGerenciar && temFicha && editavel
+      action: podeGerenciar && temFicha && rascunho
           ? IconButton(
               tooltip: 'Editar ficha',
               onPressed: () => onAbrir(editar: true),
               icon: const Icon(Icons.edit_outlined, size: 20),
             )
           : null,
+      textAction: corrigir
+          ? BotaoCorrigir(onPressed: () => onAbrir(editar: true))
+          : null,
       menu: [
+        if (corrigir)
+          AppMenuAction('Visualizar ficha', () => onAbrir(editar: false)),
         if (podeGerenciar && status == StatusFicha.aguardandoAprovacao)
           AppMenuAction('Cancelar envio', onCancelarEnvio),
         if (podeGerenciar && (rascunho || !temFicha))
@@ -83,7 +89,7 @@ class _LinhaAtendimento extends StatelessWidget {
             destructive: true,
           ),
       ],
-      onTap: podeVer && temFicha ? () => onAbrir(editar: false) : null,
+      onTap: podeVer && temFicha ? () => onAbrir(editar: corrigir) : null,
     );
     if (observacao.isEmpty) return linha;
     return Column(

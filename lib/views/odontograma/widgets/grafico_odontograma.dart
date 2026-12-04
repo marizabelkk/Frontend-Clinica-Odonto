@@ -18,6 +18,8 @@ class GraficoOdontograma extends StatefulWidget {
     required this.selectedTooth,
     required this.onToothTap,
     required this.corDe,
+    this.realcados = const {},
+    this.textoRealce = '',
     super.key,
   });
 
@@ -25,6 +27,12 @@ class GraficoOdontograma extends StatefulWidget {
   final int? selectedTooth;
   final ValueChanged<int> onToothTap;
   final Color Function(OdontogramaRegistroModel registro) corDe;
+
+  /// Dentes com estrela e contorno tracejado.
+  final Set<int> realcados;
+
+  /// O que o realce quer dizer, para leitores de tela.
+  final String textoRealce;
 
   @override
   State<GraficoOdontograma> createState() => _GraficoOdontogramaState();
@@ -148,6 +156,8 @@ class _GraficoOdontogramaState extends State<GraficoOdontograma> {
       numero: numero,
       lado: _lado,
       selecionado: numero == widget.selectedTooth,
+      reservaEstrela: widget.realcados.isNotEmpty,
+      realce: widget.realcados.contains(numero) ? widget.textoRealce : null,
       marcas: [
         for (final registro in registros)
           (face: registro.face, cor: widget.corDe(registro)),
@@ -162,6 +172,8 @@ class _Dente extends StatelessWidget {
     required this.numero,
     required this.lado,
     required this.selecionado,
+    required this.reservaEstrela,
+    required this.realce,
     required this.marcas,
     required this.onTap,
     super.key,
@@ -170,6 +182,10 @@ class _Dente extends StatelessWidget {
   final int numero;
   final double lado;
   final bool selecionado;
+
+  /// Com estrela em algum dente, todos reservam a mesma altura.
+  final bool reservaEstrela;
+  final String? realce;
   final List<MarcaDente> marcas;
   final VoidCallback onTap;
 
@@ -192,13 +208,20 @@ class _Dente extends StatelessWidget {
           ),
         ),
         // O ponto diz que há condição, sem depender da cor da marca.
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(
-            color: marcas.isEmpty ? null : scheme.onSurface,
-            shape: BoxShape.circle,
-          ),
+        SizedBox(
+          height: reservaEstrela ? 14 : 6,
+          child: realce != null
+              ? Icon(Icons.star, size: 14, color: scheme.onSurface)
+              : Center(
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: marcas.isEmpty ? null : scheme.onSurface,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
         ),
       ],
     );
@@ -212,13 +235,14 @@ class _Dente extends StatelessWidget {
             : scheme.onSurface,
         fundo: selecionado ? context.brand.navyLight : scheme.surface,
         destaque: selecionado ? scheme.primary : null,
+        realce: realce == null ? null : scheme.onSurface,
       ),
     );
     final acima = MapaDentes.isUpper(numero);
     return Semantics(
       button: true,
       selected: selecionado,
-      label: 'Dente $numero, $condicoes',
+      label: ['Dente $numero', condicoes, ?realce].join(', '),
       onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
@@ -247,12 +271,13 @@ class _PinturaDente extends CustomPainter {
     required this.linha,
     required this.fundo,
     required this.destaque,
+    required this.realce,
   });
 
   final int numero;
   final List<MarcaDente> marcas;
   final Color linha, fundo;
-  final Color? destaque;
+  final Color? destaque, realce;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -315,6 +340,38 @@ class _PinturaDente extends CustomPainter {
       }
     });
 
+    if (realce case final cor?) {
+      final tracejado = Paint()
+        ..color = cor
+        ..strokeWidth = 3;
+      final r = area.deflate(1.5);
+      final passo = r.width / 7;
+      for (var i = 0; i < 7; i += 2) {
+        final a = passo * i, b = passo * (i + 1);
+        canvas
+          ..drawLine(
+            r.topLeft.translate(a, 0),
+            r.topLeft.translate(b, 0),
+            tracejado,
+          )
+          ..drawLine(
+            r.bottomLeft.translate(a, 0),
+            r.bottomLeft.translate(b, 0),
+            tracejado,
+          )
+          ..drawLine(
+            r.topLeft.translate(0, a),
+            r.topLeft.translate(0, b),
+            tracejado,
+          )
+          ..drawLine(
+            r.topRight.translate(0, a),
+            r.topRight.translate(0, b),
+            tracejado,
+          );
+      }
+    }
+
     if (destaque case final cor?) {
       canvas.drawRect(
         area.deflate(1),
@@ -331,5 +388,6 @@ class _PinturaDente extends CustomPainter {
       old.linha != linha ||
       old.fundo != fundo ||
       old.destaque != destaque ||
+      old.realce != realce ||
       !listEquals(old.marcas, marcas);
 }

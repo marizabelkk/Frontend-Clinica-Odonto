@@ -91,6 +91,7 @@ void main() {
         'diagnostico': 'A definir.',
         'plano_tratamento': 'Avaliação complementar.',
         'necessita_encaminhamento': false,
+        'especialidade_encaminhamento_id': null,
       });
     },
   );

@@ -158,8 +158,18 @@ void main() {
       ),
       findsNWidgets(52),
     );
-    expect(find.bySemanticsLabel('Dente 11, 2 condições'), findsOneWidget);
-    expect(find.bySemanticsLabel('Dente 12, 1 condição'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Dente 11, 2 condições, com marca sua, que você pode editar',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(
+        'Dente 12, 1 condição, com marca sua, que você pode editar',
+      ),
+      findsOneWidget,
+    );
     expect(find.bySemanticsLabel('Dente 85, sem condições'), findsOneWidget);
     semantica.dispose();
   });
@@ -185,6 +195,8 @@ void main() {
     expect(find.text('Face: Mesial'), findsOneWidget);
     expect(find.byTooltip('Editar condição'), findsOneWidget);
     expect(find.byTooltip('Excluir condição'), findsOneWidget);
+    expect(find.text('Suas marcas, pode editar'), findsOneWidget);
+    expect(find.text('De outros atendimentos, só leitura'), findsOneWidget);
     expect(adicionar, findsOneWidget);
     expect(find.textContaining(RegExp(r'2026 · \d\d:')), findsNWidgets(2));
   });

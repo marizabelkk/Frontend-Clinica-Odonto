@@ -1,39 +1,37 @@
 part of '../revisar_fichas_view.dart';
 
-class _OdontogramaCard extends StatelessWidget {
-  const _OdontogramaCard({required this.info});
+class _OdontogramaAba extends StatelessWidget {
+  const _OdontogramaAba({required this.info, required this.details});
 
   final _Info info;
+  final FichaDetalhesModel? details;
+
+  /// Última vez que a ficha voltou para o aluno, por correção ou reabertura.
+  DateTime? get _ultimaCorrecao {
+    DateTime? ultima;
+    for (final d in details?.decisoes ?? const <DecisaoRegistradaModel>[]) {
+      final data = d.criadoEm;
+      if (d.decisao != 'CORRECAO_SOLICITADA' || data == null) continue;
+      if (ultima == null || data.isAfter(ultima)) ultima = data;
+    }
+    return ultima;
+  }
 
   @override
   Widget build(BuildContext context) {
     final prontuarioId = info.paciente['prontuario_id'];
-    return AppCard(
-      title: 'Odontograma',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _TextoApoio(
-            prontuarioId is int
-                ? 'Consulte o mapa odontológico e os registros do prontuário.'
-                : 'Esta ficha não informa o prontuário do paciente.',
-          ),
-          if (prontuarioId is int) ...[
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.tonal(
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => OdontogramaView(
-                    prontuarioId: prontuarioId,
-                    pacienteNome: info.nome,
-                  ),
-                ),
-              ),
-              child: const Text('Abrir odontograma'),
-            ),
-          ],
-        ],
-      ),
+    final atendimentoId = info.data['atendimento_id'];
+    if (prontuarioId is! int || atendimentoId is! int) {
+      return const AppCard(
+        title: 'Odontograma',
+        child: _TextoApoio('Esta ficha não informa o prontuário do paciente.'),
+      );
+    }
+    return OdontogramaDaFicha(
+      prontuarioId: prontuarioId,
+      atendimentoId: atendimentoId,
+      ultimaCorrecao: _ultimaCorrecao,
+      decisoesFalharam: details != null && details?.decisoes == null,
     );
   }
 }
