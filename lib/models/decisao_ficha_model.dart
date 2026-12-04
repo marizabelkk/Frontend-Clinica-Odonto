@@ -6,6 +6,7 @@ String statusFichaLabel(String? status) => switch (status) {
   'AGUARDANDO_APROVACAO' => 'Aguardando aprovação',
   'CORRECAO_SOLICITADA' => 'Correção solicitada',
   'APROVADA' => 'Aprovada',
+  'ANULADA' => 'Anulada',
   null || '' => 'Sem ficha',
   _ => 'Status não reconhecido',
 };
@@ -20,6 +21,43 @@ String? _comPerfil(Object? nome, Object? perfil) => nome is! String
         'RESPONSAVEL_TECNICO' => '$nome (Responsável Técnica)',
         _ => nome,
       };
+
+/// Ficha anulada pela Coordenação: motivo, quem anulou, quando e em que
+/// status ela estava. Cada campo pode faltar; o aviso diz o que souber.
+class AnulacaoModel {
+  const AnulacaoModel({
+    this.motivo,
+    this.anuladaPor,
+    this.anuladaPorId,
+    this.anuladaEm,
+    this.statusAnterior,
+  });
+
+  final String? motivo;
+  final String? anuladaPor;
+  final int? anuladaPorId;
+  final DateTime? anuladaEm;
+  final String? statusAnterior;
+
+  /// O bloco `anulacao` da ficha. Null se não vier.
+  static AnulacaoModel? tentar(Object? json) {
+    if (json is! Map) return null;
+    final motivo = json['motivo'];
+    return AnulacaoModel(
+      motivo: motivo is String && motivo.trim().isNotEmpty
+          ? motivo.trim()
+          : null,
+      anuladaPor: _comPerfil(json['anulada_por'], json['anulada_perfil']),
+      anuladaPorId: json['anulada_por_id'] is int
+          ? json['anulada_por_id'] as int
+          : null,
+      anuladaEm: parseApiDate(json['anulada_em']),
+      statusAnterior: json['status_anterior'] is String
+          ? json['status_anterior'] as String
+          : null,
+    );
+  }
+}
 
 /// Ficha reaberta depois de aprovada: quem aprovou primeiro, quem reabriu por
 /// último e, se já houve, o reenvio do aluno.
@@ -133,9 +171,13 @@ class HistoricoFichaModel {
     this.usuarioId,
     this.usuarioNome,
     this.criadoEm,
+    this.observacao,
   });
 
   final String statusNovo;
+
+  /// Texto gravado com o passo, como o motivo da anulação.
+  final String? observacao;
   final String? statusAnterior;
 
   /// O que aconteceu, dito pela API (ex.: `REABERTA`).
@@ -152,5 +194,9 @@ class HistoricoFichaModel {
         usuarioId: json['usuario_id'] as int?,
         usuarioNome: _comPerfil(json['usuario_nome'], json['usuario_perfil']),
         criadoEm: parseApiDate(json['criado_em']),
+        observacao: switch (json['observacao'] ?? json['motivo']) {
+          final String texto when texto.trim().isNotEmpty => texto.trim(),
+          _ => null,
+        },
       );
 }

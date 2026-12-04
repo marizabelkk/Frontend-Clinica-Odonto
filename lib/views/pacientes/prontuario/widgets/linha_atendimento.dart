@@ -68,6 +68,9 @@ class _LinhaAtendimento extends StatelessWidget {
         avaliacao ? 'Realizada em $data' : data,
         // Com observação, o nome já aparece no aviso.
         if (observacao.isEmpty) ?decisao?.resumo,
+        if (status == StatusFicha.anulada)
+          'Motivo da anulação: '
+              '${AnulacaoModel.tentar(item['anulacao'])?.motivo ?? 'não informado'}',
       ].join('\n'),
       status: status?.visual,
       action: podeGerenciar && temFicha && rascunho

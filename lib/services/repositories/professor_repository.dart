@@ -97,6 +97,35 @@ class ProfessorRepository {
         data: {'motivo': motivo},
       );
 
+  /// Anula a ficha (Coordenação). Ela deixa de valer e fica só para leitura.
+  Future<void> anular({required int fichaId, required String motivo}) =>
+      apiClient.dio.patch<void>(
+        'fichas/$fichaId/anular',
+        data: {'motivo': motivo},
+      );
+
+  /// `404` sem a mensagem da API, ou `405`: a rota ainda não existe.
+  static bool rotaInexistente(Object error) {
+    if (error is! DioException) return false;
+    final code = error.response?.statusCode;
+    return code == 405 || (code == 404 && serverDetail(error) == null);
+  }
+
+  /// O filtro `status=ANULADA` recusado: o servidor ainda não conhece o status.
+  static bool statusRecusado(Object error) =>
+      error is DioException &&
+      const {400, 422}.contains(error.response?.statusCode);
+
+  static String mensagemAoAnular(Object error) {
+    if (rotaInexistente(error)) {
+      return 'O servidor ainda não permite anular fichas.';
+    }
+    if (error is DioException && error.response?.statusCode == 403) {
+      return serverDetail(error) ?? 'Só a Coordenação pode anular fichas.';
+    }
+    return userMessageFor(error);
+  }
+
   static String userMessageFor(Object error) {
     if (error is ArgumentError) {
       return error.message.toString();

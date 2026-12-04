@@ -7,6 +7,9 @@ enum StatusFicha {
   correcaoSolicitada('CORRECAO_SOLICITADA'),
   aprovada('APROVADA'),
 
+  /// Invalidada pela Coordenação, com motivo. Fica só para leitura.
+  anulada('ANULADA'),
+
   /// Status que este app ainda não conhece (ex.: um novo status da API).
   /// A ficha fica só para leitura, sem travar a tela.
   desconhecido('');
@@ -31,6 +34,7 @@ class FichaSemiologiaModel {
     this.alunoAtivo,
     this.ultimaDecisao,
     this.reabertura,
+    this.anulacao,
     this.semiologia,
   });
 
@@ -46,6 +50,9 @@ class FichaSemiologiaModel {
   /// Quem aprovou ou pediu correção.
   final DecisaoRegistradaModel? ultimaDecisao;
   final ReaberturaModel? reabertura;
+
+  /// Só nas fichas anuladas, se a API mandar.
+  final AnulacaoModel? anulacao;
   final SemiologiaDraftModel? semiologia;
 
   factory FichaSemiologiaModel.fromJson(Map<String, dynamic> json) {
@@ -60,6 +67,7 @@ class FichaSemiologiaModel {
       alunoAtivo: alunoAtivoDe(json),
       ultimaDecisao: DecisaoRegistradaModel.daFicha(json),
       reabertura: ReaberturaModel.tentar(json['reabertura']),
+      anulacao: AnulacaoModel.tentar(json['anulacao']),
       semiologia: data is Map
           ? SemiologiaDraftModel.fromJson(Map<String, dynamic>.from(data))
           : null,

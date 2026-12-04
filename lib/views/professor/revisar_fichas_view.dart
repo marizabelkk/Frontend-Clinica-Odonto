@@ -8,6 +8,7 @@ import '../../core/utils/historico_ficha.dart';
 import '../../core/utils/paciente_formato.dart';
 import '../../models/atendimento_model.dart';
 import '../../models/decisao_ficha_model.dart';
+import '../../models/ficha_semiologia_model.dart';
 import '../../models/ficha_revisao_model.dart';
 import '../../models/professor_ficha_model.dart';
 import '../../models/usuario_model.dart';
@@ -19,11 +20,13 @@ import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/professor_view_model.dart';
 import '../atendimentos/widgets/aviso_aluno_inativo.dart';
+import '../atendimentos/widgets/aviso_anulacao.dart';
 import '../atendimentos/widgets/aviso_reabertura.dart';
 import '../atendimentos/widgets/lista_historico_ficha.dart';
 import '../odontograma/odontograma_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
+part 'widgets/anular_ficha.dart';
 part 'widgets/dados_ficha.dart';
 part 'widgets/painel_decisao_ficha.dart';
 part 'widgets/reabrir_ficha.dart';
@@ -45,6 +48,8 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
 
   final _obs = TextEditingController();
   final _obsErro = ValueNotifier<String?>(null);
+  final _motivoAnulacao = TextEditingController();
+  final _motivoAnulacaoErro = ValueNotifier<String?>(null);
   final List<GlobalKey> _keys = List.generate(12, (_) => GlobalKey());
   final Set<int> _fechadas = {};
   late final _tabs = TabController(length: 3, vsync: this);
@@ -68,6 +73,8 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
   void dispose() {
     _obs.dispose();
     _obsErro.dispose();
+    _motivoAnulacao.dispose();
+    _motivoAnulacaoErro.dispose();
     _tabs.dispose();
     super.dispose();
   }
@@ -177,6 +184,47 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
       ..pop();
   }
 
+  Future<void> _anular() async {
+    final model = context.read<ProfessorViewModel>();
+    if (model.selected?.id != _ficha?.id) return;
+    final motivo = _motivoAnulacao.text.trim();
+    if (motivo.length < _motivoMinimo) {
+      _motivoAnulacaoErro.value =
+          'Explique o motivo com pelo menos $_motivoMinimo caracteres.';
+      return;
+    }
+    _motivoAnulacaoErro.value = null;
+    final confirmou = await showAppConfirm(
+      context,
+      title: 'Anular ficha?',
+      message:
+          'A ficha deixa de valer e não pode mais ser editada nem avaliada. '
+          'Esta ação não pode ser desfeita.',
+      confirmLabel: 'Anular',
+    );
+    if (!confirmou || !mounted) return;
+    if (!await model.anular(motivo) || !mounted) return;
+    showAppSnackBar(context, 'Ficha anulada.');
+    final tela = ModalRoute.of(context);
+    Navigator.of(context)
+      ..popUntil((rota) => rota == tela)
+      ..pop();
+  }
+
+  void _abrirAnulacao() {
+    context.read<ProfessorViewModel>().clearError();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _AnularSheet(
+        motivo: _motivoAnulacao,
+        erro: _motivoAnulacaoErro,
+        onConfirmar: _anular,
+      ),
+    );
+  }
+
   void _abrirReabertura() {
     context.read<ProfessorViewModel>().clearError();
     showModalBottomSheet<void>(
@@ -258,6 +306,7 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
     // A Coordenação consulta e reabre; quem decide é o professor.
     final pendente = ficha.status == 'AGUARDANDO_APROVACAO' && !_coordenacao;
     final aprovada = ficha.status == 'APROVADA';
+    final anulavel = _coordenacao && _anulaveis.contains(ficha.status);
     return LayoutBuilder(
       builder: (context, box) {
         final comPainel = box.maxWidth >= _larguraComPainel;
@@ -273,6 +322,11 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
               _ReabrirCard(
                 ocupado: model.isSubmittingDecision,
                 onReabrir: _abrirReabertura,
+              ),
+            if (anulavel)
+              _AnularCard(
+                ocupado: model.isSubmittingDecision,
+                onAnular: _abrirAnulacao,
               ),
           ],
         );
@@ -357,6 +411,10 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
         const SizedBox(height: AppSpacing.lg),
         if (_avisoAluno(ficha) case final aviso?) ...[
           aviso,
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        if (ficha.status == StatusFicha.anulada.apiValue) ...[
+          AvisoAnulacao(ficha.anulacao),
           const SizedBox(height: AppSpacing.lg),
         ],
         if (ficha.reabertura case final r?) ...[

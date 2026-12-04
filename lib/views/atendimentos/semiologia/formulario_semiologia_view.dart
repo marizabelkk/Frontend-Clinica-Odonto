@@ -20,6 +20,7 @@ import '../../../view_models/semiologia_view_model.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../revisao_ficha_aluno_view.dart';
 import '../widgets/aviso_aluno_inativo.dart';
+import '../widgets/aviso_anulacao.dart';
 import '../widgets/aviso_reabertura.dart';
 import '../widgets/botao_corrigir.dart';
 import '../widgets/cartao_historico_ficha.dart';
@@ -536,6 +537,10 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                                 const SizedBox(height: AppSpacing.lg),
                                 aviso,
                               ],
+                            if (widget.ficha.status == StatusFicha.anulada) ...[
+                              const SizedBox(height: AppSpacing.lg),
+                              AvisoAnulacao(widget.ficha.anulacao),
+                            ],
                             if (widget.ficha.reabertura case final r?) ...[
                               const SizedBox(height: AppSpacing.lg),
                               AvisoReabertura(r),

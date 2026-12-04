@@ -9,7 +9,8 @@ import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/professor_view_model.dart';
 import '../professor/lista_revisoes_view.dart';
 
-/// Fichas aprovadas, para a Coordenação consultar e reabrir.
+/// Fichas aprovadas, para a Coordenação consultar, reabrir ou anular, e as
+/// fichas anuladas.
 class FichasAprovadasView extends StatefulWidget {
   const FichasAprovadasView({super.key});
 
@@ -19,6 +20,8 @@ class FichasAprovadasView extends StatefulWidget {
 
 class _FichasAprovadasViewState extends State<FichasAprovadasView>
     with AppTabAware {
+  FichaStatus _lista = FichaStatus.aprovada;
+
   @override
   void initState() {
     super.initState();
@@ -30,12 +33,23 @@ class _FichasAprovadasViewState extends State<FichasAprovadasView>
   @override
   void onTabResumed() => _recarregar();
 
-  Future<void> _recarregar() =>
-      context.read<ProfessorViewModel>().loadApproved();
+  Future<void> _recarregar() {
+    final model = context.read<ProfessorViewModel>();
+    return _lista == FichaStatus.anulada
+        ? model.loadAnuladas()
+        : model.loadApproved();
+  }
+
+  void _trocar(FichaStatus lista) {
+    setState(() => _lista = lista);
+    _recarregar();
+  }
 
   @override
   Widget build(BuildContext context) {
-    const titulo = 'Fichas aprovadas';
+    final titulo = _lista == FichaStatus.anulada
+        ? 'Fichas anuladas'
+        : 'Fichas aprovadas';
     IconButton atualizar({Color? color}) => IconButton(
       tooltip: 'Atualizar',
       onPressed: _recarregar,
@@ -59,12 +73,50 @@ class _FichasAprovadasViewState extends State<FichasAprovadasView>
                   const BotaoAlternarTema(color: Colors.white),
               ],
             ),
-      body: const SafeArea(
+      body: SafeArea(
         top: false,
         bottom: false,
-        child: ListaRevisoesView(
-          status: FichaStatus.aprovada,
-          coordenacao: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.isExpanded
+                    ? AppSpacing.pageExpanded
+                    : AppSpacing.pageCompact,
+                AppSpacing.lg,
+                context.isExpanded
+                    ? AppSpacing.pageExpanded
+                    : AppSpacing.pageCompact,
+                0,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SegmentedButton<FichaStatus>(
+                  segments: const [
+                    ButtonSegment(
+                      value: FichaStatus.aprovada,
+                      label: Text('Aprovadas'),
+                    ),
+                    ButtonSegment(
+                      value: FichaStatus.anulada,
+                      label: Text('Anuladas'),
+                    ),
+                  ],
+                  selected: {_lista},
+                  onSelectionChanged: (escolha) => _trocar(escolha.single),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListaRevisoesView(
+                // Uma lista nova a cada troca: busca e limite recomeçam.
+                key: ValueKey(_lista),
+                status: _lista,
+                coordenacao: true,
+              ),
+            ),
+          ],
         ),
       ),
     );

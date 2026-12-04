@@ -185,6 +185,54 @@ class ProfessorViewModel extends SessaoViewModel {
     }
   }
 
+  /// Fichas anuladas, para a Coordenação. Null enquanto não carregadas.
+  List<ProfessorFichaModel>? get anuladas => _anuladas;
+  List<ProfessorFichaModel>? _anuladas;
+
+  /// O servidor ainda não conhece o status `ANULADA`.
+  bool get anuladasIndisponivel => _anuladasIndisponivel;
+  bool _anuladasIndisponivel = false;
+
+  Future<void> loadAnuladas() => _loadOverviewData(() async {
+    try {
+      final lista = await repository.listByStatus(StatusFicha.anulada);
+      _anuladasIndisponivel = false;
+      // Um servidor que ignore o filtro não mistura outras fichas.
+      _anuladas =
+          [
+            for (final ficha in lista)
+              if (ficha.status == StatusFicha.anulada.apiValue) ficha,
+          ]..sort(
+            (a, b) =>
+                _recentFirst(a.anulacao?.anuladaEm, b.anulacao?.anuladaEm),
+          );
+    } catch (error) {
+      if (!ProfessorRepository.statusRecusado(error)) rethrow;
+      _anuladasIndisponivel = true;
+      _anuladas = const [];
+    }
+  }, onError: () => _anuladas = null);
+
+  /// Anula a ficha aberta. Falso se não deu; a mensagem fica em
+  /// [errorMessage].
+  Future<bool> anular(String motivo) async {
+    final ficha = _selected;
+    if (ficha == null) return false;
+    _isSubmittingDecision = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      await repository.anular(fichaId: ficha.id, motivo: motivo);
+      return true;
+    } catch (error) {
+      _errorMessage = ProfessorRepository.mensagemAoAnular(error);
+      return false;
+    } finally {
+      _isSubmittingDecision = false;
+      notifyListeners();
+    }
+  }
+
   /// Volta para uma ficha já carregada.
   void reselect(ProfessorFichaModel ficha) {
     _selected = ficha;

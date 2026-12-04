@@ -8,12 +8,12 @@ import 'package:ondonto_uninassau/models/ficha_semiologia_model.dart';
 import 'package:ondonto_uninassau/models/usuario_model.dart';
 import 'package:ondonto_uninassau/ui/components/components.dart';
 
-/// Valores que a API ainda vai criar (ex.: ANULADA, ESTAGIARIO) não
+/// Valores que a API ainda vai criar (ex.: ARQUIVADA, ESTAGIARIO) não
 /// podem travar as telas de hoje.
 void main() {
   group('status de ficha que o app não conhece', () {
     test('vira "desconhecido" em vez de lançar erro', () {
-      expect(StatusFicha.fromApi('ANULADA'), StatusFicha.desconhecido);
+      expect(StatusFicha.fromApi('ARQUIVADA'), StatusFicha.desconhecido);
       expect(StatusFicha.fromApi(''), StatusFicha.desconhecido);
       expect(StatusFicha.fromApi('APROVADA'), StatusFicha.aprovada);
     });
@@ -22,7 +22,7 @@ void main() {
       final ficha = FichaSemiologiaModel.fromJson({
         'id': 1,
         'atendimento_id': 2,
-        'status': 'ANULADA',
+        'status': 'ARQUIVADA',
         'versao': 1,
       });
       expect(ficha.status, StatusFicha.desconhecido);
@@ -31,14 +31,14 @@ void main() {
     test('o atendimento é lido normalmente', () {
       final atendimento = AtendimentoModel.fromJson({
         'id': 3,
-        'status': 'ANULADA',
+        'status': 'ARQUIVADA',
       });
       expect(atendimento.status, StatusFicha.desconhecido);
       expect(AtendimentoModel.fromJson({'id': 4}).status, isNull);
     });
 
     test('tem nome neutro', () {
-      expect(statusFichaLabel('ANULADA'), 'Status não reconhecido');
+      expect(statusFichaLabel('ARQUIVADA'), 'Status não reconhecido');
       expect(statusFichaLabel(null), 'Sem ficha');
       expect(StatusFicha.desconhecido.visual, FichaStatus.desconhecido);
     });

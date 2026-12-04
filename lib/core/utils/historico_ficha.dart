@@ -66,7 +66,7 @@ List<ItemHistorico> montarHistorico(
       ),
       autor: mudanca.usuarioNome,
       data: mudanca.criadoEm,
-      observacao: passo.decisao?.observacao,
+      observacao: passo.decisao?.observacao ?? mudanca.observacao,
       autorInativo:
           alunoInativoId != null && mudanca.usuarioId == alunoInativoId,
     ));
@@ -135,6 +135,7 @@ String _titulo(
   // A correção passou para outro aluno (ex.: o autor ficou inativo).
   if (mudanca.evento == 'CORRECAO_TRANSFERIDA') return 'Correção transferida';
   if (mudanca.evento == 'CORRECAO_REASSUMIDA') return 'Correção reassumida';
+  if (mudanca.statusNovo == 'ANULADA') return 'Ficha anulada';
   final anterior = mudanca.statusAnterior;
   final reenvio = anterior == null
       ? houveCorrecao

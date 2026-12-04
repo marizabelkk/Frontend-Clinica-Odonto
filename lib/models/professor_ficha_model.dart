@@ -56,6 +56,8 @@ class ProfessorFichaModel {
 
   ReaberturaModel? get reabertura => ReaberturaModel.tentar(data['reabertura']);
 
+  AnulacaoModel? get anulacao => AnulacaoModel.tentar(data['anulacao']);
+
   String? _nome(String objeto, String campo) {
     final value = data[objeto];
     return value is Map ? value[campo]?.toString() : null;

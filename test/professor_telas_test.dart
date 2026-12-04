@@ -455,6 +455,158 @@ void main() {
     });
   }
 
+  group('anular ficha', () {
+    final aprovada = {
+      ...api['ficha'] as Map<String, dynamic>,
+      'status': 'APROVADA',
+    };
+    final anulada = {
+      ...api['ficha'] as Map<String, dynamic>,
+      'status': 'ANULADA',
+      'anulacao': {
+        'motivo': 'Ficha feita no paciente errado.',
+        'anulada_por': 'Fernanda Teste',
+        'anulada_perfil': 'ADMIN',
+        'anulada_em': '2026-12-03T10:00:00',
+        'status_anterior': 'APROVADA',
+      },
+    };
+
+    Future<void> tocar(WidgetTester tester, Finder alvo) async {
+      await tester.ensureVisible(alvo);
+      await tester.pumpAndSettle();
+      await tester.tap(alvo);
+      await tester.pumpAndSettle();
+    }
+
+    for (final largura in [1440.0, 360.0]) {
+      testWidgets('a Coordenação anula com motivo em $largura', (tester) async {
+        final id = aprovada['id'];
+        final adapter = _FakeApi({
+          ...api,
+          'ficha': aprovada,
+          'fichas_aprovadas': [aprovada],
+        })..perfil = 'ADMIN';
+        await entrar(tester, adapter);
+        await menu(tester, 'Fichas');
+        await tocar(tester, find.text('Visualizar').first);
+        tester.view.physicalSize = Size(largura, 900);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final chamada = 'PATCH fichas/$id/anular';
+        final confirmar = find.widgetWithText(FilledButton, 'Anular ficha');
+        await tocar(
+          tester,
+          find.widgetWithText(OutlinedButton, 'Anular ficha'),
+        );
+        await tocar(tester, confirmar);
+        expect(
+          find.text('Explique o motivo com pelo menos 10 caracteres.'),
+          findsOneWidget,
+        );
+        await tester.enterText(
+          find.byType(TextField).last,
+          ' Ficha feita no paciente errado. ',
+        );
+        await tocar(tester, confirmar);
+        await tocar(tester, find.text('Cancelar'));
+        expect(adapter.pedidos, isNot(contains(chamada)));
+
+        // rota ainda inexistente no servidor
+        adapter.anularResposta = (404, const <String, Object>{});
+        await tocar(tester, confirmar);
+        await tocar(tester, find.widgetWithText(FilledButton, 'Anular'));
+        expect(
+          find.text('O servidor ainda não permite anular fichas.'),
+          findsOneWidget,
+        );
+
+        adapter.anularResposta = (409, {'detail': 'A ficha já foi anulada.'});
+        await tocar(tester, confirmar);
+        await tocar(tester, find.widgetWithText(FilledButton, 'Anular'));
+        expect(find.text('A ficha já foi anulada.'), findsOneWidget);
+
+        adapter.anularResposta = (200, const {'status': 'ANULADA'});
+        await tocar(tester, confirmar);
+        await tocar(tester, find.widgetWithText(FilledButton, 'Anular'));
+        expect(adapter.corpos[chamada], {
+          'motivo': 'Ficha feita no paciente errado.',
+        });
+        expect(find.text('Ficha anulada.'), findsOneWidget);
+        expect(find.text('Revisar ficha'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('o professor não anula', (tester) async {
+      final adapter = _FakeApi({
+        ...api,
+        'ficha': aprovada,
+        'fichas_aprovadas': [aprovada],
+      });
+      await entrar(tester, adapter);
+      await menu(tester, 'Revisões');
+      await tocar(tester, find.widgetWithText(Tab, 'Aprovadas'));
+      await tocar(tester, find.text('Visualizar').first);
+      expect(find.text('Reabrir para correção'), findsOneWidget);
+      expect(find.text('Anular ficha'), findsNothing);
+    });
+
+    testWidgets('anuladas: lista, aviso com motivo e autor, sem ações', (
+      tester,
+    ) async {
+      final adapter = _FakeApi({
+        ...api,
+        'ficha': anulada,
+        'fichas_aprovadas': <Object>[],
+        // um servidor que ignore o filtro não mistura as aprovadas
+        'fichas_anuladas': [anulada, aprovada],
+      })..perfil = 'ADMIN';
+      await entrar(tester, adapter);
+      await menu(tester, 'Fichas');
+      await tocar(tester, find.text('Anuladas'));
+      expect(adapter.statusPedidos.last, 'ANULADA');
+      expect(find.text('Fichas anuladas'), findsWidgets);
+      expect(find.text('Anulada em'), findsOneWidget);
+      expect(find.text('Por Fernanda Teste (Coordenação)'), findsOneWidget);
+      expect(find.text('Visualizar'), findsOneWidget);
+
+      await tocar(tester, find.text('Visualizar'));
+      expect(find.text('Ficha anulada'), findsOneWidget);
+      expect(
+        find.textContaining('Motivo: Ficha feita no paciente errado.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Anulada por: Fernanda Teste (Coordenação) · '),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Status antes da anulação: Aprovada'),
+        findsOneWidget,
+      );
+      expect(find.text('Reabrir para correção'), findsNothing);
+      expect(find.text('Anular ficha'), findsNothing);
+      expect(find.text('Aprovar'), findsNothing);
+    });
+
+    testWidgets('servidor sem o status: a lista de anuladas avisa', (
+      tester,
+    ) async {
+      final adapter = _FakeApi({...api, 'fichas_aprovadas': <Object>[]})
+        ..perfil = 'ADMIN'
+        ..anuladasRecusadas = true;
+      await entrar(tester, adapter);
+      await menu(tester, 'Fichas');
+      await tocar(tester, find.text('Anuladas'));
+      expect(find.text('Ainda não disponível'), findsOneWidget);
+      expect(find.byType(AppErrorState), findsNothing);
+      await tocar(tester, find.text('Aprovadas'));
+      expect(find.text('Ainda não disponível'), findsNothing);
+    });
+  });
+
   for (final ativo in [false, true, null]) {
     testWidgets('aluno com conta ativo=$ativo na ficha aprovada', (
       tester,
@@ -871,6 +1023,12 @@ class _FakeApi implements HttpClientAdapter {
   final Map<String, dynamic> api;
   bool falhar;
   bool fichaFalha = false, reabrirConflita = false;
+
+  /// Resposta de `PATCH fichas/{id}/anular`: código e corpo.
+  (int, Object) anularResposta = (200, const {'status': 'ANULADA'});
+
+  /// O servidor ainda não conhece o status `ANULADA` no filtro.
+  bool anuladasRecusadas = false;
   String perfil = 'PROFESSOR';
   List<Object?>? pendentes;
 
@@ -914,12 +1072,19 @@ class _FakeApi implements HttpClientAdapter {
     } else if (falhar || (fichaFalha && chave.startsWith('GET fichas/'))) {
       codigo = 500;
       corpo = {'detail': 'erro'};
+    } else if (chave == 'GET fichas' &&
+        status == 'ANULADA' &&
+        anuladasRecusadas) {
+      statusPedidos.add(status as String?);
+      codigo = 422;
+      corpo = {'detail': 'status inválido'};
     } else if (chave == 'GET fichas') {
       statusPedidos.add(status as String?);
       corpo = switch (status) {
         'AGUARDANDO_APROVACAO' => pendentes ?? api['fichas_pendentes'],
         'APROVADA' => api['fichas_aprovadas'],
         'CORRECAO_SOLICITADA' => api['fichas_devolvidas'],
+        'ANULADA' => api['fichas_anuladas'] ?? <Object>[],
         _ => <Object>[],
       };
     } else if (chave == 'GET fichas/${ficha['id']}') {
@@ -938,6 +1103,8 @@ class _FakeApi implements HttpClientAdapter {
       ];
     } else if (chave == 'GET usuarios') {
       corpo = <Object>[];
+    } else if (chave.endsWith('/anular')) {
+      (codigo, corpo) = anularResposta;
     } else if (chave.endsWith('/reabrir')) {
       codigo = reabrirConflita ? 409 : 200;
       corpo = reabrirConflita

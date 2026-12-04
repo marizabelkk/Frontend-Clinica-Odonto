@@ -84,6 +84,9 @@ enum FichaStatus {
   aprovada,
   recusada,
 
+  /// Ficha invalidada pela Coordenação.
+  anulada,
+
   /// Status que o app ainda não conhece.
   desconhecido,
 }
@@ -192,6 +195,12 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
       Color(0xFFC91F2E),
       Color(0xFFFDECEE),
     ),
+    FichaStatus.anulada: StatusStyle(
+      'Anulada',
+      Icons.block,
+      Color(0xFF57534E),
+      Color(0xFFF1EFEC),
+    ),
     FichaStatus.desconhecido: StatusStyle(
       'Status não reconhecido',
       Icons.help_outline,
@@ -230,6 +239,12 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
       Icons.error_outline,
       Color(0xFFFF6B73),
       Color(0xFF3A1418),
+    ),
+    FichaStatus.anulada: StatusStyle(
+      'Anulada',
+      Icons.block,
+      Color(0xFFC9C3BB),
+      Color(0xFF2A2724),
     ),
     FichaStatus.desconhecido: StatusStyle(
       'Status não reconhecido',

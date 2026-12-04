@@ -19,7 +19,7 @@ class ListaRevisoesView extends StatefulWidget {
 
   final FichaStatus status;
 
-  /// Só as aprovadas, com busca.
+  /// Aprovadas ou anuladas, com busca.
   final bool coordenacao;
 
   @override
@@ -43,9 +43,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
   void _abrir(ProfessorFichaModel f) => abrirFicha(
     context,
     f,
-    aoVoltar: widget.coordenacao
-        ? context.read<ProfessorViewModel>().loadApproved
-        : null,
+    aoVoltar: widget.coordenacao ? _recarregarCoordenacao : null,
   );
 
   bool _encontrada(ProfessorFichaModel f) {
@@ -66,15 +64,38 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
 
   bool get _pendentes => widget.status == FichaStatus.aguardando;
   bool get _aprovadas => widget.status == FichaStatus.aprovada;
+  bool get _anuladas => widget.status == FichaStatus.anulada;
+
+  Future<void> _recarregarCoordenacao() {
+    final model = context.read<ProfessorViewModel>();
+    return _anuladas ? model.loadAnuladas() : model.loadApproved();
+  }
+
+  /// Quem decidiu; nas anuladas, quem anulou.
+  String? _porQuem(ProfessorFichaModel f) => _anuladas
+      ? switch (f.anulacao?.anuladaPor) {
+          final nome? => 'Por $nome',
+          null => null,
+        }
+      : f.ultimaDecisao?.porQuem;
+
+  String? _resumo(ProfessorFichaModel f) => _anuladas
+      ? 'Motivo: ${f.anulacao?.motivo ?? 'não informado'}'
+      : f.ultimaDecisao?.resumo;
 
   String get _vazio => switch (widget.status) {
     FichaStatus.aprovada => 'Nenhuma ficha aprovada.',
+    FichaStatus.anulada => 'Nenhuma ficha anulada.',
     FichaStatus.correcao => 'Nenhuma ficha devolvida para correção.',
     _ => 'Não há fichas aguardando aprovação.',
   };
 
   String _dataTexto(ProfessorFichaModel f) {
-    final data = _aprovadas ? f.aprovadaEm : f.enviadaEm;
+    final data = _anuladas
+        ? f.anulacao?.anuladaEm
+        : _aprovadas
+        ? f.aprovadaEm
+        : f.enviadaEm;
     return data == null ? '—' : formatarDataHora(data);
   }
 
@@ -139,6 +160,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
     final model = context.watch<ProfessorViewModel>();
     final dados = switch (widget.status) {
       FichaStatus.aprovada => model.approved,
+      FichaStatus.anulada => model.anuladas,
       FichaStatus.correcao => model.returned,
       _ => model.pending,
     };
@@ -154,7 +176,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
         : model.overviewError ??
               (dados == null ? 'Não foi possível carregar os dados.' : null);
     final recarregar = widget.coordenacao
-        ? model.loadApproved
+        ? _recarregarCoordenacao
         : _pendentes
         ? model.loadPending
         : model.loadOverview;
@@ -176,7 +198,14 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
                   AppErrorState(title: erro, onRetry: recarregar),
                   const SizedBox(height: AppSpacing.lg),
                 ],
-                if (carregando)
+                if (_anuladas && model.anuladasIndisponivel)
+                  const AppNotice(
+                    title: 'Ainda não disponível',
+                    message:
+                        'O servidor ainda não reconhece fichas anuladas. '
+                        'Quando reconhecer, elas aparecem aqui.',
+                  )
+                else if (carregando)
                   const AppListSkeleton()
                 else if (fichas.isNotEmpty ||
                     (widget.coordenacao && todas.isNotEmpty)) ...[
@@ -251,15 +280,18 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
           cell: (_, f) => duasLinhas(f.alunoRotulo, f.alunoMatricula),
         ),
         AppDataColumn(
-          label: _aprovadas ? 'Aprovada em' : 'Enviada em',
+          label: _anuladas
+              ? 'Anulada em'
+              : _aprovadas
+              ? 'Aprovada em'
+              : 'Enviada em',
           flex: 4,
           cell: (_, f) => duasLinhas(_dataTexto(f), _espera(f)),
         ),
         AppDataColumn(
           label: 'Status',
           flex: 5,
-          cell: (_, f) =>
-              AppStatusCell(widget.status, subtitle: f.ultimaDecisao?.porQuem),
+          cell: (_, f) => AppStatusCell(widget.status, subtitle: _porQuem(f)),
         ),
         AppDataColumn(
           label: 'Ação',
@@ -274,7 +306,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
         line2: [
           '${f.alunoRotulo} · ${_dataTexto(f)}',
           ?_espera(f),
-          ?f.ultimaDecisao?.resumo,
+          ?_resumo(f),
         ].join('\n'),
         status: widget.status,
         // No celular a linha inteira já abre a ficha.
