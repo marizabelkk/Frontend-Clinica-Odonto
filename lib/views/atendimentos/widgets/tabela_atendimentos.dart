@@ -134,7 +134,7 @@ class _TabelaAtendimentos extends StatelessWidget {
   );
 
   static String _textoObservacao(MeuAtendimentoModel item) =>
-      item.atendimento.observacaoCorrecao?.trim() ?? '';
+      item.atendimento.comentarioProfessor ?? '';
 
   /// Com observação, o nome já aparece no aviso.
   static DecisaoRegistradaModel? _decisao(MeuAtendimentoModel item) =>

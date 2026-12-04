@@ -34,6 +34,16 @@ class AtendimentoModel {
   final int? pacienteId;
   final String? pacienteNome;
 
+  /// O que o professor escreveu para o aluno: o pedido de correção ou o
+  /// comentário deixado ao aprovar.
+  String? get comentarioProfessor {
+    final correcao = observacaoCorrecao?.trim() ?? '';
+    if (correcao.isNotEmpty) return correcao;
+    if (status != StatusFicha.aprovada) return null;
+    final aprovacao = ultimaDecisao?.observacao?.trim() ?? '';
+    return aprovacao.isEmpty ? null : aprovacao;
+  }
+
   factory AtendimentoModel.fromJson(Map<String, dynamic> json) {
     final rawFicha = json['ficha'];
     final ficha = rawFicha is Map ? Map<String, dynamic>.from(rawFicha) : null;

@@ -36,6 +36,12 @@ void main() {
       await repository.registerDecision(
         fichaId: 202,
         decisao: DecisaoProfessor.aprovada,
+        observacao: '  Boa anamnese.  ',
+      );
+      await repository.registerDecision(
+        fichaId: 203,
+        decisao: DecisaoProfessor.aprovada,
+        observacao: '   ',
       );
 
       expect(pending.single.id, 201);
@@ -49,6 +55,10 @@ void main() {
         'observacao': 'Detalhar a história.',
       });
       expect(adapter.requests[3].data, {
+        'decisao': 'APROVADA',
+        'observacao': 'Boa anamnese.',
+      });
+      expect(adapter.requests[4].data, {
         'decisao': 'APROVADA',
         'observacao': null,
       });

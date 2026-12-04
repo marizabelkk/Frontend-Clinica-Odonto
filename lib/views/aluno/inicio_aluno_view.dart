@@ -160,7 +160,7 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
           paciente: patient,
           atendimentoId: item.atendimento.id,
           ficha: ficha,
-          teacherComment: item.atendimento.observacaoCorrecao,
+          teacherComment: item.atendimento.comentarioProfessor,
         ),
       ),
     );

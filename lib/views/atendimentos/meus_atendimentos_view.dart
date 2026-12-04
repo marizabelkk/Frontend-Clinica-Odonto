@@ -141,7 +141,7 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
           atendimentoId: item.atendimento.id,
           ficha: ficha,
           readOnly: !editar,
-          teacherComment: item.atendimento.observacaoCorrecao,
+          teacherComment: item.atendimento.comentarioProfessor,
         ),
       ),
     );

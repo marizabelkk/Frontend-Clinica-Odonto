@@ -81,7 +81,9 @@ class ProfessorRepository {
       'fichas/$fichaId/aprovacoes',
       data: {
         'decisao': decisao.apiValue,
-        'observacao': decisao == DecisaoProfessor.aprovada
+        // Ao aprovar, o comentário é opcional e também vai para o aluno.
+        'observacao':
+            normalizedObservation == null || normalizedObservation.isEmpty
             ? null
             : normalizedObservation,
       },
