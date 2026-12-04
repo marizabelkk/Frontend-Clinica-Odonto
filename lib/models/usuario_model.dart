@@ -39,6 +39,19 @@ extension PermissoesPerfil on PerfilUsuario {
   /// Exclui o cadastro do paciente (só sem atendimentos; a API confere).
   bool get excluiPaciente => this == PerfilUsuario.responsavelTecnica;
 
+  /// Anexa documentos, exames e o termo de consentimento ao prontuário.
+  /// A Recepção não acessa dados clínicos.
+  bool get anexaDocumentos =>
+      this == PerfilUsuario.aluno ||
+      this == PerfilUsuario.professor ||
+      this == PerfilUsuario.admin ||
+      this == PerfilUsuario.responsavelTecnica;
+
+  /// Remove documentos enviados por outras pessoas (os próprios, qualquer
+  /// perfil que anexa pode remover).
+  bool get removeDocumentosDeOutros =>
+      this == PerfilUsuario.admin || this == PerfilUsuario.responsavelTecnica;
+
   /// Consulta os alunos ativos e cria contas da Recepção.
   bool get gerenciaEquipe => this == PerfilUsuario.responsavelTecnica;
 }

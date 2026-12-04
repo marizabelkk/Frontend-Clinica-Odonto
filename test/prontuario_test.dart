@@ -89,6 +89,7 @@ void main() {
           'Avaliação inicial',
           'Atendimentos',
           'Odontogramas',
+          'Documentos',
         ]) {
           await tocar(tester, aba(nome));
           for (var i = 0; i < 2; i++) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -17,6 +19,7 @@ import '../../../ui/shell/app_headers.dart';
 import '../../../ui/shell/botao_alternar_tema.dart';
 import '../../../view_models/atendimento_view_model.dart';
 import '../../../view_models/autenticacao_view_model.dart';
+import '../../../view_models/documentos_view_model.dart';
 import '../../../view_models/paciente_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
 import '../../atendimentos/cancelar_envio.dart';
@@ -26,6 +29,7 @@ import '../../atendimentos/rascunho_existente.dart';
 import '../../atendimentos/semiologia/formulario_semiologia_view.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../cadastrar_paciente_view.dart';
+import '../documentos/documentos_prontuario.dart';
 import '../clinico/blocos_clinicos.dart';
 
 part 'widgets/abas_prontuario.dart';
@@ -46,7 +50,7 @@ class ProntuarioView extends StatefulWidget {
 
 class _ProntuarioViewState extends State<ProntuarioView>
     with SingleTickerProviderStateMixin {
-  late final _abas = TabController(length: 4, vsync: this);
+  late final _abas = TabController(length: 5, vsync: this);
   bool _abrindoAvaliacao = false;
 
   @override
@@ -66,8 +70,16 @@ class _ProntuarioViewState extends State<ProntuarioView>
     super.dispose();
   }
 
-  Future<void> _recarregar() =>
-      context.read<PacienteViewModel>().loadProntuario(widget.pacienteId);
+  Future<void> _recarregar() async {
+    final pacientes = context.read<PacienteViewModel>();
+    final documentos = context.read<DocumentosViewModel>();
+    await pacientes.loadProntuario(widget.pacienteId);
+    final prontuario = pacientes.prontuario;
+    // Os documentos carregam à parte: uma falha neles não esconde o resto.
+    if (prontuario != null && prontuario.pacienteId == widget.pacienteId) {
+      unawaited(documentos.load(prontuario.id));
+    }
+  }
 
   Future<void> _aoMudarClinico() async {
     final atualizou = await context

@@ -17,6 +17,7 @@ class _AbasProntuario extends StatelessWidget {
 
   static const _abaAvaliacao = 1;
   static const _abaAtendimentos = 2;
+  static const _abaOdontogramas = 3;
 
   final ProntuarioModel prontuario;
   final TabController abas;
@@ -103,6 +104,11 @@ class _AbasProntuario extends StatelessWidget {
               icon: Icons.window_outlined,
               activeIcon: Icons.window,
             ),
+            AppTab.icon(
+              'Documentos',
+              icon: Icons.folder_outlined,
+              activeIcon: Icons.folder,
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -130,6 +136,12 @@ class _AbasProntuario extends StatelessWidget {
             ),
           ],
           0 => [
+            CartaoTermoConsentimento(
+              paciente: paciente,
+              prontuarioId: prontuario.id,
+              atendimentos: atendimentos,
+            ),
+            const SizedBox(height: AppSpacing.lg),
             _ResumoClinico(
               prontuario: prontuario,
               podeEditar: aluno,
@@ -159,8 +171,15 @@ class _AbasProntuario extends StatelessWidget {
               message: 'Acesso restrito a alunos e professores autorizados.',
             ),
           ],
-          _ => [
+          _abaOdontogramas => [
             _CartaoOdontogramas(paciente: paciente, pode: aluno || revisor),
+          ],
+          _ => [
+            DocumentosDoProntuario(
+              paciente: paciente,
+              prontuarioId: prontuario.id,
+              atendimentos: atendimentos,
+            ),
           ],
         },
       ],

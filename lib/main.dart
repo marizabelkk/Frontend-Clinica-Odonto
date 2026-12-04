@@ -6,10 +6,12 @@ import 'core/network/api_client.dart';
 import 'core/network/auth_token_store.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/invite_link.dart';
+import 'services/arquivos/arquivos_dispositivo.dart';
 import 'services/relatorio/relatorio_clinica_pdf.dart';
 import 'services/repositories/autenticacao_repository.dart';
 import 'services/repositories/atendimento_repository.dart';
 import 'services/repositories/dashboard_repository.dart';
+import 'services/repositories/documento_repository.dart';
 import 'services/repositories/equipe_repository.dart';
 import 'services/repositories/odontograma_repository.dart';
 import 'services/repositories/paciente_repository.dart';
@@ -18,6 +20,7 @@ import 'services/repositories/professor_repository.dart';
 import 'view_models/atendimento_view_model.dart';
 import 'view_models/autenticacao_view_model.dart';
 import 'view_models/dashboard_coordenacao_view_model.dart';
+import 'view_models/documentos_view_model.dart';
 import 'view_models/equipe_view_model.dart';
 import 'view_models/odontograma_view_model.dart';
 import 'view_models/tema_view_model.dart';
@@ -77,6 +80,7 @@ class MyApp extends StatelessWidget {
     this.dashboardRepository,
     this.inviteToken,
     this.compartilhadorPdf = const CompartilhadorPdf(),
+    this.arquivos = const ArquivosDispositivo(),
     super.key,
   });
 
@@ -95,6 +99,9 @@ class MyApp extends StatelessWidget {
   /// Entrega o PDF do relatório; os testes trocam por um falso.
   final CompartilhadorPdf compartilhadorPdf;
 
+  /// Escolhe e salva arquivos no aparelho; os testes trocam por um falso.
+  final ArquivosDispositivo arquivos;
+
   /// Token do link de ativação (`/?convite=...`); quando presente, abre a ativação de conta.
   final String? inviteToken;
 
@@ -102,6 +109,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider<CompartilhadorPdf?>.value(value: compartilhadorPdf),
+      Provider<ArquivosDispositivo?>.value(value: arquivos),
       ChangeNotifierProvider(create: (_) => TemaViewModel()..load()),
       ChangeNotifierProvider(
         create: (_) => AutenticacaoViewModel(repository: authRepository),
@@ -127,6 +135,11 @@ class MyApp extends StatelessWidget {
         ),
       ),
       _porSessao(() => PacienteViewModel(repository: patientRepository)),
+      _porSessao(
+        () => DocumentosViewModel(
+          repository: DocumentoRepository(apiClient: authRepository.apiClient),
+        ),
+      ),
       _porSessao(
         () => AtendimentoViewModel(
           atendimentoRepository: atendimentoRepository,
