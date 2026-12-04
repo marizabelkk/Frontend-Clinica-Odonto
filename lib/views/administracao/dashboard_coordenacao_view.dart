@@ -9,6 +9,7 @@ import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/dashboard_coordenacao_view_model.dart';
+import 'widgets/escolher_periodo_dialog.dart';
 import 'widgets/fichas_por_status.dart';
 
 part 'widgets/dashboard_coordenacao_widgets.dart';
@@ -51,9 +52,21 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
   Future<void> _carregar() =>
       context.read<DashboardCoordenacaoViewModel>().load(_periodo);
 
-  void _escolher(PeriodoPainel periodo) {
+  Future<void> _escolher(PeriodoPainel periodo) async {
+    if (periodo != PeriodoPainel.personalizado) {
+      setState(() => _periodo = periodo);
+      await _carregar();
+      return;
+    }
+    final model = context.read<DashboardCoordenacaoViewModel>();
+    final intervalo = await escolherPeriodo(
+      context,
+      atual: model.personalizado,
+    );
+    // Desistiu: continua no período que estava.
+    if (intervalo == null || !mounted) return;
     setState(() => _periodo = periodo);
-    _carregar();
+    await model.escolherPersonalizado(intervalo);
   }
 
   @override
@@ -108,15 +121,32 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
             children: [
               for (final periodo in PeriodoPainel.doPainel)
                 ChoiceChip(
+                  avatar: periodo == PeriodoPainel.personalizado
+                      ? const Icon(Icons.date_range_outlined, size: 18)
+                      : null,
                   label: Text(periodo.label),
                   selected: _periodo == periodo,
+                  // O personalizado reabre a escolha mesmo já selecionado.
                   onSelected: (_) => _escolher(periodo),
                 ),
             ],
-          )
-        else
-          Text('Todo o período', style: Theme.of(context).textTheme.bodyMedium),
+          ),
         const SizedBox(height: AppSpacing.md),
+        _PeriodoAtual(periodo: model.efetivo(_periodo)),
+        if (_semDataFinal(model)) ...[
+          const SizedBox(height: AppSpacing.md),
+          AppNotice(
+            title: 'Data final ainda não aplicada',
+            message:
+                'O servidor ainda não filtra pela data final. Os números '
+                'vão de ${formatarData(model.personalizado!.inicio)} até hoje.',
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        if (dados != null) ...[
+          _Estatisticas(dados: dados),
+          const SizedBox(height: AppSpacing.xl),
+        ],
         AppTabBar(
           controller: _abas,
           tabs: [
@@ -130,10 +160,21 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
         else if (dados == null)
           const AppListSkeleton()
         else
-          ..._lista(dados, model.efetivo(_periodo)),
+          Column(
+            key: const Key('painel-lista'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _lista(dados, model.efetivo(_periodo)),
+          ),
       ],
     );
   }
+
+  /// Período personalizado que termina antes de hoje, sem a data final
+  /// confirmada pelo servidor.
+  bool _semDataFinal(DashboardCoordenacaoViewModel model) =>
+      model.efetivo(_periodo) == PeriodoPainel.personalizado &&
+      !model.fimDisponivel &&
+      model.intervalo(PeriodoPainel.personalizado, DateTime.now()).$2 != null;
 
   List<Widget> _lista(DashboardCoordenacaoModel dados, PeriodoPainel periodo) {
     final alunos = _abas.index == 0;

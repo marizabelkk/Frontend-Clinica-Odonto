@@ -7,11 +7,16 @@ class DashboardRepository {
 
   final ApiClient apiClient;
 
-  Future<DashboardCoordenacaoModel> getCoordenacao({DateTime? desde}) async {
+  /// [desde] entra no período; [ate] é o primeiro instante fora dele.
+  Future<DashboardCoordenacaoModel> getCoordenacao({
+    DateTime? desde,
+    DateTime? ate,
+  }) async {
     final response = await apiClient.dio.get<Map<String, dynamic>>(
       'dashboard/coordenacao',
       queryParameters: {
         if (desde != null) 'desde': desde.toUtc().toIso8601String(),
+        if (ate != null) 'ate': ate.toUtc().toIso8601String(),
       },
     );
     final data = response.data;

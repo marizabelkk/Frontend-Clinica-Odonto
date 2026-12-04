@@ -70,7 +70,7 @@ class _ResumoClinica extends StatelessWidget {
     PeriodoPainel.mes => 'Mensal',
     PeriodoPainel.ano => 'Anual',
     PeriodoPainel.tudo => 'Todos os anos',
-    PeriodoPainel.semestre => periodo.label,
+    PeriodoPainel.semestre || PeriodoPainel.personalizado => periodo.label,
   };
 
   /// Período dos números na tela; enquanto carregam, o do pedido.
@@ -85,6 +85,9 @@ class _ResumoClinica extends StatelessWidget {
       PeriodoPainel.ano => 'ano de ${data.year}',
       PeriodoPainel.tudo => 'todos os anos',
       PeriodoPainel.semestre => periodo.label,
+      PeriodoPainel.personalizado =>
+        context.read<DashboardCoordenacaoViewModel>().personalizado?.rotulo ??
+            periodo.label,
     };
     final cor = Theme.of(context).colorScheme.primary;
     return Row(

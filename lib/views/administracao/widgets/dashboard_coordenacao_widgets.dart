@@ -6,7 +6,205 @@ String _noPeriodo(PeriodoPainel periodo) => switch (periodo) {
   PeriodoPainel.semestre => ' neste semestre',
   PeriodoPainel.ano => ' neste ano',
   PeriodoPainel.tudo => '',
+  PeriodoPainel.personalizado => ' no período',
 };
+
+/// Ex.: "Período: janeiro a outubro de 2026".
+class _PeriodoAtual extends StatelessWidget {
+  const _PeriodoAtual({required this.periodo});
+
+  final PeriodoPainel periodo;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.watch<DashboardCoordenacaoViewModel>();
+    final agora = DateTime.now();
+    final nome = switch (periodo) {
+      PeriodoPainel.mes => nomeMes(agora),
+      PeriodoPainel.semestre =>
+        agora.month <= 6
+            ? 'janeiro a junho de ${agora.year}'
+            : 'julho a dezembro de ${agora.year}',
+      PeriodoPainel.ano => 'ano de ${agora.year}',
+      PeriodoPainel.tudo => 'todo o período',
+      PeriodoPainel.personalizado =>
+        model.personalizado?.rotulo ?? 'todo o período',
+    };
+    final cor = Theme.of(context).colorScheme.primary;
+    return Row(
+      spacing: AppSpacing.sm,
+      children: [
+        Icon(Icons.calendar_month_outlined, size: 20, color: cor),
+        Expanded(
+          child: Text(
+            'Período: $nome',
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium!.copyWith(color: cor),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Destaques do período e totais gerais da clínica.
+class _Estatisticas extends StatelessWidget {
+  const _Estatisticas({required this.dados});
+
+  final DashboardCoordenacaoModel dados;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.watch<DashboardCoordenacaoViewModel>();
+    final estatisticas = dados.estatisticas;
+    String? total(int? valor) => valor?.toString();
+    final itens = [
+      _destaque(
+        'Aluno com mais fichas aprovadas',
+        dados.alunoMaisAprovacoes,
+        'ficha aprovada',
+        'fichas aprovadas',
+        vazio: 'Nenhuma ficha aprovada no período',
+      ),
+      _destaque(
+        'Aluno com mais atendimentos',
+        dados.alunoMaisAtendimentos,
+        'atendimento',
+        'atendimentos',
+        vazio: 'Nenhum atendimento no período',
+      ),
+      _destaque(
+        'Professor que mais aprovou',
+        dados.professorMaisAprovacoes,
+        'aprovação',
+        'aprovações',
+        vazio: 'Nenhuma aprovação no período',
+      ),
+      (
+        titulo: 'Usuários cadastrados',
+        valor:
+            total(estatisticas.usuariosTotal ?? model.usuariosContados) ?? '—',
+        detalhe: 'Todas as contas, em qualquer data',
+      ),
+      (
+        titulo: 'Pacientes cadastrados',
+        valor:
+            total(estatisticas.pacientesTotal ?? model.pacientesContados) ??
+            '—',
+        detalhe: 'Em qualquer data',
+      ),
+      (
+        titulo: 'Atendimentos no período',
+        valor: '${dados.atendimentosNoPeriodo}',
+        detalhe: dados.atendimentosCompletos
+            ? 'De todos os alunos'
+            : 'Somente alunos com conta ativa',
+      ),
+    ];
+    final destaquesDaLista =
+        estatisticas.alunoMaisAprovacoes == null ||
+        estatisticas.alunoMaisAtendimentos == null ||
+        estatisticas.professorMaisAprovacoes == null;
+    final secundario = Theme.of(
+      context,
+    ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary);
+    return AppCard(
+      title: 'Estatísticas gerais',
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final colunas = box.maxWidth >= 880
+              ? 3
+              : box.maxWidth >= 520
+              ? 2
+              : 1;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.sm,
+            children: [
+              for (var i = 0; i < itens.length; i += colunas)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.sm,
+                    children: [
+                      for (var j = i; j < i + colunas; j++)
+                        Expanded(
+                          child: j < itens.length
+                              ? _Estatistica(itens[j])
+                              : const SizedBox.shrink(),
+                        ),
+                    ],
+                  ),
+                ),
+              if (destaquesDaLista)
+                Text(
+                  'Destaques entre as contas ativas. Empates aparecem juntos.',
+                  style: secundario,
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  static _Item _destaque(
+    String titulo,
+    DestaqueModel? destaque,
+    String singular,
+    String plural, {
+    required String vazio,
+  }) => destaque == null
+      ? (titulo: titulo, valor: '—', detalhe: vazio)
+      : (
+          titulo: titulo,
+          valor: destaque.nomesTexto,
+          detalhe: contagem(destaque.total, singular, plural),
+        );
+}
+
+typedef _Item = ({String titulo, String valor, String detalhe});
+
+class _Estatistica extends StatelessWidget {
+  const _Estatistica(this.item);
+
+  final _Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          border: Border.all(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.xs,
+          children: [
+            Text(
+              item.titulo,
+              style: text.labelMedium!.copyWith(
+                color: context.brand.textSecondary,
+              ),
+            ),
+            Text(item.valor, style: text.titleMedium),
+            Text(
+              item.detalhe,
+              style: text.bodySmall!.copyWith(
+                color: context.brand.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _AlunoCard extends StatelessWidget {
   const _AlunoCard({required this.aluno, required this.periodo});

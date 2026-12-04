@@ -106,6 +106,11 @@ class MyApp extends StatelessWidget {
           repository:
               dashboardRepository ??
               DashboardRepository(apiClient: authRepository.apiClient),
+          // Só quando a API ainda não manda os totais gerais.
+          contarUsuarios: () async =>
+              (await authRepository.listUsuarios()).length,
+          contarPacientes: () async =>
+              (await patientRepository.searchPatients()).length,
         ),
       ),
       _porSessao(() => PacienteViewModel(repository: patientRepository)),

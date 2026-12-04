@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ondonto_uninassau/core/network/api_client.dart';
 import 'package:ondonto_uninassau/core/network/auth_token_store.dart';
 import 'package:ondonto_uninassau/main.dart';
+import 'package:ondonto_uninassau/core/utils/api_date.dart';
 import 'package:ondonto_uninassau/models/dashboard_coordenacao_model.dart';
 import 'package:ondonto_uninassau/services/repositories/atendimento_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/autenticacao_repository.dart';
@@ -49,8 +50,14 @@ void main() {
   Future<void> abrirPainel(WidgetTester tester) =>
       tocar(tester, find.text('Ver painel'));
 
+  /// Só na lista de alunos ou professores (os destaques repetem nomes).
+  Finder naLista(String texto) => find.descendant(
+    of: find.byKey(const Key('painel-lista')),
+    matching: find.text(texto),
+  );
+
   double topo(WidgetTester tester, String texto) =>
-      tester.getTopLeft(find.text(texto)).dy;
+      tester.getTopLeft(naLista(texto)).dy;
 
   test('somas, ordem e períodos', () {
     final dados = DashboardCoordenacaoModel.fromJson(_numeros);
@@ -241,7 +248,7 @@ void main() {
     );
     expect(find.textContaining('Última avaliação: '), findsOneWidget);
     expect(find.text('Nenhuma ficha avaliada neste mês.'), findsOneWidget);
-    expect(find.text('Bruno Lima'), findsNothing);
+    expect(naLista('Bruno Lima'), findsNothing);
   });
 
   testWidgets('cada período pede a sua data', (tester) async {
@@ -271,8 +278,247 @@ void main() {
     expect(find.text('Mensal'), findsNothing);
     await abrirPainel(tester);
     expect(find.text('Este mês'), findsNothing);
-    expect(find.text('Todo o período'), findsOneWidget);
+    expect(find.text('Personalizado'), findsNothing);
+    expect(find.text('Período: todo o período'), findsOneWidget);
     expect(find.text('Nenhum atendimento iniciado.'), findsOneWidget);
+  });
+
+  test('período personalizado: rótulo, fim e pedido', () async {
+    final jan = IntervaloPainel.meses(DateTime(2026), DateTime(2026, 10));
+    expect(jan.rotulo, 'janeiro a outubro de 2026');
+    expect(jan.fim, DateTime(2026, 10, 31));
+    expect(jan.fimExclusivo, DateTime(2026, 11));
+    expect(
+      IntervaloPainel.meses(DateTime(2025, 10), DateTime(2026, 3)).rotulo,
+      'outubro de 2025 a março de 2026',
+    );
+    expect(
+      IntervaloPainel.meses(DateTime(2026, 10), DateTime(2026, 10)).rotulo,
+      'outubro de 2026',
+    );
+    expect(
+      IntervaloPainel(
+        inicio: DateTime(2026, 10),
+        fim: DateTime(2026, 11, 15, 18),
+      ).rotulo,
+      '01/10/2026 a 15/11/2026',
+    );
+    expect(
+      () => IntervaloPainel(inicio: DateTime(2026, 2), fim: DateTime(2026)),
+      throwsArgumentError,
+    );
+
+    final model = DashboardCoordenacaoViewModel(
+      repository: _RepositorioManual(),
+    );
+    final hoje = DateTime(2026, 12, 4, 15);
+    expect(model.intervalo(PeriodoPainel.personalizado, hoje), (null, null));
+    unawaited(model.escolherPersonalizado(jan));
+    expect(model.intervalo(PeriodoPainel.personalizado, hoje), (
+      DateTime(2026),
+      DateTime(2026, 11),
+    ));
+    // até hoje ou depois: a data final não muda nada e não vai
+    unawaited(
+      model.escolherPersonalizado(
+        IntervaloPainel.meses(DateTime(2026, 10), DateTime(2026, 12)),
+      ),
+    );
+    expect(model.intervalo(PeriodoPainel.personalizado, hoje), (
+      DateTime(2026, 10),
+      null,
+    ));
+  });
+
+  test('destaques: empates, zeros e o que vem da API', () {
+    final dados = DashboardCoordenacaoModel.fromJson(_numeros);
+    expect(dados.alunoMaisAprovacoes!.nomesTexto, 'Bruno Lima');
+    expect(dados.alunoMaisAprovacoes!.total, 3);
+    expect(dados.alunoMaisAtendimentos!.total, 8);
+    expect(dados.professorMaisAprovacoes!.nomesTexto, 'Rita Professora');
+    expect(dados.atendimentosNoPeriodo, 12);
+    expect(dados.atendimentosCompletos, isFalse);
+
+    final empate = DestaqueModel.maior(
+      ['Carla', 'ana', 'Bruno'],
+      (nome) => nome == 'Carla' ? 1 : 2,
+      (nome) => nome,
+    );
+    expect(empate!.nomesTexto, 'ana e Bruno');
+    expect(DestaqueModel.maior(['Ana'], (_) => 0, (n) => n), isNull);
+
+    final daApi = DashboardCoordenacaoModel.fromJson({
+      ..._numeros,
+      'estatisticas': {
+        'usuarios_total': 50,
+        'atendimentos_total': 40,
+        'destaques': {
+          'aluno_mais_fichas_aprovadas': [
+            {'id': 7, 'nome': 'Eva Inativa', 'total': 9},
+          ],
+          'professor_mais_aprovacoes': 'formato errado',
+        },
+      },
+    });
+    expect(daApi.estatisticas.usuariosTotal, 50);
+    expect(daApi.estatisticas.pacientesTotal, isNull);
+    expect(daApi.atendimentosNoPeriodo, 40);
+    expect(daApi.alunoMaisAprovacoes!.nomesTexto, 'Eva Inativa');
+    // formato inesperado: calcula pela lista
+    expect(daApi.professorMaisAprovacoes!.nomesTexto, 'Rita Professora');
+  });
+
+  testWidgets('o Painel mostra as estatísticas gerais', (tester) async {
+    final api = await entrar(tester);
+    await abrirPainel(tester);
+    Finder caixa(String titulo) => find.ancestor(
+      of: find.text(titulo),
+      matching: find.byType(MergeSemantics),
+    );
+    String valores(String titulo) => tester
+        .widgetList<Text>(
+          find.descendant(of: caixa(titulo), matching: find.byType(Text)),
+        )
+        .map((t) => t.data)
+        .join(' | ');
+
+    expect(find.text('Estatísticas gerais'), findsOneWidget);
+    expect(
+      valores('Aluno com mais fichas aprovadas'),
+      'Aluno com mais fichas aprovadas | Bruno Lima | 3 fichas aprovadas',
+    );
+    expect(
+      valores('Aluno com mais atendimentos'),
+      'Aluno com mais atendimentos | Bruno Lima | 8 atendimentos',
+    );
+    expect(
+      valores('Professor que mais aprovou'),
+      'Professor que mais aprovou | Rita Professora | 5 aprovações',
+    );
+    // sem os totais da API, o app conta as listas
+    expect(valores('Usuários cadastrados'), contains('| 7 |'));
+    expect(valores('Pacientes cadastrados'), contains('| 3 |'));
+    expect(
+      valores('Atendimentos no período'),
+      contains('12 | Somente alunos com conta ativa'),
+    );
+    expect(find.textContaining('Destaques entre as contas ativas'), findsOne);
+
+    api.estatisticas = {
+      'usuarios_total': 50,
+      'pacientes_total': 120,
+      'atendimentos_total': 40,
+      'destaques': {
+        'aluno_mais_fichas_aprovadas': [
+          {'id': 7, 'nome': 'Eva Inativa', 'total': 9},
+          {'id': 2, 'nome': 'Bruno Lima', 'total': 9},
+        ],
+        'aluno_mais_atendimentos': [
+          {'id': 2, 'nome': 'Bruno Lima', 'total': 8},
+        ],
+        'professor_mais_aprovacoes': [
+          {'id': 9, 'nome': 'Rita Professora', 'total': 5},
+        ],
+      },
+    };
+    await tocar(tester, find.byTooltip('Atualizar'));
+    expect(
+      valores('Aluno com mais fichas aprovadas'),
+      contains('Eva Inativa e Bruno Lima | 9 fichas aprovadas'),
+    );
+    expect(valores('Usuários cadastrados'), contains('| 50 |'));
+    expect(valores('Pacientes cadastrados'), contains('| 120 |'));
+    expect(
+      valores('Atendimentos no período'),
+      contains('40 | De todos os alunos'),
+    );
+    expect(
+      find.textContaining('Destaques entre as contas ativas'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('período personalizado por meses, com e sem a data final', (
+    tester,
+  ) async {
+    final api = await entrar(tester);
+    await abrirPainel(tester);
+    final agora = DateTime.now();
+    final antes = api.desdes.length;
+
+    // desistir não muda nada
+    await tocar(tester, find.text('Personalizado'));
+    expect(find.text('Escolher período'), findsOneWidget);
+    await tocar(tester, find.text('Cancelar'));
+    expect(api.desdes.length, antes);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Este mês'))
+          .selected,
+      isTrue,
+    );
+
+    // o mês final antes do inicial não é aceito
+    final passado = agora.year - 1;
+    Future<void> escolherAno(String campo, int de, int para) async {
+      await tocar(tester, find.byKey(ValueKey('$campo-ano-$de')));
+      await tocar(tester, find.text('$para').last);
+    }
+
+    await tocar(tester, find.text('Personalizado'));
+    await escolherAno('Até', agora.year, passado);
+    await tocar(tester, find.text('Aplicar'));
+    expect(find.text('O mês final vem antes do inicial.'), findsOneWidget);
+
+    // janeiro até o mês atual, no ano passado
+    await escolherAno('De', agora.year, passado);
+    await tocar(tester, find.text('Aplicar'));
+    expect(find.text('Escolher período'), findsNothing);
+    expect(api.desdes.last, DateTime(passado).toUtc().toIso8601String());
+    expect(
+      api.ates.last,
+      DateTime(passado, agora.month + 1).toUtc().toIso8601String(),
+    );
+    final rotulo = IntervaloPainel.meses(
+      DateTime(passado),
+      DateTime(passado, agora.month),
+    ).rotulo;
+    expect(find.text('Período: $rotulo'), findsOneWidget);
+    expect(find.text('Nenhum atendimento iniciado no período.'), findsOne);
+    // o servidor ainda não aplica a data final: avisa
+    expect(find.text('Data final ainda não aplicada'), findsOneWidget);
+    expect(
+      find.textContaining('vão de 01/01/$passado até hoje'),
+      findsOneWidget,
+    );
+
+    api.comFim = true;
+    await tocar(tester, find.byTooltip('Atualizar'));
+    expect(find.text('Data final ainda não aplicada'), findsNothing);
+    expect(find.text('Período: $rotulo'), findsOneWidget);
+  });
+
+  testWidgets('período personalizado por datas', (tester) async {
+    final api = await entrar(tester);
+    await abrirPainel(tester);
+    final hoje = DateTime.now();
+    await tocar(tester, find.text('Personalizado'));
+    await tocar(tester, find.text('Por datas'));
+    await tocar(tester, find.text('Aplicar'));
+    expect(find.text('Escolha a data inicial e a final.'), findsOneWidget);
+    for (final campo in ['Data inicial', 'Data final']) {
+      await tocar(tester, find.text('$campo: escolher'));
+      await tocar(tester, find.text('OK'));
+    }
+    await tocar(tester, find.text('Aplicar'));
+    // termina hoje: a data final não vai
+    expect(
+      api.desdes.last,
+      DateTime(hoje.year, hoje.month, hoje.day).toUtc().toIso8601String(),
+    );
+    expect(api.ates.last, isNull);
+    expect(find.text('Período: ${formatarData(hoje)}'), findsOneWidget);
+    expect(find.text('Data final ainda não aplicada'), findsNothing);
   });
 
   testWidgets('erro no Painel permite tentar de novo', (tester) async {
@@ -281,9 +527,10 @@ void main() {
     api.numerosFalham = true;
     await tocar(tester, find.byTooltip('Atualizar'));
     expect(find.text('Bruno Lima'), findsNothing);
+    expect(find.text('Estatísticas gerais'), findsNothing);
     api.numerosFalham = false;
     await tocar(tester, find.text('Tentar novamente'));
-    expect(find.text('Bruno Lima'), findsOneWidget);
+    expect(naLista('Bruno Lima'), findsOneWidget);
   });
 
   for (final largura in [360.0, 768.0, 1024.0, 1440.0, 1920.0]) {
@@ -406,7 +653,10 @@ class _RepositorioManual implements DashboardRepository {
   ApiClient get apiClient => throw UnimplementedError();
 
   @override
-  Future<DashboardCoordenacaoModel> getCoordenacao({DateTime? desde}) {
+  Future<DashboardCoordenacaoModel> getCoordenacao({
+    DateTime? desde,
+    DateTime? ate,
+  }) {
     pedidos.add(Completer());
     return pedidos.last.future;
   }
@@ -448,8 +698,15 @@ Widget _app(_Api api) {
 class _Api implements HttpClientAdapter {
   bool numerosFalham = false, usuariosFalham = false, comFiltro = true;
 
+  /// Se o servidor já aplica e devolve a data final.
+  bool comFim = false;
+
+  /// Bloco `estatisticas` da resposta; null = o servidor ainda não manda.
+  Map<String, Object?>? estatisticas;
+
   /// Período de cada pedido de números; null = sem filtro.
   final desdes = <String?>[];
+  final ates = <String?>[];
 
   static const _admin = {
     'id': 99,
@@ -466,7 +723,11 @@ class _Api implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     final desde = options.queryParameters['desde'] as String?;
-    if (options.path == 'dashboard/coordenacao') desdes.add(desde);
+    final ate = options.queryParameters['ate'] as String?;
+    if (options.path == 'dashboard/coordenacao') {
+      desdes.add(desde);
+      ates.add(ate);
+    }
     final (int status, Object body) = switch ((options.method, options.path)) {
       ('POST', 'auth/login') => (
         200,
@@ -482,7 +743,22 @@ class _Api implements HttpClientAdapter {
       ('GET', 'dashboard/coordenacao') =>
         numerosFalham
             ? (500, {'detail': 'erro'})
-            : (200, {..._numeros, if (comFiltro) 'desde': ?desde}),
+            : (
+                200,
+                {
+                  ..._numeros,
+                  if (comFiltro) 'desde': ?desde,
+                  if (comFim) 'ate': ?ate,
+                  'estatisticas': ?estatisticas,
+                },
+              ),
+      ('GET', 'pacientes') => (
+        200,
+        [
+          for (var i = 1; i <= 3; i++)
+            {'id': i, 'nome_completo': 'Paciente $i'},
+        ],
+      ),
       _ => (404, {'detail': 'não mapeado'}),
     };
     return ResponseBody.fromString(

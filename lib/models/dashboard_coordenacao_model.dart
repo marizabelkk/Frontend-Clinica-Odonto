@@ -91,11 +91,100 @@ class DesempenhoProfessorModel {
       );
 }
 
+/// Quem mais se destacou num número. Empates ficam todos.
+class DestaqueModel {
+  const DestaqueModel({required this.nomes, required this.total});
+
+  final List<String> nomes;
+  final int total;
+
+  /// Ex.: "Ana Souza" ou "Ana Souza e Bruno Lima".
+  String get nomesTexto => switch (nomes.length) {
+    0 => '',
+    1 => nomes.single,
+    _ => '${nomes.sublist(0, nomes.length - 1).join(', ')} e ${nomes.last}',
+  };
+
+  /// O maior valor maior que zero, com todos os empatados, em ordem de nome.
+  static DestaqueModel? maior<T>(
+    Iterable<T> itens,
+    int Function(T) valor,
+    String Function(T) nome,
+  ) {
+    var maximo = 0;
+    for (final item in itens) {
+      if (valor(item) > maximo) maximo = valor(item);
+    }
+    if (maximo == 0) return null;
+    final nomes = [
+      for (final item in itens)
+        if (valor(item) == maximo) nome(item),
+    ]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return DestaqueModel(nomes: nomes, total: maximo);
+  }
+
+  /// `[{"nome": "Ana", "total": 9}, ...]` da API; null se não vier.
+  static DestaqueModel? tentar(Object? json) {
+    if (json is! List || json.isEmpty) return null;
+    final nomes = <String>[];
+    int? total;
+    for (final item in json) {
+      if (item is! Map || item['nome'] is! String || item['total'] is! int) {
+        return null;
+      }
+      nomes.add(item['nome'] as String);
+      total = item['total'] as int;
+    }
+    return total == null || total == 0
+        ? null
+        : DestaqueModel(nomes: nomes, total: total);
+  }
+}
+
+/// Totais e destaques que só a API sabe calcular por completo (inclui contas
+/// inativas e cadastros fora das listas). Cada campo é null quando a API
+/// ainda não o manda: o app usa o que consegue calcular.
+class EstatisticasClinicaModel {
+  const EstatisticasClinicaModel({
+    this.usuariosTotal,
+    this.pacientesTotal,
+    this.atendimentosTotal,
+    this.alunoMaisAprovacoes,
+    this.alunoMaisAtendimentos,
+    this.professorMaisAprovacoes,
+  });
+
+  final int? usuariosTotal, pacientesTotal, atendimentosTotal;
+  final DestaqueModel? alunoMaisAprovacoes,
+      alunoMaisAtendimentos,
+      professorMaisAprovacoes;
+
+  /// Sem o bloco ou com valores fora do formato: tudo null.
+  factory EstatisticasClinicaModel.fromJson(Object? json) {
+    if (json is! Map) return const EstatisticasClinicaModel();
+    int? inteiro(String chave) =>
+        json[chave] is int ? json[chave] as int : null;
+    final destaques = json['destaques'];
+    DestaqueModel? destaque(String chave) =>
+        destaques is Map ? DestaqueModel.tentar(destaques[chave]) : null;
+    return EstatisticasClinicaModel(
+      usuariosTotal: inteiro('usuarios_total'),
+      pacientesTotal: inteiro('pacientes_total'),
+      atendimentosTotal: inteiro('atendimentos_total'),
+      alunoMaisAprovacoes: destaque('aluno_mais_fichas_aprovadas'),
+      alunoMaisAtendimentos: destaque('aluno_mais_atendimentos'),
+      professorMaisAprovacoes: destaque('professor_mais_aprovacoes'),
+    );
+  }
+}
+
 class DashboardCoordenacaoModel {
   const DashboardCoordenacaoModel({
     required this.alunos,
     required this.professores,
     this.desde,
+    this.ate,
+    this.estatisticas = const EstatisticasClinicaModel(),
   });
 
   final List<DesempenhoAlunoModel> alunos;
@@ -103,6 +192,33 @@ class DashboardCoordenacaoModel {
 
   /// Início do período, confirmado pelo servidor. Null = todo o período.
   final DateTime? desde;
+
+  /// Fim do período (excluído), confirmado pelo servidor. Null = até agora.
+  final DateTime? ate;
+
+  final EstatisticasClinicaModel estatisticas;
+
+  /// Atendimentos do período. Sem o total da API, soma os alunos ativos.
+  int get atendimentosNoPeriodo =>
+      estatisticas.atendimentosTotal ?? atendimentosTotal;
+
+  /// Falso quando o total soma só as contas ativas.
+  bool get atendimentosCompletos => estatisticas.atendimentosTotal != null;
+
+  /// Destaques: da API (com contas inativas) ou das contas ativas da lista.
+  /// O atendimento conta para o autor; a aprovação, para quem enviou a
+  /// versão aprovada (regra da API).
+  DestaqueModel? get alunoMaisAprovacoes =>
+      estatisticas.alunoMaisAprovacoes ??
+      DestaqueModel.maior(alunos, (a) => a.fichas.aprovada, (a) => a.nome);
+
+  DestaqueModel? get alunoMaisAtendimentos =>
+      estatisticas.alunoMaisAtendimentos ??
+      DestaqueModel.maior(alunos, (a) => a.atendimentosTotal, (a) => a.nome);
+
+  DestaqueModel? get professorMaisAprovacoes =>
+      estatisticas.professorMaisAprovacoes ??
+      DestaqueModel.maior(professores, (p) => p.fichasAprovadas, (p) => p.nome);
 
   int get atendimentosTotal =>
       alunos.fold(0, (soma, aluno) => soma + aluno.atendimentosTotal);
@@ -162,5 +278,7 @@ class DashboardCoordenacaoModel {
             ),
         ],
         desde: parseApiDate(json['desde']),
+        ate: parseApiDate(json['ate']),
+        estatisticas: EstatisticasClinicaModel.fromJson(json['estatisticas']),
       );
 }
