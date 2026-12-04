@@ -4,15 +4,19 @@ enum StatusFicha {
   rascunho('RASCUNHO'),
   aguardandoAprovacao('AGUARDANDO_APROVACAO'),
   correcaoSolicitada('CORRECAO_SOLICITADA'),
-  aprovada('APROVADA');
+  aprovada('APROVADA'),
+
+  /// Status que este app ainda não conhece (ex.: um novo status da API).
+  /// A ficha fica só para leitura, sem travar a tela.
+  desconhecido('');
 
   const StatusFicha(this.apiValue);
 
   final String apiValue;
 
   static StatusFicha fromApi(String value) => StatusFicha.values.firstWhere(
-    (status) => status.apiValue == value,
-    orElse: () => throw FormatException('Status de ficha desconhecido: $value'),
+    (status) => status != desconhecido && status.apiValue == value,
+    orElse: () => desconhecido,
   );
 }
 

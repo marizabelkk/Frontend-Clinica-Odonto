@@ -8,5 +8,6 @@ extension StatusFichaVisual on StatusFicha {
     StatusFicha.aguardandoAprovacao => FichaStatus.aguardando,
     StatusFicha.correcaoSolicitada => FichaStatus.correcao,
     StatusFicha.aprovada => FichaStatus.aprovada,
+    StatusFicha.desconhecido => FichaStatus.desconhecido,
   };
 }

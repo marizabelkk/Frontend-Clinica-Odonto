@@ -77,7 +77,16 @@ class AppBrandColors extends ThemeExtension<AppBrandColors> {
   }
 }
 
-enum FichaStatus { rascunho, aguardando, correcao, aprovada, recusada }
+enum FichaStatus {
+  rascunho,
+  aguardando,
+  correcao,
+  aprovada,
+  recusada,
+
+  /// Status que o app ainda não conhece.
+  desconhecido,
+}
 
 @immutable
 class StatusStyle {
@@ -183,6 +192,12 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
       Color(0xFFC91F2E),
       Color(0xFFFDECEE),
     ),
+    FichaStatus.desconhecido: StatusStyle(
+      'Status não reconhecido',
+      Icons.help_outline,
+      Color(0xFF4A5A70),
+      Color(0xFFEEF1F5),
+    ),
   });
 
   static const dark = AppStatusColors({
@@ -215,6 +230,12 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
       Icons.error_outline,
       Color(0xFFFF6B73),
       Color(0xFF3A1418),
+    ),
+    FichaStatus.desconhecido: StatusStyle(
+      'Status não reconhecido',
+      Icons.help_outline,
+      Color(0xFFA9B6C8),
+      Color(0xFF1F2D42),
     ),
   });
 

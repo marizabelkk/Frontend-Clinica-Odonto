@@ -7,7 +7,7 @@ String statusFichaLabel(String? status) => switch (status) {
   'CORRECAO_SOLICITADA' => 'Correção solicitada',
   'APROVADA' => 'Aprovada',
   null || '' => 'Sem ficha',
-  _ => status,
+  _ => 'Status não reconhecido',
 };
 
 /// Ex.: "Ana Souza (Coordenação)". Professor e aluno ficam só com o nome.

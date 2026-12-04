@@ -38,12 +38,9 @@ class AtendimentoModel {
     final rawFicha = json['ficha'];
     final ficha = rawFicha is Map ? Map<String, dynamic>.from(rawFicha) : null;
     final rawStatus = json['status'] ?? ficha?['status'];
-    StatusFicha? status;
-    if (rawStatus is String) {
-      for (final value in StatusFicha.values) {
-        if (value.apiValue == rawStatus) status = value;
-      }
-    }
+    final status = rawStatus is String && rawStatus.isNotEmpty
+        ? StatusFicha.fromApi(rawStatus)
+        : null;
     return AtendimentoModel(
       id: json['id'] as int,
       prontuarioId: json['prontuario_id'] as int?,
