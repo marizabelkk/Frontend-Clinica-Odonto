@@ -7,14 +7,17 @@ class DashboardRepository {
 
   final ApiClient apiClient;
 
-  Future<DashboardCoordenacaoModel> getCoordenacao() async {
+  Future<DashboardCoordenacaoModel> getCoordenacao({DateTime? desde}) async {
     final response = await apiClient.dio.get<Map<String, dynamic>>(
       'dashboard/coordenacao',
+      queryParameters: {
+        if (desde != null) 'desde': desde.toUtc().toIso8601String(),
+      },
     );
     final data = response.data;
     if (data == null) {
       throw const FormatException(
-        'A API retornou uma resposta vazia para o dashboard.',
+        'O servidor retornou uma resposta vazia para o painel.',
       );
     }
     return DashboardCoordenacaoModel.fromJson(data);
@@ -22,6 +25,6 @@ class DashboardRepository {
 
   static String userMessageFor(Object error) => apiErrorMessage(
     error,
-    fallback: 'Não foi possível carregar o dashboard. Tente novamente.',
+    fallback: 'Não foi possível carregar os números. Tente novamente.',
   );
 }

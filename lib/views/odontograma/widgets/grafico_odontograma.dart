@@ -1,121 +1,238 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../models/odontograma_model.dart';
+import '../../../ui/components/components.dart';
 import 'mapa_dentes.dart';
 
-/// Imagem do odontograma (numeração FDI) clicável: toque em um dente para
-/// selecioná-lo. Faces com condições registradas ficam marcadas.
-class GraficoOdontograma extends StatelessWidget {
+/// Marca de uma condição no desenho do dente.
+typedef MarcaDente = ({FaceDente face, Color cor});
+
+/// Mapa dos 52 dentes. Cada dente é um botão.
+class GraficoOdontograma extends StatefulWidget {
   const GraficoOdontograma({
     required this.registrosPorDente,
     required this.selectedTooth,
     required this.onToothTap,
-    this.conditionCodes = const {},
+    required this.corDe,
     super.key,
   });
 
   final Map<int, List<OdontogramaRegistroModel>> registrosPorDente;
   final int? selectedTooth;
-  final ValueChanged<int?> onToothTap;
-  final Map<int, String> conditionCodes;
+  final ValueChanged<int> onToothTap;
+  final Color Function(OdontogramaRegistroModel registro) corDe;
 
-  static const _semanticColors = <String, Color>{
-    'HIGIDO': Color(0xFF607D8B),
-    'CARIE': Color(0xFFD32F2F),
-    'RESTAURACAO': Color(0xFF1565C0),
-    'AUSENTE': Color(0xFF455A64),
-    'EXTRACAO_INDICADA': Color(0xFFF57C00),
-    'COROA': Color(0xFF7B1FA2),
-    'IMPLANTE': Color(0xFF00897B),
-    'ENDODONTIA': Color(0xFF3949AB),
-    'FRATURA': Color(0xFFC2185B),
-    'SELANTE': Color(0xFF2E7D32),
-    'RAIZ_RESIDUAL': Color(0xFF6D4C41),
-    'NAO_ERUPCIONADO': Color(0xFF00838F),
-    'PROTESE': Color(0xFFF9A825),
-    'MANCHA_BRANCA': Color(0xFFAFB42B),
-  };
-  static const _seedCodesById = <int, String>{
-    1: 'HIGIDO',
-    2: 'CARIE',
-    3: 'RESTAURACAO',
-    4: 'AUSENTE',
-    5: 'EXTRACAO_INDICADA',
-    6: 'COROA',
-    7: 'IMPLANTE',
-    8: 'ENDODONTIA',
-    9: 'FRATURA',
-    10: 'SELANTE',
-    11: 'RAIZ_RESIDUAL',
-    12: 'NAO_ERUPCIONADO',
-    13: 'PROTESE',
-    14: 'MANCHA_BRANCA',
-  };
+  @override
+  State<GraficoOdontograma> createState() => _GraficoOdontogramaState();
+}
 
-  /// Cores sem repeticao entre as condicoes do catalogo.
-  static Color colorForCondicao(int condicaoId, {String? codigo}) {
-    final normalizedCode =
-        (codigo ?? _seedCodesById[condicaoId])?.toUpperCase();
-    final semanticColor = _semanticColors[normalizedCode];
-    if (semanticColor != null) return semanticColor;
-    return HSVColor.fromAHSV(
-      1,
-      (condicaoId * 137.508) % 360,
-      .78,
-      .86,
-    ).toColor();
+class _GraficoOdontogramaState extends State<GraficoOdontograma> {
+  static const _meio = AppSpacing.lg;
+
+  final _rolagem = ScrollController();
+  double _lado = 0;
+
+  @override
+  void didUpdateWidget(GraficoOdontograma oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final dente = widget.selectedTooth;
+    if (dente != null && dente != oldWidget.selectedTooth) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _mostrar(dente));
+    }
+  }
+
+  @override
+  void dispose() {
+    _rolagem.dispose();
+    super.dispose();
+  }
+
+  double get _largura => _lado * 16 + _meio;
+
+  /// Escolhido na lista, o dente pode estar fora da parte visível do mapa.
+  void _mostrar(int dente) {
+    if (!mounted || !_rolagem.hasClients) return;
+    final posicao = _rolagem.position;
+    if (posicao.maxScrollExtent <= 0) return;
+    for (final (direita, esquerda) in MapaDentes.arcadas) {
+      final d = direita.indexOf(dente), e = esquerda.indexOf(dente);
+      if (d < 0 && e < 0) continue;
+      final inicio = d >= 0
+          ? _largura / 2 - _meio / 2 - (direita.length - d) * _lado
+          : _largura / 2 + _meio / 2 + e * _lado;
+      if (inicio >= posicao.pixels &&
+          inicio + _lado <= posicao.pixels + posicao.viewportDimension) {
+        return;
+      }
+      _rolagem.animateTo(
+        (inicio + _lado / 2 - posicao.viewportDimension / 2).clamp(
+          0,
+          posicao.maxScrollExtent,
+        ),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+      return;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark
-        ? AppTheme.gold
-        : Theme.of(context).colorScheme.primary;
-    final marked = registrosPorDente;
-
-    // O desenho é um JPG de fundo branco: mantém o "papel" branco também no modo escuro.
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: ColoredBox(
-        color: Colors.white,
-        child: AspectRatio(
-          aspectRatio: MapaDentes.imageWidth / MapaDentes.imageHeight,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final size = constraints.biggest;
-              return GestureDetector(
+    // No toque, o dente precisa caber no dedo; com mouse, pode ser menor.
+    final minimo = context.isExpanded ? 32.0 : 44.0;
+    return LayoutBuilder(
+      builder: (context, box) {
+        _lado = ((box.maxWidth - _meio) / 16).clamp(minimo, 64.0);
+        final rola = _largura > box.maxWidth;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (rola) ...[
+              Text(
+                'Deslize o mapa para o lado para ver todos os dentes.',
+                style: Theme.of(context).textTheme.bodySmall!.copyWith(
+                  color: context.brand.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            Scrollbar(
+              controller: _rolagem,
+              thumbVisibility: rola,
+              child: SingleChildScrollView(
                 key: const Key('odontograma-chart'),
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (details) => onToothTap(
-                  MapaDentes.toothAt(
-                    details.localPosition.dx / size.width * MapaDentes.imageWidth,
-                    details.localPosition.dy /
-                        size.height *
-                        MapaDentes.imageHeight,
+                controller: _rolagem,
+                scrollDirection: Axis.horizontal,
+                padding: EdgeInsets.only(bottom: rola ? AppSpacing.md : 0),
+                child: SizedBox(
+                  width: math.max(_largura, box.maxWidth),
+                  child: Column(
+                    children: [
+                      for (final (i, arcada) in MapaDentes.arcadas.indexed)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            top: switch (i) {
+                              0 => 0,
+                              2 => AppSpacing.xl,
+                              _ => AppSpacing.xs,
+                            },
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (final dente in arcada.$1) _dente(dente),
+                              const SizedBox(width: _meio),
+                              for (final dente in arcada.$2) _dente(dente),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      'assets/images/odontograma.jpg',
-                      fit: BoxFit.contain,
-                      semanticLabel: 'Odontograma FDI',
-                    ),
-                    CustomPaint(
-                      painter: _ToothPainter(
-                        marked: marked,
-                        conditionCodes: conditionCodes,
-                        selected: selectedTooth,
-                        accent: accent,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _dente(int numero) {
+    final registros = widget.registrosPorDente[numero] ?? const [];
+    return _Dente(
+      key: Key('dente-$numero'),
+      numero: numero,
+      lado: _lado,
+      selecionado: numero == widget.selectedTooth,
+      marcas: [
+        for (final registro in registros)
+          (face: registro.face, cor: widget.corDe(registro)),
+      ],
+      onTap: () => widget.onToothTap(numero),
+    );
+  }
+}
+
+class _Dente extends StatelessWidget {
+  const _Dente({
+    required this.numero,
+    required this.lado,
+    required this.selecionado,
+    required this.marcas,
+    required this.onTap,
+    super.key,
+  });
+
+  final int numero;
+  final double lado;
+  final bool selecionado;
+  final List<MarcaDente> marcas;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final condicoes = switch (marcas.length) {
+      0 => 'sem condições',
+      1 => '1 condição',
+      final total => '$total condições',
+    };
+    final rotulo = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$numero',
+          style: theme.textTheme.labelSmall!.copyWith(
+            fontWeight: selecionado ? FontWeight.w700 : null,
+          ),
+        ),
+        // O ponto diz que há condição, sem depender da cor da marca.
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: marcas.isEmpty ? null : scheme.onSurface,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ],
+    );
+    final desenho = CustomPaint(
+      size: Size.square(lado - 6),
+      painter: _PinturaDente(
+        numero: numero,
+        marcas: marcas,
+        linha: theme.brightness == Brightness.dark
+            ? context.brand.textSecondary
+            : scheme.onSurface,
+        fundo: selecionado ? context.brand.navyLight : scheme.surface,
+        destaque: selecionado ? scheme.primary : null,
+      ),
+    );
+    final acima = MapaDentes.isUpper(numero);
+    return Semantics(
+      button: true,
+      selected: selecionado,
+      label: 'Dente $numero, $condicoes',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        child: SizedBox(
+          width: lado,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpacing.xs,
+              children: acima ? [rotulo, desenho] : [desenho, rotulo],
+            ),
           ),
         ),
       ),
@@ -123,196 +240,96 @@ class GraficoOdontograma extends StatelessWidget {
   }
 }
 
-class _ToothPainter extends CustomPainter {
-  const _ToothPainter({
-    required this.marked,
-    required this.conditionCodes,
-    required this.selected,
-    required this.accent,
+class _PinturaDente extends CustomPainter {
+  const _PinturaDente({
+    required this.numero,
+    required this.marcas,
+    required this.linha,
+    required this.fundo,
+    required this.destaque,
   });
 
-  final Map<int, List<OdontogramaRegistroModel>> marked;
-  final Map<int, String> conditionCodes;
-  final int? selected;
-  final Color accent;
-
-  Rect _rectOf(FormatoDente shape, Size size) {
-    final sx = size.width / MapaDentes.imageWidth;
-    final sy = size.height / MapaDentes.imageHeight;
-    return Rect.fromCenter(
-      center: Offset(shape.cx * sx, shape.cy * sy),
-      width: shape.rx * 2 * sx,
-      height: shape.ry * 2 * sy,
-    );
-  }
+  final int numero;
+  final List<MarcaDente> marcas;
+  final Color linha, fundo;
+  final Color? destaque;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final sx = size.width / MapaDentes.imageWidth;
-    final sy = size.height / MapaDentes.imageHeight;
-    final scale = sx < sy ? sx : sy;
-    final recordsByFace = <int, List<OdontogramaRegistroModel>>{};
+    final area = Offset.zero & size;
+    final centro = area.center;
+    final raio = size.width / 2;
+    canvas.drawRect(area, Paint()..color = fundo);
 
-    marked.forEach((tooth, records) {
-      final shape = MapaDentes.shapes[tooth];
-      if (shape == null || records.isEmpty) return;
-      final wholeToothRecords = records
-          .where((record) => record.face == FaceDente.denteInteiro)
-          .toList();
-      if (wholeToothRecords.isNotEmpty) {
-        _paintWholeTooth(canvas, _rectOf(shape, size), wholeToothRecords, scale);
-      }
-      recordsByFace[tooth] = records
-          .where((record) => record.face != FaceDente.denteInteiro)
-          .toList();
-    });
-
-    final selectedShape = selected == null ? null : MapaDentes.shapes[selected];
-    final selectedRect = selectedShape == null
-        ? null
-        : _rectOf(selectedShape, size).inflate(2 * scale);
-    if (selectedRect != null) {
-      final selectedRRect = RRect.fromRectAndRadius(
-        selectedRect,
-        Radius.circular(5 * scale),
-      );
-      canvas
-        ..drawRRect(
-          selectedRRect,
-          Paint()..color = accent.withValues(alpha: .20),
-        )
-        ..drawRRect(
-          selectedRRect,
-          Paint()
-            ..color = accent.withValues(alpha: .85)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.5 * scale,
-        );
-    }
-
-    recordsByFace.forEach((tooth, records) {
-      final shape = MapaDentes.shapes[tooth];
-      if (shape == null || records.isEmpty) return;
-      final grouped = <Offset, List<OdontogramaRegistroModel>>{};
-      for (final record in records) {
-        final base = MapaDentes.faceCenter(tooth, record.face);
-        grouped.putIfAbsent(base, () => []).add(record);
-      }
-
-      for (final entry in grouped.entries) {
-        final base = entry.key;
-        final faceRecords = entry.value;
-        final isSideFace = (base.dx - shape.cx).abs() >
-            (base.dy - shape.cy).abs();
-        for (var i = 0; i < faceRecords.length; i++) {
-          final record = faceRecords[i];
-          final distribution = (i - (faceRecords.length - 1) / 2) * 16.0;
-          final offset = isSideFace
-              ? Offset(0, distribution)
-              : Offset(distribution, 0);
-          final center = Offset(
-            (base.dx + offset.dx) * sx,
-            (base.dy + offset.dy) * sy,
-          );
-          final color = GraficoOdontograma.colorForCondicao(
-            record.condicaoId,
-            codigo: conditionCodes[record.condicaoId],
-          );
-          final radius = 6 * scale;
-          canvas
-            ..drawCircle(
-              center,
-              radius,
-              Paint()..color = color.withValues(alpha: .82),
-            )
-            ..drawCircle(
-              center,
-              radius,
-              Paint()
-                ..color = color
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 1.8 * scale,
-            );
-        }
-      }
-    });
-
-    if (selectedRect != null) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(selectedRect, Radius.circular(5 * scale)),
-        Paint()
-          ..color = accent
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3 * scale,
-      );
-    }
-  }
-
-  void _paintWholeTooth(
-    Canvas canvas,
-    Rect rect,
-    List<OdontogramaRegistroModel> records,
-    double scale,
-  ) {
-    final bounds = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(4 * scale),
-    );
-    canvas.save();
-    canvas.clipRRect(bounds);
-    final stripeWidth = rect.width / records.length;
-    for (var i = 0; i < records.length; i++) {
-      final record = records[i];
-      final color = GraficoOdontograma.colorForCondicao(
-        record.condicaoId,
-        codigo: conditionCodes[record.condicaoId],
-      );
+    final inteiro = [
+      for (final marca in marcas)
+        if (marca.face == FaceDente.denteInteiro) marca.cor,
+    ];
+    final faixa = size.width / math.max(1, inteiro.length);
+    for (final (i, cor) in inteiro.indexed) {
       canvas.drawRect(
-        Rect.fromLTWH(
-          rect.left + stripeWidth * i,
-          rect.top,
-          stripeWidth + .5 * scale,
-          rect.height,
-        ),
-        Paint()..color = color.withValues(alpha: .32),
+        Rect.fromLTWH(faixa * i, 0, faixa, size.height),
+        Paint()..color = cor.withValues(alpha: .32),
       );
     }
-    canvas.restore();
+
+    // Quadrado, quadrado do meio e as diagonais entre eles: as cinco faces.
+    final meio = Rect.fromCenter(
+      center: centro,
+      width: size.width * .46,
+      height: size.height * .46,
+    );
+    final traco = Paint()
+      ..color = linha
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    canvas
+      ..drawRect(area.deflate(.6), traco)
+      ..drawRect(meio, traco)
+      ..drawLine(area.topLeft, meio.topLeft, traco)
+      ..drawLine(area.topRight, meio.topRight, traco)
+      ..drawLine(area.bottomLeft, meio.bottomLeft, traco)
+      ..drawLine(area.bottomRight, meio.bottomRight, traco);
+
+    final porPosicao = <Offset, List<Color>>{};
+    for (final marca in marcas) {
+      if (marca.face == FaceDente.denteInteiro) continue;
+      porPosicao
+          .putIfAbsent(MapaDentes.facePosition(numero, marca.face), () => [])
+          .add(marca.cor);
+    }
+    porPosicao.forEach((posicao, cores) {
+      // Várias condições na mesma face ficam lado a lado.
+      final passo = cores.length < 2
+          ? 0.0
+          : math.min(.6, 1.4 / (cores.length - 1));
+      for (final (i, cor) in cores.indexed) {
+        final desvio = (i - (cores.length - 1) / 2) * passo;
+        final ponto =
+            posicao + (posicao.dx == 0 ? Offset(desvio, 0) : Offset(0, desvio));
+        canvas.drawCircle(
+          centro + ponto * raio,
+          raio * .24,
+          Paint()..color = cor,
+        );
+      }
+    });
+
+    if (destaque case final cor?) {
+      canvas.drawRect(
+        area.deflate(1),
+        Paint()
+          ..color = cor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_ToothPainter oldDelegate) =>
-      oldDelegate.selected != selected ||
-      oldDelegate.accent != accent ||
-      !_sameCodes(oldDelegate.conditionCodes, conditionCodes) ||
-      !_sameMarks(oldDelegate.marked, marked);
-
-  static bool _sameCodes(Map<int, String> a, Map<int, String> b) {
-    if (a.length != b.length) return false;
-    for (final entry in a.entries) {
-      if (b[entry.key] != entry.value) return false;
-    }
-    return true;
-  }
-
-  static bool _sameMarks(
-    Map<int, List<OdontogramaRegistroModel>> a,
-    Map<int, List<OdontogramaRegistroModel>> b,
-  ) {
-    if (a.length != b.length) return false;
-    for (final entry in a.entries) {
-      final other = b[entry.key];
-      if (other == null || other.length != entry.value.length) return false;
-      for (var i = 0; i < entry.value.length; i++) {
-        final first = entry.value[i];
-        final second = other[i];
-        if (first.id != second.id ||
-            first.face != second.face ||
-            first.condicaoId != second.condicaoId) {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
+  bool shouldRepaint(_PinturaDente old) =>
+      old.linha != linha ||
+      old.fundo != fundo ||
+      old.destaque != destaque ||
+      !listEquals(old.marcas, marcas);
 }

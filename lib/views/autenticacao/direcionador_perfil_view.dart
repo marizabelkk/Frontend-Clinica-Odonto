@@ -68,7 +68,7 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
         builder: (context) =>
             InicioRecepcaoView(onBuscar: () => _abrirBusca(context)),
       ),
-      PerfilUsuario.admin => const DashboardCoordenacaoView(),
+      PerfilUsuario.admin => const InicioAdministradorView(),
       _ => Builder(
         builder: (context) => InicioAlunoView(
           usuario: usuario,
@@ -83,7 +83,7 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
           ? PacientesRecepcaoView(pedidoBusca: _pedidoBusca)
           : BuscarPacienteView(pedidoBusca: _pedidoBusca),
     AppDestination.atendimentos => const MeusAtendimentosView(),
-    AppDestination.usuarios => const InicioAdministradorView(),
+    AppDestination.painel => const DashboardCoordenacaoView(),
     AppDestination.perfil => PerfilView(
       usuario: usuario,
       onLogout: () => sairDaConta(context),

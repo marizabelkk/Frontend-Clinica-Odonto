@@ -16,6 +16,9 @@ class FichasPorStatusModel {
   final int correcaoSolicitada;
   final int aprovada;
 
+  int get total =>
+      rascunho + aguardandoAprovacao + correcaoSolicitada + aprovada;
+
   factory FichasPorStatusModel.fromJson(Map<String, dynamic> json) =>
       FichasPorStatusModel(
         rascunho: json['rascunho'] as int? ?? 0,
@@ -45,6 +48,8 @@ class DesempenhoAlunoModel {
   final int atendimentosFinalizados;
   final FichasPorStatusModel fichas;
   final DateTime? ultimoAtendimentoEm;
+
+  bool get semAtividade => atendimentosTotal == 0 && fichas.total == 0;
 
   factory DesempenhoAlunoModel.fromJson(Map<String, dynamic> json) =>
       DesempenhoAlunoModel(
@@ -93,10 +98,57 @@ class DashboardCoordenacaoModel {
   const DashboardCoordenacaoModel({
     required this.alunos,
     required this.professores,
+    this.desde,
   });
 
   final List<DesempenhoAlunoModel> alunos;
   final List<DesempenhoProfessorModel> professores;
+
+  /// Início do período, confirmado pelo servidor. Null = todo o período.
+  final DateTime? desde;
+
+  int get atendimentosTotal =>
+      alunos.fold(0, (soma, aluno) => soma + aluno.atendimentosTotal);
+
+  int get avaliacoesTotal => professores.fold(
+    0,
+    (soma, professor) => soma + professor.avaliacoesTotal,
+  );
+
+  FichasPorStatusModel get fichas => alunos.fold(
+    const FichasPorStatusModel(),
+    (soma, aluno) => FichasPorStatusModel(
+      rascunho: soma.rascunho + aluno.fichas.rascunho,
+      aguardandoAprovacao:
+          soma.aguardandoAprovacao + aluno.fichas.aguardandoAprovacao,
+      correcaoSolicitada:
+          soma.correcaoSolicitada + aluno.fichas.correcaoSolicitada,
+      aprovada: soma.aprovada + aluno.fichas.aprovada,
+    ),
+  );
+
+  /// Mais correções primeiro; depois mais fichas aguardando; depois o nome.
+  List<DesempenhoAlunoModel> get alunosOrdenados => [...alunos]
+    ..sort((a, b) {
+      final correcoes = b.fichas.correcaoSolicitada.compareTo(
+        a.fichas.correcaoSolicitada,
+      );
+      if (correcoes != 0) return correcoes;
+      final aguardando = b.fichas.aguardandoAprovacao.compareTo(
+        a.fichas.aguardandoAprovacao,
+      );
+      return aguardando != 0 ? aguardando : _porNome(a.nome, b.nome);
+    });
+
+  /// Mais avaliações primeiro; depois o nome.
+  List<DesempenhoProfessorModel> get professoresOrdenados =>
+      [...professores]..sort((a, b) {
+        final avaliacoes = b.avaliacoesTotal.compareTo(a.avaliacoesTotal);
+        return avaliacoes != 0 ? avaliacoes : _porNome(a.nome, b.nome);
+      });
+
+  static int _porNome(String a, String b) =>
+      a.toLowerCase().compareTo(b.toLowerCase());
 
   factory DashboardCoordenacaoModel.fromJson(Map<String, dynamic> json) =>
       DashboardCoordenacaoModel(
@@ -112,5 +164,6 @@ class DashboardCoordenacaoModel {
               Map<String, dynamic>.from(item as Map),
             ),
         ],
+        desde: parseApiDate(json['desde']),
       );
 }

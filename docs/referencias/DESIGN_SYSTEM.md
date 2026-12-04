@@ -87,6 +87,27 @@ Regras:
 - **Badges de contagem** nas abas de status usam a cor de texto do status como fundo e branco como texto. Exemplo: o "1" na aba "Aguardando aprovação" tem fundo `#8A5300`.
 - **Nunca usar a cor de status fora do contexto de status.** O verde não aparece em título de "Medicamentos", por exemplo.
 
+### 2.3.1 Condições do odontograma (`AppConditionColors`)
+
+Só no odontograma, sempre junto do nome da condição. Cor fora da lista: calculada pelo id.
+
+| Código | Claro | Escuro |
+|---|---|---|
+| `HIGIDO` | `#607D8B` | `#607D8B` |
+| `CARIE` | `#D32F2F` | `#D32F2F` |
+| `RESTAURACAO` | `#1565C0` | `#42A5F5` |
+| `AUSENTE` | `#455A64` | `#90A4AE` |
+| `EXTRACAO_INDICADA` | `#F57C00` | `#F57C00` |
+| `COROA` | `#7B1FA2` | `#BA68C8` |
+| `IMPLANTE` | `#00897B` | `#00897B` |
+| `ENDODONTIA` | `#3949AB` | `#7986CB` |
+| `FRATURA` | `#C2185B` | `#F06292` |
+| `SELANTE` | `#2E7D32` | `#2E7D32` |
+| `RAIZ_RESIDUAL` | `#6D4C41` | `#A1887F` |
+| `NAO_ERUPCIONADO` | `#00838F` | `#00838F` |
+| `PROTESE` | `#F9A825` | `#F9A825` |
+| `MANCHA_BRANCA` | `#AFB42B` | `#AFB42B` |
+
 ### 2.4 Alerta clínico
 
 | Situação | Estilo |
@@ -422,14 +443,14 @@ A mesma lista vale para bottom nav, rail e menu lateral.
 | **Aluno** | Início · Pacientes · Atendimentos · Perfil |
 | **Professor** | Início · Revisões (badge = aguardando) · Pacientes · Perfil |
 | **Recepção** | Início · Pacientes · Perfil |
-| **Coordenação** | Início · Usuários · Perfil |
+| **Coordenação** | Início · Painel · Perfil |
 
 Regras:
 - **"Sair" nunca é um destino.** Fica no rodapé do menu lateral ou do rail e na tela Perfil.
 - **No Professor:**
   - "Pendências", "Aprovadas", "Devolvidas" e "Atendimentos" viram a tela **Revisões**, com abas: Aguardando aprovação / Correção solicitada / Aprovadas.
   - "Prontuários" se junta a **Pacientes**.
-- **Ações principais não são destinos.** "Cadastrar paciente" e "Adicionar usuário" são botões primários dentro da tela.
+- **Ações principais não são destinos.** "Cadastrar paciente" e "Adicionar" (usuário) são botões primários dentro da tela.
 
 ### 4.4 `AppBottomNav` (mobile)
 
@@ -463,9 +484,10 @@ Regras:
 - Grifo a 6% no canto superior direito.
 - **Esquerda:**
   - saudação "Olá, {primeiro nome}!" (`displaySmall`, branco);
-  - linha de perfil (`bodyMedium`, `onNavySecondary`). Exemplos: "Aluno(a) de Odontologia · Matrícula OD2026A", "Professor(a) · Clínica-escola", "Recepção · Gestão de pacientes", "Coordenação · Gestão de usuários".
+  - linha de perfil (`bodyMedium`, `onNavySecondary`). Exemplos: "Aluno(a) de Odontologia · Matrícula OD2026A", "Professor(a) · Clínica-escola", "Recepção · Gestão de pacientes", "Coordenação · Clínica-escola de Odontologia".
 - **Direita:** logo de 72px.
 - **Busca sobreposta (opcional, Aluno e Recepção):** `AppSearchField` sobreposto em 24px à base do header, com sombra leve.
+- **Card sobreposto (Coordenação):** o card "Resumo da clínica" fica sobreposto em 24px à base.
 - **Proibido:** curvas, ondas, linhas amarelas, triângulos, emoji.
 
 ### 5.2 `PageHeader` (telas internas no mobile e no tablet)
@@ -534,7 +556,7 @@ Todos em `lib/ui/components/`, prefixo `App`.
 
 | Variante | Widget | Quando usar |
 |---|---|---|
-| Primário | `FilledButton` | **Uma** ação principal por tela: Entrar, Salvar ficha, Enviar para aprovação, Cadastrar paciente, Adicionar usuário |
+| Primário | `FilledButton` | **Uma** ação principal por tela: Entrar, Salvar ficha, Enviar para aprovação, Cadastrar paciente, Adicionar (usuário) |
 | Secundário | `OutlinedButton` | Ação alternativa ao lado do primário: Cancelar, Salvar rascunho |
 | Tonal | `FilledButton.tonal` (fundo `navyLight`, texto `primary`) | Ações dentro de cards: Visualizar, Atualizar, Revisar |
 | Texto | `TextButton` (`royal`) | Links: Ver todos, Esqueceu sua senha? |
@@ -630,7 +652,7 @@ Todos em `lib/ui/components/`, prefixo `App`.
 
 ### 6.13 `AppDataTable` (desktop, `expanded`)
 
-- Usar em vez de lista para Coordenação › Usuários, Professor › Revisões e Pacientes no desktop.
+- Usar em vez de lista para Coordenação › Início (usuários), Professor › Revisões e Pacientes no desktop.
 - Cabeçalho `labelMedium` em `textSecondary`, fundo `bg`. Linhas de altura 56, divisor de 1px, hover em `navyLight` a 50%.
 - **Primeira coluna:** avatar 32 + nome (`titleMedium`) + linha secundária (`bodySmall`).
 - **Última coluna:** ações alinhadas à direita (tonal ou `more_vert`).
@@ -685,6 +707,7 @@ Todos em `lib/ui/components/`, prefixo `App`.
 | **Resumo clínico** | `AppCard` "Resumo clínico" + tonal "Atualizar" → 3 blocos neutros (regra 2.4; um embaixo do outro no celular) → `AppNotice` com "Ver tudo", que abre a lista completa no próprio card. **Alergias aparecem sempre todas**; os outros blocos mostram 2 e "+N" |
 | **Fichas** (Semiologia e demais) | `PageHeader` interno (desktop: "{paciente} / Ficha de Semiologia") → card do paciente com `AppStatusChip` → `AppNotice` com a observação do professor → `AppSectionMenu` → seções numeradas em `AppSectionCard`, todas abertas → `AppActionBar` fixa: "Salvar rascunho" (secundário) + "Revisar e enviar" (primário). Erros e "Rascunho salvo." acima dos botões (um snackbar cobriria a barra). Voltar com mudanças pergunta "Sair sem salvar?". No modo leitura, os campos viram texto e vazio vira "Não informado" |
 | **Revisar e enviar** | Resumo da ficha, uma seção por card, com ícone de preenchida ou vazia → `AppActionBar`: "Voltar e editar" + "Enviar para aprovação" |
+| **Odontograma** | `PageHeader` interno (desktop: "{paciente} / Odontograma") → uma linha dizendo se registra ou só consulta → `AppCard` "Mapa dos dentes" (desenho com as cores do tema, cada dente é um botão; 44 de largura no toque, com rolagem lateral; ponto junto ao número quando há condição; legenda com cor e nome) → `AppCard` do dente escolhido (lista FDI, condições, "Adicionar condição"). Com 1000 ou mais de conteúdo, o dente fica à direita (360). A janela da condição continua aberta se der erro; fechar com mudanças pergunta "Sair sem salvar?" |
 | **Atendimentos** | `PageHeader` raiz → `AppSearchField` → abas (**Todos**, só aqui, e as de status) → `AppDataTable` no desktop, lista nas demais, 50 por vez. Tocar abre o prontuário; uma ação visível (Editar ou Visualizar) e o resto no `more_vert`; observação do professor em `AppNotice` abaixo do item. Sem ficha: texto, sem chip. "Novo atendimento" fixo embaixo, ou no alto à direita no desktop. Atualizar: puxar a tela, ou botão no desktop |
 | **Novo atendimento** | `PageHeader` interno (desktop: "Atendimentos / Novo atendimento") → card do paciente (`AppAvatar` 64, nome, CPF mascarado, `AppIdChip` do código, "Ver prontuário") → "Tipos de atendimento" em `AppListItem` de card: Semiologia inicia; as demais têm `AppIdChip` "Em breve", sem toque. Erro acima do item, que continua na tela. Largura máxima 760, no centro |
 | **Perfil** | `PageHeader` raiz (**sem voltar**) → card de identificação (`AppAvatar` 64, nome, e-mail, `AppIdChip` do perfil, que no celular fica abaixo) → "Dados da conta" (matrícula, só do aluno ou se existir, e situação) → grupos "Conta" (Alterar senha), "Aparência" (tema, só no celular) e "Suporte e recursos" (`ListTile` com `AppIconCircle`) → `AppLogoutButton` → "Clínica Odonto · Versão x.y.z". Largura máxima 760, no centro. Igual para todos os perfis |
@@ -713,8 +736,9 @@ No desktop, o Aluno usa o mesmo `AppShell`:
 
 | Tela | Estrutura |
 |---|---|
-| **Início** | KPIs (Usuários ativos, Alunos, Professores, Fichas no mês) + "Acessos recentes" |
-| **Usuários** | Barra: busca + filtros (Todos, Alunos, Professores, Recepção, Coordenação) à esquerda, "Adicionar usuário" (primário) à direita → `AppDataTable`: Nome (avatar + nome) · Identificação (e-mail e matrícula) · Perfil (`AppIdChip`) · Status (`Switch` + texto "Ativo"/"Inativo") · ações (`more_vert`: Editar, Redefinir senha, Desativar). Mobile: lista de `AppListItem` com `Switch` |
+| **Início** | `HeroHeader` (mobile) ou barra superior + card **"Resumo da clínica"** (mês atual, só contas ativas): total de fichas, barra por status, 4 caixas de status, atendimentos, alunos e avaliações; link "Ver painel" abre o destino Painel. Abaixo, **"Usuários"** (linha seguinte). Cada parte mostra o próprio erro |
+| **Início › Usuários** | Título com "N contas cadastradas" e "Adicionar" (primário) à direita. Busca + filtros com contagem ("Alunos · 4"; no mobile e no tablet rolam na horizontal). Mostra 5 contas e "Ver as N contas", que abre o resto no mesmo lugar; a busca procura em todas → `AppDataTable`: Nome (avatar + nome) · Identificação (e-mail e matrícula) · Perfil (`AppIdChip`) · Status (`Switch` + texto "Ativo"/"Inativo") · ações (`more_vert`: Editar, Redefinir senha, Desativar, Excluir). Mobile: lista de `AppListItem` com `Switch` |
+| **Painel** | Destino raiz, sem voltar. Filtro Este mês / Semestre (jan–jun ou jul–dez) / Tudo; some e vira "Todo o período" se o servidor não confirmar o período. Abas Alunos · N / Professores · N. Um card por pessoa, sem toque, 2 colunas no desktop: números por status sempre com o nome. Alunos: mais correções, depois mais aguardando, depois nome. Professores: mais avaliações |
 | **Adicionar / editar usuário** | Diálogo (desktop) ou tela (mobile) com Nome, E-mail institucional, Perfil (`SegmentedButton` ou `DropdownMenu`), Matrícula (só Aluno) |
 
 ---
@@ -793,11 +817,11 @@ Marque cada item ao migrar uma tela:
 | 2 | Componentes compartilhados | Seção 6 |
 | 3 | `AppShell` + navegação | Seção 4; remover `Drawer` do Aluno e bottom nav desktop de Recepção e Coordenação |
 | 4 | Login mobile e desktop | Unificar textos, ícones e rótulos acima; esconder contas de teste |
-| 5 | Coordenação › Usuários | Tabela no desktop; "Sair" fora da navegação; remover triângulo do header |
+| 5 | Coordenação › Início e Painel | Resumo e usuários no Início; Painel por pessoa; tabela no desktop; "Sair" fora da navegação |
 | 6 | Recepção › Início e Pacientes | `AppSidebar`; KPIs e tabela; círculos de ícone em `navyLight` |
 | 7 | Professor › Início e Revisões | Menu lateral opção B; remover Busca rápida e Ações rápidas; rótulos de status; fonte ≥ 12 |
 | 8 | Aluno › Início | Header retangular; remover `Drawer`; status canônicos |
 | 9 | Aluno › Buscar paciente | Remover linha amarela; header raiz sem voltar |
 | 10 | Prontuário | `PageHeader` padrão; remover pílula amarela; `AppIdChip`; abas sem quadrado preenchido; Resumo clínico neutro |
 | 11 | Perfil | Sem voltar; grupo Aparência; `AppLogoutButton` |
-| 12 | Fichas (Semiologia, Odontograma etc.) | `PageHeader` + chip de status + seções em cards + barra de ações |
+| 12 | Fichas (Semiologia etc.) | `PageHeader` + chip de status + seções em cards + barra de ações |

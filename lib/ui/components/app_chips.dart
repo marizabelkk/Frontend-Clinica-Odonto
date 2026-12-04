@@ -4,16 +4,19 @@ import '../../core/theme/app_theme.dart';
 
 /// Única forma de mostrar o status de uma ficha.
 class AppStatusChip extends StatelessWidget {
-  const AppStatusChip(this.status, {super.key});
+  const AppStatusChip(this.status, {this.label, super.key});
 
   final FichaStatus status;
+
+  /// Troca o nome do status (ex.: "3 em correção").
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final style = context.status.of(status);
     return _Pill(
       icon: style.icon,
-      label: style.label,
+      label: label ?? style.label,
       foreground: style.fg,
       background: style.bg,
       weight: FontWeight.w600,

@@ -1,36 +1,71 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ondonto_uninassau/core/constants/api_constants.dart';
 import 'package:ondonto_uninassau/core/network/api_client.dart';
+import 'package:ondonto_uninassau/core/theme/app_theme.dart';
 import 'package:ondonto_uninassau/models/odontograma_model.dart';
 import 'package:ondonto_uninassau/services/repositories/odontograma_repository.dart';
 import 'package:ondonto_uninassau/view_models/odontograma_view_model.dart';
 import 'package:ondonto_uninassau/views/odontograma/widgets/mapa_dentes.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  test('loads the supplied FDI odontogram asset', () async {
-    final image = await rootBundle.load('assets/images/odontograma.jpg');
-    expect(image.lengthInBytes, greaterThan(0));
-  });
-
   group('MapaDentes', () {
     test('cobre os 52 dentes da numeração FDI (permanentes e decíduos)', () {
-      expect(MapaDentes.shapes.length, 52);
-      expect(
-        MapaDentes.shapes.keys,
-        containsAll([11, 28, 31, 48, 51, 65, 71, 85]),
-      );
+      expect(MapaDentes.dentes, [
+        for (final (quadrante, total) in [
+          (1, 8),
+          (2, 8),
+          (3, 8),
+          (4, 8),
+          (5, 5),
+          (6, 5),
+          (7, 5),
+          (8, 5),
+        ])
+          for (var i = 1; i <= total; i++) quadrante * 10 + i,
+      ]);
     });
 
-    test('resolve o dente tocado a partir da posição na imagem', () {
-      expect(MapaDentes.toothAt(462, 199), 11);
-      expect(MapaDentes.toothAt(72, 199), 18);
-      expect(MapaDentes.toothAt(538, 499), 71);
-      expect(MapaDentes.toothAt(5, 5), isNull);
+    test('faces por arcada e posição no desenho', () {
+      expect(MapaDentes.facesForTooth(11), [
+        FaceDente.vestibular,
+        FaceDente.palatina,
+        FaceDente.mesial,
+        FaceDente.distal,
+        FaceDente.incisal,
+        FaceDente.denteInteiro,
+      ]);
+      expect(MapaDentes.facesForTooth(36), [
+        FaceDente.lingual,
+        FaceDente.vestibular,
+        FaceDente.mesial,
+        FaceDente.distal,
+        FaceDente.oclusal,
+        FaceDente.denteInteiro,
+      ]);
+      // vestibular é a face de fora; mesial aponta para o meio da boca
+      expect(MapaDentes.facePosition(11, FaceDente.vestibular).dy, isNegative);
+      expect(MapaDentes.facePosition(41, FaceDente.vestibular).dy, isPositive);
+      expect(MapaDentes.facePosition(11, FaceDente.mesial).dx, isPositive);
+      expect(MapaDentes.facePosition(21, FaceDente.mesial).dx, isNegative);
+      expect(MapaDentes.facePosition(84, FaceDente.mesial).dx, isPositive);
+    });
+
+    test('cada condição tem cor própria e aparece no escuro', () {
+      for (final cores in [AppConditionColors.light, AppConditionColors.dark]) {
+        expect(cores.colors, hasLength(14));
+        expect(cores.colors.values.toSet(), hasLength(14));
+      }
+      final fundo = AppTheme.darkSurface.computeLuminance();
+      for (final cor in AppConditionColors.dark.colors.values) {
+        expect(
+          (cor.computeLuminance() + .05) / (fundo + .05),
+          greaterThanOrEqualTo(3),
+          reason: '$cor',
+        );
+      }
     });
 
     test('descreve dente decíduo e permanente', () {

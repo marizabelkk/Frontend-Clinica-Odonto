@@ -13,6 +13,8 @@ import 'package:ondonto_uninassau/services/repositories/paciente_repository.dart
 import 'package:ondonto_uninassau/services/repositories/professor_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/semiologia_repository.dart';
 import 'package:ondonto_uninassau/ui/components/components.dart';
+import 'package:ondonto_uninassau/ui/shell/app_bottom_nav.dart';
+import 'package:ondonto_uninassau/ui/shell/app_sidebar.dart';
 import 'package:ondonto_uninassau/view_models/autenticacao_view_model.dart';
 import 'package:ondonto_uninassau/view_models/tema_view_model.dart';
 import 'package:ondonto_uninassau/views/autenticacao/entrar_view.dart';
@@ -48,7 +50,14 @@ void main() {
   Future<void> menu(WidgetTester tester, String item) async {
     final dica = find.byTooltip(item);
     await tester.tap(
-      dica.evaluate().isEmpty ? find.text(item).last : dica.last,
+      dica.evaluate().isEmpty
+          ? find.descendant(
+              of: find.byWidgetPredicate(
+                (w) => w is AppSidebar || w is AppBottomNav,
+              ),
+              matching: find.text(item),
+            )
+          : dica.last,
     );
     await tester.pumpAndSettle();
   }

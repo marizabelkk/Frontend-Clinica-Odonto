@@ -9,14 +9,14 @@ class HeroHeader extends StatelessWidget {
   const HeroHeader({
     required this.firstName,
     required this.profileLine,
-    this.search,
+    this.overlap,
     super.key,
   });
 
   final String firstName, profileLine;
 
-  /// `AppSearchField(floating: true)`, sobreposto 24px à base.
-  final Widget? search;
+  /// Busca ou card sobreposto 24px à base.
+  final Widget? overlap;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +28,7 @@ class HeroHeader extends StatelessWidget {
         AppSpacing.lg,
         MediaQuery.paddingOf(context).top + AppSpacing.lg,
         AppSpacing.lg,
-        search == null ? AppSpacing.lg : AppSpacing.xxl + AppSpacing.sm,
+        AppSpacing.lg,
       ),
       child: Row(
         children: [
@@ -54,18 +54,24 @@ class HeroHeader extends StatelessWidget {
         ],
       ),
     );
-    if (search == null) return banner;
-    return Stack(
+    if (overlap == null) return banner;
+    return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-          child: banner,
-        ),
-        Positioned(
-          left: AppSpacing.lg,
-          right: AppSpacing.lg,
-          bottom: 0,
-          child: search!,
+        banner,
+        Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: AppSpacing.xl,
+              child: ColoredBox(color: context.brand.navy),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: overlap,
+            ),
+          ],
         ),
       ],
     );
@@ -112,9 +118,9 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
                   subtitle!,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(
-                    color: onNavySecondary,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium!.copyWith(color: onNavySecondary),
                 ),
               ),
             ),

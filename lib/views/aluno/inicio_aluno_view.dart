@@ -198,7 +198,7 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
               HeroHeader(
                 firstName: primeiroNome,
                 profileLine: linhaPerfil,
-                search: busca(floating: true),
+                overlap: busca(floating: true),
               ),
             Padding(
               padding: EdgeInsets.all(

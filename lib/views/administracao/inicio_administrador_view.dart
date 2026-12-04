@@ -3,20 +3,26 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/institutional_email.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/dashboard_coordenacao_model.dart';
 import '../../models/usuario_model.dart';
 import '../../ui/components/components.dart';
+import '../../ui/shell/app_destinations.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../view_models/administracao_usuarios_view_model.dart';
 import '../../view_models/autenticacao_view_model.dart';
+import '../../view_models/dashboard_coordenacao_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import '../perfil/perfil_view.dart' show nomePerfil;
 import '../autenticacao/widgets/estrutura_autenticacao.dart'
     show BotaoMostrarSenha;
+import '../perfil/perfil_view.dart' show nomePerfil;
+import 'widgets/fichas_por_status.dart';
 
 part 'widgets/admin_user_components.dart';
+part 'widgets/resumo_clinica.dart';
 part 'widgets/usuario_form_dialog.dart';
 
+/// Início da Coordenação: resumo da clínica e usuários.
 class InicioAdministradorView extends StatefulWidget {
   const InicioAdministradorView({super.key});
 
@@ -29,12 +35,15 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
     with AppTabAware {
   final _busca = TextEditingController();
   PerfilUsuario? _perfilSelecionado;
+  bool _mostrarTodas = false;
+
+  static const _limite = 5;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _carregarUsuarios();
+      if (mounted) _carregar();
     });
   }
 
@@ -45,7 +54,15 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
   }
 
   @override
-  void onTabResumed() => _carregarUsuarios();
+  void onTabResumed() => _carregar();
+
+  void _carregar() {
+    _carregarResumo();
+    _carregarUsuarios();
+  }
+
+  Future<void> _carregarResumo() =>
+      context.read<DashboardCoordenacaoViewModel>().load(PeriodoPainel.mes);
 
   Future<void> _carregarUsuarios() =>
       context.read<AdministracaoUsuariosViewModel>().loadUsers();
@@ -185,6 +202,8 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
     AdministracaoUsuariosViewModel viewModel, {
     String? sucesso,
   }) {
+    // Ativar, desativar ou excluir muda as contas somadas no resumo.
+    if (viewModel.operationErrorMessage == null) _carregarResumo();
     final message =
         viewModel.operationErrorMessage ?? sucesso ?? viewModel.successMessage;
     if (message != null) showAppSnackBar(context, message);
@@ -237,71 +256,146 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<AdministracaoUsuariosViewModel>();
-    final expanded = context.isExpanded;
-    IconButton atualizar({Color? color}) => IconButton(
-      tooltip: 'Atualizar usuários',
-      onPressed: _carregarUsuarios,
-      color: color,
-      icon: const Icon(Icons.refresh),
-    );
+    final nome =
+        context.watch<AutenticacaoViewModel>().usuario?.nome.split(' ').first ??
+        'Coordenação';
+    const linhaPerfil = 'Coordenação · Clínica-escola de Odontologia';
+    final expanded = context.isExpanded, compact = context.isCompact;
+    final resumo = _ResumoClinica(onTentarNovamente: _carregarResumo);
 
     return Scaffold(
       appBar: expanded
           ? AppTopBar(
-              title: 'Usuários',
+              title: 'Olá, $nome!',
               themeButton: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [atualizar(), const BotaoAlternarTema()],
+                children: [_atualizar(), const BotaoAlternarTema()],
               ),
             )
+          : compact
+          ? null
           : PageHeader(
-              title: 'Usuários',
+              title: 'Olá, $nome!',
+              subtitle: linhaPerfil,
               actions: [
-                atualizar(color: Colors.white),
-                if (!context.isCompact)
-                  const BotaoAlternarTema(color: Colors.white),
+                _atualizar(color: Colors.white),
+                const BotaoAlternarTema(color: Colors.white),
               ],
             ),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(
-            expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-          ),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSpacing.maxContentWidth,
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            if (compact)
+              HeroHeader(
+                firstName: nome,
+                profileLine: linhaPerfil,
+                overlap: resumo,
               ),
-              child: _conteudo(viewModel),
+            Padding(
+              padding: EdgeInsets.all(
+                expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSpacing.maxContentWidth,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (expanded) ...[
+                        Text(
+                          linhaPerfil,
+                          style: Theme.of(context).textTheme.bodyMedium!
+                              .copyWith(color: context.brand.textSecondary),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                      ],
+                      if (!compact) ...[
+                        resumo,
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+                      _usuarios(viewModel),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _conteudo(AdministracaoUsuariosViewModel viewModel) {
+  Widget _atualizar({Color? color}) => IconButton(
+    tooltip: 'Atualizar',
+    onPressed: _carregar,
+    color: color,
+    icon: const Icon(Icons.refresh),
+  );
+
+  Widget _usuarios(AdministracaoUsuariosViewModel viewModel) {
     final text = Theme.of(context).textTheme;
     // Ao recarregar, a lista atual continua na tela.
     final carregando = viewModel.isLoading && viewModel.usuarios.isEmpty;
     final erro = viewModel.loadErrorMessage;
-    final usuarios = carregando || erro != null
-        ? const <UsuarioModel>[]
-        : _listaFiltrada(viewModel.usuarios);
+    final temLista = !carregando && erro == null;
+    final encontrados = temLista
+        ? _listaFiltrada(viewModel.usuarios)
+        : const <UsuarioModel>[];
     final filtrando = _perfilSelecionado != null || _busca.text.isNotEmpty;
+    // A busca mostra tudo o que encontrou.
+    final cortar =
+        !_mostrarTodas && _busca.text.isEmpty && encontrados.length > _limite;
+    int total(PerfilUsuario? perfil) => perfil == null
+        ? viewModel.usuarios.length
+        : viewModel.usuarios.where((u) => u.perfil == perfil).length;
+    final filtros = [
+      for (final (perfil, label) in _perfis)
+        ChoiceChip(
+          label: Text(temLista ? '$label · ${total(perfil)}' : label),
+          selected: _perfilSelecionado == perfil,
+          onSelected: (_) => setState(() => _perfilSelecionado = perfil),
+        ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '${viewModel.usuarios.length} contas cadastradas',
-          style: text.bodyMedium!.copyWith(color: context.brand.textSecondary),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Usuários', style: text.titleLarge),
+                  if (temLista)
+                    Text(
+                      contagem(
+                        viewModel.usuarios.length,
+                        'conta cadastrada',
+                        'contas cadastradas',
+                      ),
+                      style: text.bodyMedium!.copyWith(
+                        color: context.brand.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (context.isCompact) _atualizar(),
+            const SizedBox(width: AppSpacing.sm),
+            FilledButton.icon(
+              onPressed: viewModel.isSaving ? null : _adicionarUsuario,
+              icon: const Icon(Icons.person_add_alt_1, size: 20),
+              label: const Text('Adicionar'),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.md),
         _TabelaUsuarios(
-          usuarios: usuarios,
+          usuarios: cortar ? encontrados.take(_limite).toList() : encontrados,
           atualizando: viewModel.usuariosAtualizando,
           onStatusChanged: _alterarStatus,
           menu: _menu,
@@ -310,25 +404,27 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
             hint: 'Buscar por nome, e-mail ou matrícula',
             onChanged: (_) => setState(() {}),
           ),
-          filters: [
-            for (final (perfil, label) in _perfis)
-              ChoiceChip(
-                label: Text(label),
-                selected: _perfilSelecionado == perfil,
-                onSelected: (_) => setState(() => _perfilSelecionado = perfil),
-              ),
-          ],
-          primaryAction: FilledButton.icon(
-            onPressed: viewModel.isSaving ? null : _adicionarUsuario,
-            icon: const Icon(Icons.person_add_alt_1, size: 20),
-            label: const Text('Adicionar usuário'),
-          ),
+          filters: context.isExpanded
+              ? filtros
+              : [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(spacing: AppSpacing.sm, children: filtros),
+                  ),
+                ],
         ),
+        if (cortar) ...[
+          const SizedBox(height: AppSpacing.sm),
+          TextButton(
+            onPressed: () => setState(() => _mostrarTodas = true),
+            child: Text('Ver as ${encontrados.length} contas'),
+          ),
+        ],
         if (carregando)
           const AppListSkeleton()
         else if (erro != null)
           AppErrorState(title: erro, onRetry: _carregarUsuarios)
-        else if (usuarios.isEmpty)
+        else if (encontrados.isEmpty)
           AppEmptyState(
             icon: Icons.manage_accounts_outlined,
             title: 'Nenhum usuário encontrado.',

@@ -267,7 +267,7 @@ void main() {
     ('ALUNO', ['Início', 'Pacientes', 'Atendimentos', 'Perfil']),
     ('PROFESSOR', ['Início', 'Revisões', 'Pacientes', 'Perfil']),
     ('RECEPCAO', ['Início', 'Pacientes', 'Perfil']),
-    ('ADMIN', ['Início', 'Usuários', 'Perfil']),
+    ('ADMIN', ['Início', 'Painel', 'Perfil']),
   ]) {
     for (final largura in [360.0, 768.0, 1440.0]) {
       testWidgets('$perfil navega por todo o menu em $largura', (tester) async {
@@ -358,19 +358,20 @@ void main() {
     expect(find.text('Nenhum paciente encontrado'), findsOneWidget);
   });
 
-  testWidgets('routes admin to the dashboard and then to the user panel', (
+  testWidgets('routes admin to the summary and users, then to the panel', (
     tester,
   ) async {
     await _loginAs(tester, 'ADMIN');
-    expect(find.text('Coordenação · Dashboard das consultas'), findsOneWidget);
-    await tester.tap(find.byTooltip('Usuários'));
-    await tester.pumpAndSettle();
     expect(
-      find.text('Usuários'),
-      findsWidgets,
-    ); // título da lista e item do menu
-    expect(find.text('Adicionar usuário'), findsOneWidget);
-    expect(find.textContaining('contas cadastradas'), findsOneWidget);
+      find.text('Coordenação · Clínica-escola de Odontologia'),
+      findsOneWidget,
+    );
+    expect(find.text('Resumo da clínica'), findsOneWidget);
+    expect(find.text('Adicionar'), findsOneWidget);
+    expect(find.text('0 contas cadastradas'), findsOneWidget);
+    await tester.tap(find.byTooltip('Painel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nenhum aluno ativo no momento.'), findsOneWidget);
   });
 
   testWidgets('the student can open patient search and registration', (

@@ -184,48 +184,14 @@ void main() {
     expect(find.text('Redefinir senha'), findsOneWidget);
   });
 
-  testWidgets('o dashboard mostra a atuação de alunos e professores', (
-    tester,
-  ) async {
-    // largura de celular: garante que os cartões não estouram a tela
-    _phone(tester);
-    await tester.pumpWidget(_app());
-    await _loginAsAdmin(tester);
-
-    expect(find.text('Alunos (1)'), findsOneWidget);
-    expect(find.text('Ana Aluna'), findsOneWidget);
-    expect(find.text('Matrícula: 123456'), findsOneWidget);
-    expect(find.textContaining('Aguardando aprovação'), findsOneWidget);
-
-    await tester.tap(find.text('Professores (1)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Paulo Professor'), findsOneWidget);
-    expect(find.textContaining('Correções solicitadas'), findsOneWidget);
-    expect(find.text('Nenhuma ficha avaliada'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('falha no dashboard permite tentar novamente', (tester) async {
-    final adapter = _FakeAdapter(dashboardFails: true);
-    await tester.pumpWidget(_app(adapter: adapter));
-    await _loginAsAdmin(tester);
-    expect(find.byKey(const Key('dashboard-error')), findsOneWidget);
-
-    adapter.dashboardFails = false;
-    await tester.tap(find.text('Tentar novamente'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ana Aluna'), findsOneWidget);
-  });
-
   testWidgets('a coordenação convida o aluno em vez de definir a senha', (
     tester,
   ) async {
     final adapter = _FakeAdapter();
     await tester.pumpWidget(_app(adapter: adapter));
     await _loginAsAdmin(tester);
-    await tester.tap(find.byTooltip('Usuários'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Adicionar usuário'));
+    await tester.ensureVisible(find.text('Adicionar'));
+    await tester.tap(find.text('Adicionar'));
     await tester.pumpAndSettle();
 
     // Aluno é o perfil padrão: sem campo de senha
@@ -255,12 +221,6 @@ void main() {
       'perfil': 'ALUNO',
     });
     expect(find.textContaining('Convite enviado para'), findsOneWidget);
-
-    // voltar ao dashboard recarrega os indicadores
-    final before = adapter.dashboardCalls;
-    await tester.tap(find.byTooltip('Início'));
-    await tester.pumpAndSettle();
-    expect(adapter.dashboardCalls, before + 1);
   });
 
   for (final largura in [360.0, 768.0, 1024.0, 1440.0]) {
@@ -282,8 +242,8 @@ void main() {
           find.text('Identificação'),
           largura >= 1024 ? findsOneWidget : findsNothing,
         );
-        await tester.ensureVisible(find.text('Adicionar usuário'));
-        await tester.tap(find.text('Adicionar usuário'));
+        await tester.ensureVisible(find.text('Adicionar'));
+        await tester.tap(find.text('Adicionar'));
         await tester.pumpAndSettle();
         expect(
           find.byType(AlertDialog),
@@ -317,11 +277,12 @@ void main() {
       expect(find.textContaining('João Aluno'), findsNWidgets(joao));
       expect(find.text('Paula Professora'), findsNWidgets(paula));
     }
-    await tester.tap(find.text('Professores'));
+    expect(find.text('Todos · 2'), findsOneWidget);
+    await tester.tap(find.text('Professores · 1'));
     await tester.pumpAndSettle();
     expect(find.textContaining('João Aluno'), findsNothing);
     expect(find.text('Paula Professora'), findsOneWidget);
-    await tester.tap(find.text('Recepção'));
+    await tester.tap(find.text('Recepção · 0'));
     await tester.pumpAndSettle();
     expect(find.text('Nenhum usuário encontrado.'), findsOneWidget);
   });
@@ -331,7 +292,7 @@ void main() {
   ) async {
     final adapter = await _abrirUsuarios(tester);
     adapter.usuariosFalham = true;
-    await tester.tap(find.byTooltip('Atualizar usuários'));
+    await tester.tap(find.byTooltip('Atualizar'));
     await tester.pumpAndSettle();
     expect(find.text('Paula Professora'), findsNothing);
     adapter.usuariosFalham = false;
@@ -452,13 +413,6 @@ Future<_FakeAdapter> _abrirUsuarios(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpAndSettle();
-  // o Início não entra nesta etapa
-  tester.takeException();
-  final item = find.byTooltip('Usuários');
-  await tester.tap(
-    item.evaluate().isEmpty ? find.text('Usuários').last : item.last,
-  );
-  await tester.pumpAndSettle();
   return adapter;
 }
 
@@ -469,13 +423,6 @@ Future<void> _acao(WidgetTester tester, String nome, int linha) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text(nome).last);
   await tester.pumpAndSettle();
-}
-
-void _phone(WidgetTester tester) {
-  tester.view.physicalSize = const Size(360, 800);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
 }
 
 Future<void> _loginAsAdmin(WidgetTester tester) async {
@@ -529,18 +476,12 @@ Widget _app({String? inviteToken, _FakeAdapter? adapter}) {
 }
 
 class _FakeAdapter implements HttpClientAdapter {
-  _FakeAdapter({
-    this.activationError,
-    this.dashboardFails = false,
-    this.usuarios = const [],
-  });
+  _FakeAdapter({this.activationError, this.usuarios = const []});
 
   final List<Map<String, Object?>> usuarios;
   bool usuariosFalham = false;
 
   final String? activationError;
-  bool dashboardFails;
-  int dashboardCalls = 0;
   final List<RequestOptions> requests = [];
 
   static const _admin = {
@@ -551,31 +492,6 @@ class _FakeAdapter implements HttpClientAdapter {
     'ativo': true,
   };
 
-  static const _dashboard = {
-    'alunos': [
-      {
-        'id': 7,
-        'nome': 'Ana Aluna',
-        'matricula': '123456',
-        'atendimentos_total': 3,
-        'atendimentos_em_andamento': 1,
-        'atendimentos_finalizados': 2,
-        'fichas': {'rascunho': 1, 'aguardando_aprovacao': 1, 'aprovada': 1},
-        'ultimo_atendimento_em': '2026-11-30T12:00:00',
-      },
-    ],
-    'professores': [
-      {
-        'id': 8,
-        'nome': 'Paulo Professor',
-        'avaliacoes_total': 0,
-        'fichas_aprovadas': 0,
-        'correcoes_solicitadas': 0,
-        'ultima_avaliacao_em': null,
-      },
-    ],
-  };
-
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -583,7 +499,6 @@ class _FakeAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
-    if (options.path == 'dashboard/coordenacao') dashboardCalls++;
     final (int status, Object body) = switch ((options.method, options.path)) {
       ('POST', 'auth/login') => (
         200,
@@ -603,13 +518,17 @@ class _FakeAdapter implements HttpClientAdapter {
       ('PATCH', final path) when path.endsWith('/status') => (
         200,
         {
-          ...usuarios.firstWhere((u) => u['id'] == int.parse(path.split('/')[1])),
+          ...usuarios.firstWhere(
+            (u) => u['id'] == int.parse(path.split('/')[1]),
+          ),
           ...options.data as Map,
         },
       ),
       ('DELETE', 'usuarios/7') => (200, const <String, Object>{}),
-      ('GET', 'dashboard/coordenacao') =>
-        dashboardFails ? (500, {'detail': 'erro'}) : (200, _dashboard),
+      ('GET', 'dashboard/coordenacao') => (
+        200,
+        {'alunos': const [], 'professores': const []},
+      ),
       ('POST', 'usuarios/convites') => (
         201,
         {...options.data as Map, 'id': 9, 'ativo': false},

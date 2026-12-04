@@ -9,14 +9,13 @@ class _TabelaUsuarios extends StatelessWidget {
     required this.menu,
     required this.search,
     required this.filters,
-    required this.primaryAction,
   });
 
   final List<UsuarioModel> usuarios;
   final Set<int> atualizando;
   final void Function(UsuarioModel usuario, bool ativo) onStatusChanged;
   final List<AppMenuAction> Function(UsuarioModel usuario) menu;
-  final Widget search, primaryAction;
+  final Widget search;
   final List<Widget> filters;
 
   Widget _chave(UsuarioModel usuario) => Semantics(
@@ -34,7 +33,6 @@ class _TabelaUsuarios extends StatelessWidget {
     items: usuarios,
     search: search,
     filters: filters,
-    primaryAction: primaryAction,
     columns: [
       AppDataColumn(
         label: 'Nome',

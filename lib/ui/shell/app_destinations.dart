@@ -8,7 +8,7 @@ enum AppDestination {
   revisoes('Revisões', Icons.fact_check_outlined, Icons.fact_check),
   pacientes('Pacientes', Icons.group_outlined, Icons.group),
   atendimentos('Atendimentos', Icons.assignment_outlined, Icons.assignment),
-  usuarios('Usuários', Icons.manage_accounts_outlined, Icons.manage_accounts),
+  painel('Painel', Icons.insert_chart_outlined, Icons.insert_chart),
   perfil('Perfil', Icons.person_outline, Icons.person);
 
   const AppDestination(this.label, this.icon, this.activeIcon);
@@ -37,7 +37,7 @@ List<AppDestination> navFor(PerfilUsuario perfil) => switch (perfil) {
   ],
   PerfilUsuario.admin => const [
     AppDestination.inicio,
-    AppDestination.usuarios,
+    AppDestination.painel,
     AppDestination.perfil,
   ],
   PerfilUsuario.desconhecido => const [],

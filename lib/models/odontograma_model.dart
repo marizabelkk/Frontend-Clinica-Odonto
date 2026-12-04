@@ -1,3 +1,5 @@
+import '../core/utils/api_date.dart';
+
 /// Faces do dente aceitas pela API (`FaceDente`).
 enum FaceDente {
   vestibular('VESTIBULAR', 'Vestibular'),
@@ -26,17 +28,22 @@ class CondicaoOdontologicaModel {
     required this.id,
     required this.codigo,
     required this.nome,
+    this.ativo = true,
   });
 
   final int id;
   final String codigo;
   final String nome;
 
+  /// O servidor recusa marcações novas com uma condição inativa.
+  final bool ativo;
+
   factory CondicaoOdontologicaModel.fromJson(Map<String, dynamic> json) =>
       CondicaoOdontologicaModel(
         id: json['id'] as int,
         codigo: json['codigo'] as String,
         nome: json['nome'] as String,
+        ativo: json['ativo'] as bool? ?? true,
       );
 }
 
@@ -71,9 +78,7 @@ class OdontogramaRegistroModel {
         condicaoId: json['condicao_id'] as int,
         registradoPor: json['registrado_por'] as int?,
         observacao: json['observacao'] as String?,
-        registradoEm: json['registrado_em'] == null
-            ? null
-            : DateTime.tryParse(json['registrado_em'] as String),
+        registradoEm: parseApiDate(json['registrado_em']),
       );
 }
 

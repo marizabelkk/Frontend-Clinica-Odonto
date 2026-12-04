@@ -4,12 +4,16 @@ class _RegistroDialog extends StatefulWidget {
   const _RegistroDialog({
     required this.tooth,
     required this.condicoes,
+    required this.onSalvar,
     this.registro,
   });
 
   final int tooth;
   final List<CondicaoOdontologicaModel> condicoes;
   final OdontogramaRegistroModel? registro;
+
+  /// Devolve a mensagem de erro, ou null se salvou.
+  final Future<String?> Function(OdontogramaRegistroInput input) onSalvar;
 
   @override
   State<_RegistroDialog> createState() => _RegistroDialogState();
@@ -32,6 +36,20 @@ class _RegistroDialogState extends State<_RegistroDialog> {
   );
   late int? _condicaoId = widget.registro?.condicaoId;
   late FaceDente? _face = widget.registro?.face;
+  bool _salvando = false;
+  String? _erro;
+
+  /// Só as ativas, e a que já estava escolhida.
+  Iterable<CondicaoOdontologicaModel> get _condicaoOptions =>
+      widget.condicoes.where(
+        (condicao) =>
+            condicao.ativo || condicao.id == widget.registro?.condicaoId,
+      );
+
+  bool get _mudou =>
+      _condicaoId != widget.registro?.condicaoId ||
+      _face != widget.registro?.face ||
+      _observacao.text.trim() != (widget.registro?.observacao ?? '').trim();
 
   List<FaceDente> get _faceOptions {
     final options = MapaDentes.facesForTooth(widget.tooth);
@@ -54,19 +72,9 @@ class _RegistroDialogState extends State<_RegistroDialog> {
       if (_isWholeToothCondition(id)) {
         _face = FaceDente.denteInteiro;
       } else if (_face == FaceDente.denteInteiro) {
-        _face = widget.tooth % 10 <= 3
-            ? FaceDente.incisal
-            : FaceDente.oclusal;
+        _face = MapaDentes.centerFace(widget.tooth);
       }
     });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    if (_face == null && _isWholeToothCondition(_condicaoId)) {
-      _face = FaceDente.denteInteiro;
-    }
   }
 
   @override
@@ -75,9 +83,13 @@ class _RegistroDialogState extends State<_RegistroDialog> {
     super.dispose();
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    Navigator.of(context).pop(
+  Future<void> _salvar() async {
+    if (_salvando || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _salvando = true;
+      _erro = null;
+    });
+    final erro = await widget.onSalvar(
       OdontogramaRegistroInput(
         numeroDente: widget.tooth,
         face: _face!,
@@ -85,82 +97,140 @@ class _RegistroDialogState extends State<_RegistroDialog> {
         observacao: _observacao.text.trim(),
       ),
     );
+    if (!mounted) return;
+    if (erro == null) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _salvando = false;
+      _erro = erro;
+    });
   }
 
+  Future<void> _fechar() async {
+    if (_salvando) return;
+    if (_mudou) {
+      final sair = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Sair sem salvar?'),
+          content: const Text('O que não foi salvo será perdido.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Continuar editando'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Sair sem salvar'),
+            ),
+          ],
+        ),
+      );
+      if (sair != true) return;
+    }
+    if (mounted) Navigator.of(context).pop(false);
+  }
+
+  Widget _comRotulo(String rotulo, Widget campo) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(rotulo, style: Theme.of(context).textTheme.labelMedium),
+      const SizedBox(height: 6),
+      campo,
+    ],
+  );
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(
-      widget.registro == null
-          ? 'Nova condi\u00e7\u00e3o · dente ${widget.tooth}'
-          : 'Editar condi\u00e7\u00e3o · dente ${widget.tooth}',
-    ),
-    content: SizedBox(
-      width: 420,
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<int>(
-                initialValue: _condicaoId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Condi\u00e7\u00e3o odontol\u00f3gica',
-                ),
-                items: [
-                  for (final condicao in widget.condicoes)
-                    DropdownMenuItem(
-                      value: condicao.id,
-                      child: Text(condicao.nome),
-                    ),
-                ],
-                onChanged: _onConditionChanged,
-                validator: (value) =>
-                    value == null ? 'Selecione a condi\u00e7\u00e3o.' : null,
-              ),
-              if (_isWholeToothCondition(_condicaoId)) ...[
-                const SizedBox(height: 8),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Essa condi\u00e7\u00e3o ser\u00e1 registrada no dente inteiro. Voc\u00ea pode escolher uma face espec\u00edfica se necess\u00e1rio.',
+  Widget build(BuildContext context) => PopScope<bool>(
+    canPop: false,
+    onPopInvokedWithResult: (saiu, _) {
+      if (!saiu) _fechar();
+    },
+    child: AlertDialog(
+      title: Text(
+        widget.registro == null
+            ? 'Nova condição · dente ${widget.tooth}'
+            : 'Editar condição · dente ${widget.tooth}',
+      ),
+      content: SizedBox(
+        width: 420,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.lg,
+              children: [
+                _comRotulo(
+                  'Condição odontológica',
+                  DropdownButtonFormField<int>(
+                    key: const Key('odontograma-condicao'),
+                    initialValue: _condicaoId,
+                    isExpanded: true,
+                    items: [
+                      for (final condicao in _condicaoOptions)
+                        DropdownMenuItem(
+                          value: condicao.id,
+                          child: Text(condicao.nome),
+                        ),
+                    ],
+                    onChanged: _onConditionChanged,
+                    validator: (value) =>
+                        value == null ? 'Selecione a condição.' : null,
                   ),
                 ),
-              ],
-              const SizedBox(height: 14),
-              DropdownButtonFormField<FaceDente>(
-                key: ValueKey<FaceDente?>(_face),
-                initialValue: _face,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Face do dente'),
-                items: [
-                  for (final face in _faceOptions)
-                    DropdownMenuItem(value: face, child: Text(face.label)),
-                ],
-                onChanged: (value) => setState(() => _face = value),
-                validator: (value) =>
-                    value == null ? 'Selecione a face.' : null,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _observacao,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Observação (opcional)',
+                if (_isWholeToothCondition(_condicaoId))
+                  const Text(
+                    'Essa condição será registrada no dente inteiro. Você pode escolher uma face específica se necessário.',
+                  ),
+                _comRotulo(
+                  'Face do dente',
+                  DropdownButtonFormField<FaceDente>(
+                    key: ValueKey(('face', _face)),
+                    initialValue: _face,
+                    isExpanded: true,
+                    items: [
+                      for (final face in _faceOptions)
+                        DropdownMenuItem(value: face, child: Text(face.label)),
+                    ],
+                    onChanged: (value) => setState(() => _face = value),
+                    validator: (value) =>
+                        value == null ? 'Selecione a face.' : null,
+                  ),
                 ),
-              ),
-            ],
+                AppTextField(
+                  label: 'Observação (opcional)',
+                  controller: _observacao,
+                  minLines: 3,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                ),
+                if (_erro != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: AppNotice.error(
+                      title: 'Não foi possível salvar a condição',
+                      message: _erro,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: _salvando ? null : _fechar,
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _salvando ? null : _salvar,
+          child: Text(_salvando ? 'Salvando…' : 'Salvar'),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(onPressed: _save, child: const Text('Salvar')),
-    ],
   );
 }

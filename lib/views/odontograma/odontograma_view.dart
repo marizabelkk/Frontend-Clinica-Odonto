@@ -2,25 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/api_date.dart';
 import '../../models/odontograma_model.dart';
+import '../../ui/components/components.dart';
+import '../../ui/shell/app_headers.dart';
 import '../../view_models/odontograma_view_model.dart';
-import '../../widgets/cabecalho_pagina_aluno.dart';
+import '../../widgets/botao_alternar_tema.dart';
 import 'widgets/grafico_odontograma.dart';
 import 'widgets/mapa_dentes.dart';
 
 part 'widgets/odontograma_detalhes_widgets.dart';
 part 'widgets/registro_odontograma_dialog.dart';
 
-/// Tela do odontograma: toque no dente, consulte as condi\u00e7\u00f5es registradas abaixo e
-/// (quando `canEdit`) adicione, edite ou exclua condi\u00e7\u00f5es do atendimento atual.
-
+/// Mapa dos dentes e condições registradas. Com [canEdit], o aluno registra,
+/// edita e exclui condições do atendimento atual.
 class OdontogramaView extends StatefulWidget {
   const OdontogramaView({
     required this.prontuarioId,
     this.atendimentoId,
     this.canEdit = false,
-    this.canManageExisting = false,
-    this.currentUserId,
     this.pacienteNome,
     super.key,
   });
@@ -30,8 +30,6 @@ class OdontogramaView extends StatefulWidget {
   /// Atendimento em andamento (necessário para registrar/editar/excluir).
   final int? atendimentoId;
   final bool canEdit;
-  final bool canManageExisting;
-  final int? currentUserId;
   final String? pacienteNome;
 
   @override
@@ -39,54 +37,49 @@ class OdontogramaView extends StatefulWidget {
 }
 
 class _OdontogramaViewState extends State<OdontogramaView> {
-  bool get _canAdd => widget.canEdit && widget.atendimentoId != null;
-  bool get _canManageExisting =>
-      widget.atendimentoId != null && (widget.canManageExisting || _canAdd);
+  int? get _atendimentoEditavel => widget.canEdit ? widget.atendimentoId : null;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _load();
+      if (mounted) _carregar();
     });
   }
 
-  Future<void> _load() => context.read<OdontogramaViewModel>().load(
-    prontuarioId: widget.prontuarioId,
-    atendimentoId: widget.atendimentoId,
-  );
+  Future<void> _carregar({bool manterDente = false}) =>
+      context.read<OdontogramaViewModel>().load(
+        prontuarioId: widget.prontuarioId,
+        atendimentoId: widget.atendimentoId,
+        manterDente: manterDente,
+      );
 
-  void _snack(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-
-  Future<void> _addOrEdit({OdontogramaRegistroModel? registro}) async {
+  Future<void> _salvar({OdontogramaRegistroModel? registro}) async {
     final model = context.read<OdontogramaViewModel>();
-    final tooth = registro?.numeroDente ?? model.selectedTooth;
-    if (tooth == null) return;
-    final input = await showDialog<OdontogramaRegistroInput>(
+    final dente = registro?.numeroDente ?? model.selectedTooth;
+    if (dente == null) return;
+    final salvou = await showDialog<bool>(
       context: context,
       builder: (_) => _RegistroDialog(
-        tooth: tooth,
+        tooth: dente,
         condicoes: model.condicoes,
         registro: registro,
+        onSalvar: (input) => model.save(input, registro: registro),
       ),
     );
-    if (input == null || !mounted) return;
-    final error = await model.save(input, registro: registro);
-    if (!mounted) return;
-    _snack(
-      error ??
-          (registro == null ? 'Condi\u00e7\u00e3o registrada.' : 'Condi\u00e7\u00e3o atualizada.'),
+    if (salvou != true || !mounted) return;
+    showAppSnackBar(
+      context,
+      registro == null ? 'Condição registrada.' : 'Condição atualizada.',
     );
   }
 
-  Future<void> _delete(OdontogramaRegistroModel registro) async {
+  Future<void> _excluir(OdontogramaRegistroModel registro) async {
     final model = context.read<OdontogramaViewModel>();
-    final confirmed = await showDialog<bool>(
+    final confirmou = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Excluir condi\u00e7\u00e3o?'),
+        title: const Text('Excluir condição?'),
         content: Text(
           '${model.condicaoNome(registro.condicaoId)} · face ${registro.face.label.toLowerCase()} do dente ${registro.numeroDente}.',
         ),
@@ -95,203 +88,156 @@ class _OdontogramaViewState extends State<OdontogramaView> {
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Cancelar'),
           ),
-          FilledButton(
+          AppDangerButton.filled(
+            label: 'Excluir',
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Excluir'),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-    final error = await model.remove(registro);
+    if (confirmou != true || !mounted) return;
+    final erro = await model.remove(registro);
     if (!mounted) return;
-    _snack(error ?? 'Condi\u00e7\u00e3o exclu\u00edda.');
+    showAppSnackBar(context, erro ?? 'Condição excluída.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final foreground = dark ? AppTheme.darkText : AppTheme.lightText;
-    final muted = dark
-        ? const Color(0xFFB9C7DD)
-        : const Color(0xFF52647E);
-    final surface = dark ? AppTheme.darkSurface : Colors.white;
-    final accent = dark ? AppTheme.gold : AppTheme.navy;
-    final onAccent = dark ? AppTheme.navy : Colors.white;
-    final baseTheme = EstiloPaginaAluno.readableTheme(context);
-    final cardBorder = dark
-        ? const Color(0xFF263A56)
-        : const Color(0xFFE3E8F0);
-    final pageTheme = baseTheme.copyWith(
-      colorScheme: baseTheme.colorScheme.copyWith(
-        primary: accent,
-        onPrimary: onAccent,
-        secondary: AppTheme.gold,
-        onSecondary: AppTheme.navy,
-        surface: surface,
-        onSurface: foreground,
-      ),
-      textTheme: baseTheme.textTheme.apply(
-        bodyColor: foreground,
-        displayColor: foreground,
-      ),
-      listTileTheme: ListTileThemeData(
-        textColor: foreground,
-        subtitleTextStyle: TextStyle(color: muted),
-      ),
-      cardTheme: baseTheme.cardTheme.copyWith(
-        color: surface,
-        elevation: dark ? 0 : 1,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: cardBorder),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: accent,
-          foregroundColor: onAccent,
-          minimumSize: const Size(48, 46),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
+    final expanded = context.isExpanded;
+    return Scaffold(
+      appBar: expanded
+          ? AppTopBar(
+              title: 'Odontograma',
+              parentTitle: widget.pacienteNome ?? 'Paciente',
+              themeButton: const BotaoAlternarTema(),
+            )
+          : PageHeader(
+              title: 'Odontograma',
+              subtitle: widget.pacienteNome,
+              actions: [
+                if (!context.isCompact)
+                  const BotaoAlternarTema(color: Colors.white),
+              ],
+            ),
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(
+            expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: Consumer<OdontogramaViewModel>(
+                builder: (context, model, _) => _conteudo(model),
+              ),
+            ),
           ),
         ),
       ),
-      inputDecorationTheme: baseTheme.inputDecorationTheme.copyWith(
-        filled: true,
-        fillColor: surface,
+    );
+  }
+
+  Widget _conteudo(OdontogramaViewModel model) {
+    final erro = model.errorMessage;
+    // Nunca mostra o odontograma de outro paciente enquanto este carrega.
+    if (!model.mostra(widget.prontuarioId)) {
+      return erro != null && !model.isLoading
+          ? AppErrorState(
+              title: 'Não foi possível carregar o odontograma',
+              message: erro,
+              onRetry: _carregar,
+            )
+          : const AppCard(child: AppListSkeleton());
+    }
+
+    final mapa = AppCard(
+      title: 'Mapa dos dentes',
+      trailing: IconButton(
+        tooltip: 'Atualizar',
+        onPressed: model.isLoading || model.isSaving
+            ? null
+            : () => _carregar(manterDente: true),
+        icon: const Icon(Icons.refresh),
       ),
-      iconTheme: IconThemeData(color: accent),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GraficoOdontograma(
+            registrosPorDente: model.registrosPorDente,
+            selectedTooth: model.selectedTooth,
+            onToothTap: model.selectTooth,
+            corDe: (registro) => context.condition.of(
+              registro.condicaoId,
+              model.condicaoCodigo(registro.condicaoId),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (model.registros.isEmpty)
+            Text(
+              'Nenhuma condição registrada no odontograma.',
+              style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                color: context.brand.textSecondary,
+              ),
+            )
+          else
+            _Legenda(model: model),
+        ],
+      ),
+    );
+    final painel = _PainelDente(
+      model: model,
+      atendimentoId: _atendimentoEditavel,
+      onAdd: _salvar,
+      onEdit: (registro) => _salvar(registro: registro),
+      onDelete: _excluir,
     );
 
-    return Scaffold(
-      backgroundColor: EstiloPaginaAluno.background(context),
-      body: Theme(
-        data: pageTheme,
-        child: Column(
-          children: [
-            CabecalhoPaginaAluno(
-              title: 'Odontograma',
-              subtitle: widget.pacienteNome == null
-                  ? 'Mapa e hist\u00f3rico odontol\u00f3gico do paciente.'
-                  : 'Mapa e hist\u00f3rico odontol\u00f3gico de ${widget.pacienteNome}.',
-              actions: [
-                IconButton(
-                  tooltip: 'Recarregar odontograma',
-                  onPressed: _load,
-                  color: Colors.white,
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-              ],
-            ),
-            Expanded(
-              child: Consumer<OdontogramaViewModel>(
-                builder: (context, model, _) {
-                  if (model.isLoading) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (model.errorMessage != null) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.cloud_off_outlined,
-                              size: 42,
-                              color: EstiloPaginaAluno.accent(context),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              model.errorMessage!,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: foreground),
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              onPressed: _load,
-                              icon: const Icon(Icons.refresh),
-                              label: const Text('Tentar novamente'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  final chart = Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          GraficoOdontograma(
-                            registrosPorDente: model.registrosPorDente,
-                            selectedTooth: model.selectedTooth,
-                            conditionCodes: {
-                              for (final condicao in model.condicoes)
-                                condicao.id: condicao.codigo,
-                            },
-                            onToothTap: model.selectTooth,
-                          ),
-                          const SizedBox(height: 12),
-                          _Legend(model: model),
-                        ],
-                      ),
-                    ),
-                  );
-                  final panel = _ToothPanel(
-                    model: model,
-                    canAdd: _canAdd,
-                    canManageExisting: _canManageExisting,
-                    currentUserId: widget.currentUserId,
-                    atendimentoId: widget.atendimentoId,
-                    onAdd: () => _addOrEdit(),
-                    onEdit: (registro) => _addOrEdit(registro: registro),
-                    onDelete: _delete,
-                  );
-                  final header = _Header(
-                    pacienteNome: widget.pacienteNome,
-                    canAdd: _canAdd,
-                    canManageExisting: _canManageExisting,
-                  );
-
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      if (constraints.maxWidth >= 900) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 5,
-                              child: ListView(
-                                padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
-                                children: [header, chart],
-                              ),
-                            ),
-                            Expanded(
-                              flex: 4,
-                              child: ListView(
-                                padding: const EdgeInsets.fromLTRB(8, 16, 18, 16),
-                                children: [panel],
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                      return ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-                        children: [header, chart, panel],
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.lg,
+      children: [
+        Text(
+          _atendimentoEditavel == null
+              ? 'Somente consulta. Toque em um dente para ver as condições.'
+              : 'Toque em um dente para ver ou registrar condições. Cada condição é salva na hora.',
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary),
         ),
-      ),
+        if (!model.isLoading && (erro != null || model.listaDesatualizada))
+          AppNotice.error(
+            title: model.listaDesatualizada
+                ? 'A alteração foi salva, mas o mapa não atualizou'
+                : 'Não foi possível atualizar o odontograma',
+            message: erro,
+            action: OutlinedButton(
+              onPressed: model.isSaving
+                  ? null
+                  : () => _carregar(manterDente: true),
+              child: const Text('Atualizar'),
+            ),
+          ),
+        LayoutBuilder(
+          builder: (context, box) => box.maxWidth < 1000
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpacing.lg,
+                  children: [mapa, painel],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpacing.lg,
+                  children: [
+                    Expanded(child: mapa),
+                    SizedBox(width: 360, child: painel),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 }

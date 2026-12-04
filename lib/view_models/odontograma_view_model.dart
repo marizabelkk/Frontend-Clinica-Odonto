@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../core/network/api_errors.dart';
 import '../models/odontograma_model.dart';
 import '../services/repositories/odontograma_repository.dart';
@@ -16,6 +18,11 @@ class OdontogramaViewModel extends SessaoViewModel {
   String? _errorMessage;
   bool _isLoading = false;
   bool _isSaving = false;
+  bool _carregado = false;
+  bool _listaDesatualizada = false;
+
+  /// Só a resposta do último pedido vale.
+  int _pedido = 0;
 
   int? get selectedTooth => _selectedTooth;
   List<OdontogramaRegistroModel> get registros => _registros;
@@ -24,15 +31,16 @@ class OdontogramaViewModel extends SessaoViewModel {
   bool get isLoading => _isLoading;
   bool get isSaving => _isSaving;
 
+  /// Salvou, mas a lista na tela ainda é a anterior.
+  bool get listaDesatualizada => _listaDesatualizada;
+
+  /// Os dados na tela são deste prontuário.
+  bool mostra(int prontuarioId) => _carregado && _prontuarioId == prontuarioId;
+
   /// Registros do dente selecionado, do mais recente para o mais antigo.
   List<OdontogramaRegistroModel> get selectedToothRegistros =>
-      registrosDoDente(_selectedTooth);
-
-  List<OdontogramaRegistroModel> registrosDoDente(int? tooth) {
-    if (tooth == null) return const [];
-    return _registros.where((r) => r.numeroDente == tooth).toList()
-      ..sort((a, b) => b.id.compareTo(a.id));
-  }
+      _registros.where((r) => r.numeroDente == _selectedTooth).toList()
+        ..sort((a, b) => b.id.compareTo(a.id));
 
   Map<int, List<OdontogramaRegistroModel>> get registrosPorDente {
     final map = <int, List<OdontogramaRegistroModel>>{};
@@ -61,27 +69,45 @@ class OdontogramaViewModel extends SessaoViewModel {
     notifyListeners();
   }
 
-  Future<void> load({required int prontuarioId, int? atendimentoId}) async {
-    // Se falhar, nunca sobra o odontograma de outro paciente.
-    if (_prontuarioId != prontuarioId) _registros = const [];
+  /// [manterDente]: recarrega sem esconder o mapa nem perder a seleção.
+  Future<void> load({
+    required int prontuarioId,
+    int? atendimentoId,
+    bool manterDente = false,
+  }) async {
+    final pedido = ++_pedido;
+    // Ao abrir, nunca sobra o odontograma anterior.
+    if (!manterDente || !mostra(prontuarioId)) {
+      _registros = const [];
+      _selectedTooth = null;
+      _carregado = false;
+      _listaDesatualizada = false;
+    }
     _prontuarioId = prontuarioId;
     _atendimentoId = atendimentoId;
-    _selectedTooth = null;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
     try {
-      final results = await Future.wait([
+      final (registros, condicoes) = await (
         repository.listByProntuario(prontuarioId),
         repository.listCondicoes(),
-      ]);
-      _registros = results[0] as List<OdontogramaRegistroModel>;
-      _condicoes = results[1] as List<CondicaoOdontologicaModel>;
-    } catch (error) {
-      _errorMessage = apiErrorMessage(error, fallback: _loadFailed);
+      ).wait;
+      if (pedido != _pedido) return;
+      _registros = registros;
+      _condicoes = condicoes;
+      _carregado = true;
+      _listaDesatualizada = false;
+    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (error) {
+      if (pedido != _pedido) return;
+      final (a, b) = error.errors;
+      _errorMessage = apiErrorMessage((a ?? b)!.error, fallback: _loadFailed);
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      // Um pedido mais novo cuida do próprio carregamento.
+      if (pedido == _pedido) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -117,18 +143,35 @@ class OdontogramaViewModel extends SessaoViewModel {
   }
 
   Future<String?> _run(Future<void> Function() action) async {
+    // Um segundo toque gravaria em dobro.
+    if (_isSaving) return 'Aguarde a alteração anterior terminar.';
+    final prontuarioId = _prontuarioId!;
     _isSaving = true;
     notifyListeners();
     try {
       await action();
-      _registros = await repository.listByProntuario(_prontuarioId!);
-      return null;
     } catch (error) {
-      return apiErrorMessage(error, fallback: _saveFailed);
-    } finally {
       _isSaving = false;
       notifyListeners();
+      return apiErrorMessage(error, fallback: _saveFailed);
     }
+    // Daqui em diante já está salvo: a falha da lista não é falha ao salvar.
+    if (_prontuarioId == prontuarioId) {
+      final pedido = ++_pedido;
+      try {
+        final registros = await repository.listByProntuario(prontuarioId);
+        if (pedido == _pedido) {
+          _registros = registros;
+          _listaDesatualizada = false;
+        }
+      } catch (_) {
+        if (pedido == _pedido) _listaDesatualizada = true;
+      }
+      if (pedido == _pedido) _isLoading = false;
+    }
+    _isSaving = false;
+    notifyListeners();
+    return null;
   }
 
   static const _loadFailed = 'Não foi possível carregar o odontograma.';

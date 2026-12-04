@@ -14,6 +14,7 @@ abstract final class AppTheme {
     brightness: Brightness.light,
     brand: AppBrandColors.light,
     status: AppStatusColors.light,
+    condition: AppConditionColors.light,
     primary: navy,
     onPrimary: Colors.white,
     surface: Colors.white,
@@ -27,6 +28,7 @@ abstract final class AppTheme {
     brightness: Brightness.dark,
     brand: AppBrandColors.dark,
     status: AppStatusColors.dark,
+    condition: AppConditionColors.dark,
     primary: const Color(0xFF8DBBFF),
     onPrimary: navy,
     surface: darkSurface,
@@ -60,6 +62,7 @@ abstract final class AppTheme {
     required Brightness brightness,
     required AppBrandColors brand,
     required AppStatusColors status,
+    required AppConditionColors condition,
     required Color primary,
     required Color onPrimary,
     required Color surface,
@@ -105,7 +108,7 @@ abstract final class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: brand.bg,
       textTheme: text,
-      extensions: [brand, status],
+      extensions: [brand, status, condition],
       appBarTheme: AppBarTheme(
         backgroundColor: brand.navy,
         foregroundColor: Colors.white,
@@ -409,6 +412,64 @@ class StatusStyle {
   final Color fg, bg;
 }
 
+/// Cores das condições do odontograma, pelo código do catálogo.
+@immutable
+class AppConditionColors extends ThemeExtension<AppConditionColors> {
+  const AppConditionColors(this.colors);
+
+  final Map<String, Color> colors;
+
+  /// Condição fora da lista: uma cor fixa, calculada pelo id.
+  Color of(int id, String? codigo) =>
+      colors[codigo?.toUpperCase()] ??
+      HSVColor.fromAHSV(1, (id * 137.508) % 360, .78, .86).toColor();
+
+  static const light = AppConditionColors({
+    'HIGIDO': Color(0xFF607D8B),
+    'CARIE': Color(0xFFD32F2F),
+    'RESTAURACAO': Color(0xFF1565C0),
+    'AUSENTE': Color(0xFF455A64),
+    'EXTRACAO_INDICADA': Color(0xFFF57C00),
+    'COROA': Color(0xFF7B1FA2),
+    'IMPLANTE': Color(0xFF00897B),
+    'ENDODONTIA': Color(0xFF3949AB),
+    'FRATURA': Color(0xFFC2185B),
+    'SELANTE': Color(0xFF2E7D32),
+    'RAIZ_RESIDUAL': Color(0xFF6D4C41),
+    'NAO_ERUPCIONADO': Color(0xFF00838F),
+    'PROTESE': Color(0xFFF9A825),
+    'MANCHA_BRANCA': Color(0xFFAFB42B),
+  });
+
+  /// Iguais às do claro, menos as que somem sobre o fundo escuro.
+  static const dark = AppConditionColors({
+    'HIGIDO': Color(0xFF607D8B),
+    'CARIE': Color(0xFFD32F2F),
+    'RESTAURACAO': Color(0xFF42A5F5),
+    'AUSENTE': Color(0xFF90A4AE),
+    'EXTRACAO_INDICADA': Color(0xFFF57C00),
+    'COROA': Color(0xFFBA68C8),
+    'IMPLANTE': Color(0xFF00897B),
+    'ENDODONTIA': Color(0xFF7986CB),
+    'FRATURA': Color(0xFFF06292),
+    'SELANTE': Color(0xFF2E7D32),
+    'RAIZ_RESIDUAL': Color(0xFFA1887F),
+    'NAO_ERUPCIONADO': Color(0xFF00838F),
+    'PROTESE': Color(0xFFF9A825),
+    'MANCHA_BRANCA': Color(0xFFAFB42B),
+  });
+
+  @override
+  AppConditionColors copyWith({Map<String, Color>? colors}) =>
+      AppConditionColors(colors ?? this.colors);
+
+  @override
+  AppConditionColors lerp(
+    ThemeExtension<AppConditionColors>? other,
+    double t,
+  ) => other is! AppConditionColors || t < .5 ? this : other;
+}
+
 @immutable
 class AppStatusColors extends ThemeExtension<AppStatusColors> {
   const AppStatusColors(this.styles);
@@ -494,4 +555,6 @@ class AppStatusColors extends ThemeExtension<AppStatusColors> {
 extension AppThemeX on BuildContext {
   AppBrandColors get brand => Theme.of(this).extension<AppBrandColors>()!;
   AppStatusColors get status => Theme.of(this).extension<AppStatusColors>()!;
+  AppConditionColors get condition =>
+      Theme.of(this).extension<AppConditionColors>()!;
 }

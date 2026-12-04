@@ -110,7 +110,7 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
             HeroHeader(
               firstName: primeiroNome,
               profileLine: linhaPerfil,
-              search: busca(floating: true),
+              overlap: busca(floating: true),
             ),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.pageCompact),
@@ -244,9 +244,7 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
               ),
               AppDataColumn(
                 label: 'Cadastrado em',
-                cell: (_, p) => Text(
-                  formatarDataHora(p.criadoEm!),
-                ),
+                cell: (_, p) => Text(formatarDataHora(p.criadoEm!)),
               ),
             ],
             listItemBuilder: (_, p) =>

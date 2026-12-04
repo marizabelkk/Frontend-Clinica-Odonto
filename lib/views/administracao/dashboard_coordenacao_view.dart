@@ -4,17 +4,16 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/api_date.dart';
 import '../../models/dashboard_coordenacao_model.dart';
+import '../../ui/components/components.dart';
+import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
-import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/dashboard_coordenacao_view_model.dart';
 import '../../widgets/botao_alternar_tema.dart';
-import '../../widgets/cabecalho_pagina_aluno.dart';
+import 'widgets/fichas_por_status.dart';
 
 part 'widgets/dashboard_coordenacao_widgets.dart';
 
-enum _VisaoDashboard { alunos, professores }
-
-/// Dashboard da Coordenação: atuação de cada Aluno e de cada Professor nas consultas.
+/// Painel da Coordenação: atuação de cada Aluno e de cada Professor.
 class DashboardCoordenacaoView extends StatefulWidget {
   const DashboardCoordenacaoView({super.key});
 
@@ -24,143 +23,198 @@ class DashboardCoordenacaoView extends StatefulWidget {
 }
 
 class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
-    with AppTabAware {
-  _VisaoDashboard _visao = _VisaoDashboard.alunos;
+    with AppTabAware, SingleTickerProviderStateMixin {
+  late final _abas = TabController(length: 2, vsync: this);
+  PeriodoPainel _periodo = PeriodoPainel.mes;
 
   @override
   void initState() {
     super.initState();
+    _abas.addListener(_aoTrocarAba);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _carregar();
     });
   }
+
+  @override
+  void dispose() {
+    _abas.dispose();
+    super.dispose();
+  }
+
+  void _aoTrocarAba() => setState(() {});
 
   // Usuários podem ter sido criados, inativados ou excluídos.
   @override
   void onTabResumed() => _carregar();
 
   Future<void> _carregar() =>
-      context.read<DashboardCoordenacaoViewModel>().load();
+      context.read<DashboardCoordenacaoViewModel>().load(_periodo);
+
+  void _escolher(PeriodoPainel periodo) {
+    setState(() => _periodo = periodo);
+    _carregar();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final nome =
-        context.watch<AutenticacaoViewModel>().usuario?.nome.split(' ').first ??
-        'Coordenação';
-    final viewModel = context.watch<DashboardCoordenacaoViewModel>();
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final dashboard = viewModel.dashboard;
-
+    final expanded = context.isExpanded;
+    IconButton atualizar({Color? color}) => IconButton(
+      tooltip: 'Atualizar',
+      onPressed: _carregar,
+      color: color,
+      icon: const Icon(Icons.refresh),
+    );
     return Scaffold(
-      backgroundColor: EstiloPaginaAluno.background(context),
-      body: Theme(
-        data: EstiloPaginaAluno.readableTheme(context),
-        child: Column(
-          children: [
-            _CabecalhoDashboard(
-              nome: nome,
-              onRefresh: _carregar,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final (visao, label, total) in [
-                      (
-                        _VisaoDashboard.alunos,
-                        'Alunos',
-                        dashboard?.alunos.length,
-                      ),
-                      (
-                        _VisaoDashboard.professores,
-                        'Professores',
-                        dashboard?.professores.length,
-                      ),
-                    ])
-                      ChoiceChip(
-                        label: Text(total == null ? label : '$label ($total)'),
-                        selected: _visao == visao,
-                        onSelected: (_) => setState(() => _visao = visao),
-                        selectedColor: dark
-                            ? AppTheme.gold.withValues(alpha: .23)
-                            : AppTheme.navy.withValues(alpha: .1),
-                      ),
-                  ],
-                ),
+      appBar: expanded
+          ? AppTopBar(
+              title: 'Painel',
+              themeButton: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [atualizar(), const BotaoAlternarTema()],
               ),
+            )
+          : PageHeader(
+              title: 'Painel',
+              actions: [
+                atualizar(color: Colors.white),
+                if (!context.isCompact)
+                  const BotaoAlternarTema(color: Colors.white),
+              ],
             ),
-            Expanded(child: _conteudo(viewModel)),
-          ],
+      body: RefreshIndicator(
+        onRefresh: _carregar,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.all(
+            expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: _conteudo(),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _conteudo(DashboardCoordenacaoViewModel viewModel) {
-    if (viewModel.errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+  Widget _conteudo() {
+    final model = context.watch<DashboardCoordenacaoViewModel>();
+    final dados = model.dashboard(_periodo);
+    final erro = model.erro(_periodo);
+    String aba(String nome, int? total) =>
+        total == null ? nome : '$nome · $total';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (model.filtroDisponivel)
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
-              Text(
-                viewModel.errorMessage!,
-                key: const Key('dashboard-error'),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _carregar,
-                child: const Text('Tentar novamente'),
-              ),
+              for (final periodo in PeriodoPainel.values)
+                ChoiceChip(
+                  label: Text(periodo.label),
+                  selected: _periodo == periodo,
+                  onSelected: (_) => _escolher(periodo),
+                ),
             ],
-          ),
+          )
+        else
+          Text('Todo o período', style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: AppSpacing.md),
+        AppTabBar(
+          controller: _abas,
+          tabs: [
+            AppTab(aba('Alunos', dados?.alunos.length)),
+            AppTab(aba('Professores', dados?.professores.length)),
+          ],
         ),
-      );
-    }
-    final dashboard = viewModel.dashboard;
-    if (dashboard == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
+        const SizedBox(height: AppSpacing.lg),
+        if (erro != null)
+          AppErrorState(title: erro, onRetry: _carregar)
+        else if (dados == null)
+          const AppListSkeleton()
+        else
+          ..._lista(dados, model.efetivo(_periodo)),
+      ],
+    );
+  }
 
-    final cards = switch (_visao) {
-      _VisaoDashboard.alunos => <Widget>[
-        for (final aluno in dashboard.alunos)
-          _AlunoDesempenhoCard(aluno: aluno),
-      ],
-      _VisaoDashboard.professores => <Widget>[
-        for (final professor in dashboard.professores)
-          _ProfessorDesempenhoCard(professor: professor),
-      ],
-    };
+  List<Widget> _lista(DashboardCoordenacaoModel dados, PeriodoPainel periodo) {
+    final alunos = _abas.index == 0;
+    final cards = alunos
+        ? [
+            for (final aluno in dados.alunosOrdenados)
+              _AlunoCard(aluno: aluno, periodo: periodo),
+          ]
+        : [
+            for (final professor in dados.professoresOrdenados)
+              _ProfessorCard(professor: professor, periodo: periodo),
+          ];
     if (cards.isEmpty) {
-      return Center(
-        child: Text(
-          _visao == _VisaoDashboard.alunos
+      return [
+        AppEmptyState(
+          icon: Icons.group_outlined,
+          title: alunos
               ? 'Nenhum aluno ativo no momento.'
               : 'Nenhum professor ativo no momento.',
         ),
-      );
+      ];
     }
-    return RefreshIndicator(
-      onRefresh: _carregar,
-      child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
-        itemCount: cards.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (_, index) => Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: cards[index],
+    final ordem = alunos
+        ? 'Quem tem mais correções aparece primeiro.'
+        : 'Quem avaliou mais fichas aparece primeiro.';
+    final text = Theme.of(context).textTheme;
+    final secundario = text.bodySmall!.copyWith(
+      color: context.brand.textSecondary,
+    );
+    final colunas = context.isExpanded ? 2 : 1;
+    return [
+      Text('$ordem Somente contas ativas.', style: secundario),
+      if (alunos) ...[
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.xs,
+          children: [
+            for (final item in fichasPorStatus(const FichasPorStatusModel()))
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpacing.xs,
+                children: [
+                  Icon(
+                    Icons.circle,
+                    size: 12,
+                    color: context.status.of(item.status).fg,
+                  ),
+                  Text(item.nome, style: secundario),
+                ],
+              ),
+          ],
+        ),
+      ],
+      const SizedBox(height: AppSpacing.md),
+      for (var i = 0; i < cards.length; i += colunas) ...[
+        if (i > 0) const SizedBox(height: AppSpacing.lg),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.lg,
+            children: [
+              for (var j = i; j < i + colunas; j++)
+                Expanded(
+                  child: j < cards.length ? cards[j] : const SizedBox.shrink(),
+                ),
+            ],
           ),
         ),
-      ),
-    );
+      ],
+    ];
   }
 }

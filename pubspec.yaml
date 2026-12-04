@@ -58,7 +58,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/odontograma.jpg
     - assets/images/brand_background.png
     - assets/images/uninassau_odontologia_logo.png
 
