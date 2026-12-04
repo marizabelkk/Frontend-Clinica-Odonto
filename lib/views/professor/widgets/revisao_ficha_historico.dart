@@ -47,6 +47,7 @@ class _HistoricoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final historico = details?.historico;
+    final decisoes = details?.decisoes;
     if (details == null) return const AppListSkeleton(itemCount: 2);
     return AppCard(
       title: 'Histórico da ficha',
@@ -57,22 +58,18 @@ class _HistoricoCard extends StatelessWidget {
           if (historico == null)
             const _TextoApoio('Histórico indisponível no momento.')
           else if (historico.isEmpty)
-            const _TextoApoio('Nenhuma movimentação registrada.')
-          else
-            for (final item in historico.reversed)
-              _Movimentacao(
-                titulo: statusFichaLabel(item.statusNovo),
-                autor: item.usuarioNome,
-                data: item.criadoEm,
-              ),
-          for (final decisao
-              in details?.decisoes ?? const <DecisaoRegistradaModel>[])
-            if (decisao.observacao?.isNotEmpty == true)
-              _Movimentacao(
-                titulo: 'Comentário: ${decisao.observacao}',
-                autor: decisao.professorNome,
-                data: decisao.criadoEm,
-              ),
+            const _TextoApoio('Nenhuma movimentação registrada.'),
+          for (final item in montarHistorico(
+            historico ?? const [],
+            decisoes ?? const [],
+          ))
+            AppHistoryItem(
+              title: item.titulo,
+              meta: autorEData(item.autor, item.data),
+              comment: item.observacao,
+            ),
+          if (decisoes == null)
+            const _TextoApoio('Observações indisponíveis no momento.'),
         ],
       ),
     );
@@ -92,41 +89,11 @@ class _ResumoDecisao extends StatelessWidget {
       title: 'Última decisão',
       child: ultima == null
           ? const _TextoApoio('Nenhuma decisão para exibir.')
-          : _Movimentacao(
-              titulo: ultima.observacao?.isNotEmpty == true
-                  ? ultima.observacao!
-                  : statusFichaLabel(ultima.decisao),
-              autor: ultima.professorNome,
-              data: ultima.criadoEm,
+          : AppHistoryItem(
+              title: statusFichaLabel(ultima.decisao),
+              meta: autorEData(ultima.professorNome, ultima.criadoEm),
+              comment: ultima.observacao,
             ),
-    );
-  }
-}
-
-class _Movimentacao extends StatelessWidget {
-  const _Movimentacao({required this.titulo, this.autor, this.data});
-
-  final String titulo;
-  final String? autor;
-  final DateTime? data;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final rodape = [
-      ?autor,
-      if (data != null) formatarDataHora(data!),
-    ].join(' · ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(titulo, style: text.bodyLarge),
-        if (rodape.isNotEmpty)
-          Text(
-            rodape,
-            style: text.bodySmall!.copyWith(color: context.brand.textSecondary),
-          ),
-      ],
     );
   }
 }

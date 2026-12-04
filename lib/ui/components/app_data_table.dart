@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_avatar.dart';
 import 'app_card.dart';
+import 'app_chips.dart';
 import 'app_responsive.dart';
 
 class AppDataColumn<T> {
@@ -59,6 +60,38 @@ class AppNameCell extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Coluna de status: chip e, se houver, uma linha secundária.
+class AppStatusCell extends StatelessWidget {
+  const AppStatusCell(this.status, {this.subtitle, super.key});
+
+  final FichaStatus status;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = AppStatusChip(status);
+    if (subtitle == null) return chip;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.xs,
+        children: [
+          chip,
+          Text(
+            subtitle!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary),
+          ),
+        ],
+      ),
     );
   }
 }

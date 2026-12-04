@@ -3,7 +3,7 @@ import 'package:dio/dio.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_errors.dart';
 import '../../models/atendimento_model.dart';
-import '../../models/ficha_revisao_model.dart';
+import '../../models/decisao_ficha_model.dart';
 import '../../models/ficha_semiologia_model.dart';
 import '../../models/paciente_model.dart';
 import '../../models/professor_ficha_model.dart';

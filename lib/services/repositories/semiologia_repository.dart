@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/network/api_errors.dart';
+import '../../models/decisao_ficha_model.dart';
 import '../../models/ficha_semiologia_model.dart';
 
 class SemiologiaRepository {
@@ -18,6 +19,25 @@ class SemiologiaRepository {
       throw const FormatException('A API retornou uma ficha vazia.');
     }
     return FichaSemiologiaModel.fromJson(data);
+  }
+
+  /// Só o aluno dono da ficha, o professor e a Coordenação.
+  Future<List<DecisaoRegistradaModel>> listDecisoes(int fichaId) =>
+      _list('fichas/$fichaId/aprovacoes', DecisaoRegistradaModel.fromJson);
+
+  /// Mesma permissão de [listDecisoes].
+  Future<List<HistoricoFichaModel>> listHistorico(int fichaId) =>
+      _list('fichas/$fichaId/historico', HistoricoFichaModel.fromJson);
+
+  Future<List<T>> _list<T>(
+    String path,
+    T Function(Map<String, dynamic>) fromJson,
+  ) async {
+    final response = await apiClient.dio.get<List<dynamic>>(path);
+    return [
+      for (final item in response.data ?? const <dynamic>[])
+        fromJson(Map<String, dynamic>.from(item as Map)),
+    ];
   }
 
   Future<FichaSemiologiaModel> createFicha(int atendimentoId) async {

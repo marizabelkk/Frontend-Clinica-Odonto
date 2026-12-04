@@ -1,4 +1,5 @@
 import '../core/utils/api_date.dart';
+import 'decisao_ficha_model.dart';
 
 /// Review data is kept as received because API v2 does not define its schema.
 class ProfessorFichaModel {
@@ -36,6 +37,10 @@ class ProfessorFichaModel {
   DateTime? get enviadaEm => parseApiDate(data['enviada_em']);
 
   DateTime? get aprovadaEm => parseApiDate(data['aprovada_em']);
+
+  /// Quem aprovou ou pediu correção.
+  DecisaoRegistradaModel? get ultimaDecisao =>
+      DecisaoRegistradaModel.tentar(data['ultima_decisao']);
 
   String? _nome(String objeto, String campo) {
     final value = data[objeto];

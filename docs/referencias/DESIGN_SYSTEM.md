@@ -616,6 +616,8 @@ Todos em `lib/ui/components/`, prefixo `App`. Exceções de nome: `BotaoEnviar` 
 - `AppStatusChip(FichaStatus.aguardando)` busca rótulo, ícone e cores em `context.status`.
 - Pílula, altura 28, padding horizontal 10, ícone de 16 + `labelMedium` com peso 600.
 - **Única forma de mostrar status de ficha** em listas, cards, prontuário e revisões.
+- **Quem decidiu:** nas tabelas, `AppStatusCell` mostra "Por {professor}" abaixo do chip. Nas listas e na ficha, "Aprovada por {professor}". Na correção, o nome vai no título do aviso: "Observação de {professor}".
+- **Histórico da ficha:** `AppHistoryItem` (o que aconteceu, quem e quando, comentário), do mais novo para o mais antigo. Só para o aluno dono, o professor e a Coordenação.
 
 ### 6.8 `AppCountBadge`
 

@@ -202,7 +202,8 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
         AppDataColumn(
           label: 'Status',
           flex: 5,
-          cell: (_, f) => AppStatusChip(widget.status),
+          cell: (_, f) =>
+              AppStatusCell(widget.status, subtitle: f.ultimaDecisao?.porQuem),
         ),
         AppDataColumn(
           label: 'Ação',
@@ -214,7 +215,11 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
       listItemBuilder: (context, f) => AppListItem(
         title: f.pacienteNome,
         line1: f.tipoLabel,
-        line2: ['${f.alunoNome} · ${_dataTexto(f)}', ?_espera(f)].join('\n'),
+        line2: [
+          '${f.alunoNome} · ${_dataTexto(f)}',
+          ?_espera(f),
+          ?f.ultimaDecisao?.resumo,
+        ].join('\n'),
         status: widget.status,
         // No celular a linha inteira já abre a ficha.
         action: context.isCompact ? null : _botao(f),

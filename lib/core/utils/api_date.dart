@@ -16,6 +16,10 @@ String _dois(int n) => n.toString().padLeft(2, '0');
 String formatarData(DateTime data) =>
     '${_dois(data.day)}/${_dois(data.month)}/${data.year}';
 
+/// Ex.: `Ana Souza · 30/11/2026 · 20:10`, só com o que houver.
+String autorEData(String? autor, DateTime? data) =>
+    [?autor, if (data != null) formatarDataHora(data)].join(' · ');
+
 /// Ex.: `30/11/2026 · 20:10`.
 String formatarDataHora(DateTime data) =>
     '${formatarData(data)} · ${_dois(data.hour)}:${_dois(data.minute)}';

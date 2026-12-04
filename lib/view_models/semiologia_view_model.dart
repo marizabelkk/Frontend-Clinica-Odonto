@@ -1,3 +1,4 @@
+import '../core/utils/historico_ficha.dart';
 import '../models/ficha_semiologia_model.dart';
 import '../services/repositories/semiologia_repository.dart';
 import 'sessao_view_model.dart';
@@ -24,7 +25,23 @@ class SemiologiaViewModel extends SessaoViewModel {
     }
   }
 
-  Future<bool> deleteDraft({required int fichaId, required StatusFicha status}) async {
+  /// Null quando não pôde ser carregado.
+  Future<List<ItemHistorico>?> loadHistorico(int fichaId) async {
+    try {
+      final (historico, decisoes) = await (
+        repository.listHistorico(fichaId),
+        repository.listDecisoes(fichaId),
+      ).wait;
+      return montarHistorico(historico, decisoes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> deleteDraft({
+    required int fichaId,
+    required StatusFicha status,
+  }) async {
     if (status != StatusFicha.rascunho) {
       _errorMessage = 'Somente fichas em rascunho podem ser excluídas.';
       notifyListeners();

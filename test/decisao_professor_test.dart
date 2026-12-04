@@ -1,0 +1,388 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ondonto_uninassau/core/network/api_client.dart';
+import 'package:ondonto_uninassau/core/network/auth_token_store.dart';
+import 'package:ondonto_uninassau/core/utils/historico_ficha.dart';
+import 'package:ondonto_uninassau/main.dart';
+import 'package:ondonto_uninassau/models/decisao_ficha_model.dart';
+import 'package:ondonto_uninassau/services/repositories/atendimento_repository.dart';
+import 'package:ondonto_uninassau/services/repositories/autenticacao_repository.dart';
+import 'package:ondonto_uninassau/services/repositories/paciente_repository.dart';
+import 'package:ondonto_uninassau/services/repositories/professor_repository.dart';
+import 'package:ondonto_uninassau/services/repositories/semiologia_repository.dart';
+import 'package:ondonto_uninassau/view_models/tema_view_model.dart';
+import 'package:ondonto_uninassau/views/atendimentos/semiologia/formulario_semiologia_view.dart';
+import 'package:ondonto_uninassau/views/pacientes/prontuario/prontuario_view.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Future<void> entrar(WidgetTester tester, _Api api, double largura) async {
+    await tester.pumpWidget(_app(api));
+    await tester.enterText(find.byType(TextFormField).at(0), 'a@x.br');
+    await tester.enterText(find.byType(TextFormField).at(1), 'senha');
+    final entrar = find.widgetWithText(FilledButton, 'Entrar');
+    await tester.ensureVisible(entrar);
+    await tester.tap(entrar);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = Size(largura, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tocar(WidgetTester tester, Finder alvo) async {
+    await tester.ensureVisible(alvo);
+    await tester.pumpAndSettle();
+    await tester.tap(alvo);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> menu(WidgetTester tester, String item) async {
+    final dica = find.byTooltip(item);
+    await tester.tap(
+      dica.evaluate().isEmpty ? find.text(item).last : dica.last,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> semErros(WidgetTester tester) async {
+    final tema = tester
+        .element(find.byType(Scaffold).first)
+        .read<TemaViewModel>();
+    for (var i = 0; i < 2; i++) {
+      expect(tester.takeException(), isNull);
+      tema.toggle();
+      await tester.pumpAndSettle();
+    }
+  }
+
+  void textoGrande(WidgetTester tester) {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  Future<void> prontuario(WidgetTester tester) async {
+    Navigator.of(tester.element(find.byType(Scaffold).last)).push<void>(
+      MaterialPageRoute(builder: (_) => const ProntuarioView(pacienteId: 11)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> abrirFicha(WidgetTester tester, String tipo) async {
+    await prontuario(tester);
+    await tocar(tester, find.text(tipo).last);
+    expect(find.byType(FormularioSemiologiaView), findsOneWidget);
+  }
+
+  test('cada observação fica junto da sua decisão, da mais nova à antiga', () {
+    final itens = montarHistorico(
+      _historico.map(HistoricoFichaModel.fromJson).toList(),
+      _decisoes.map(DecisaoRegistradaModel.fromJson).toList(),
+    );
+    expect(
+      [for (final i in itens) (i.titulo, i.autor, i.observacao)],
+      [
+        ('Aprovada', _carla, null),
+        ('Aguardando aprovação', 'Joana Silva', null),
+        ('Correção solicitada', _bento, 'Rever a HDA'),
+        ('Aguardando aprovação', 'Joana Silva', null),
+        ('Correção solicitada', _bento, 'Detalhar a queixa'),
+        ('Aguardando aprovação', 'Joana Silva', null),
+        ('Rascunho', 'Joana Silva', null),
+      ],
+    );
+  });
+
+  test('sem o histórico, as decisões continuam visíveis', () {
+    final itens = montarHistorico(
+      const [],
+      _decisoes.map(DecisaoRegistradaModel.fromJson).toList(),
+    );
+    expect(itens.map((i) => i.autor), [_carla, _bento, _bento]);
+  });
+
+  test('API sem o nome do professor: só o status', () {
+    expect(DecisaoRegistradaModel.tentar(null), isNull);
+    final decisao = DecisaoRegistradaModel.tentar({'decisao': 'APROVADA'})!;
+    expect(decisao.resumo, 'Aprovada');
+    expect(decisao.porQuem, isNull);
+    expect(tituloObservacao(decisao), 'Observação do professor');
+  });
+
+  for (final (perfil, dono, ve) in [
+    ('ALUNO', 4, true),
+    ('ALUNO', 9, false),
+    ('PROFESSOR', 9, true),
+    ('ADMIN', 9, true),
+  ]) {
+    testWidgets('$perfil, ficha do aluno $dono → histórico: $ve', (
+      tester,
+    ) async {
+      final api = _Api(perfil, dono: dono);
+      await entrar(tester, api, 390);
+      await abrirFicha(tester, 'Cirurgia');
+      expect(find.textContaining('Aprovada por $_carla · '), findsOneWidget);
+      final quando = ve ? findsOneWidget : findsNothing;
+      expect(find.text('Histórico da ficha'), quando);
+      expect(api.pediuHistorico, isFalse);
+      if (!ve) return;
+      await tocar(tester, find.text('Ver histórico'));
+      expect(find.text('Rever a HDA'), findsOneWidget);
+      expect(find.textContaining('$_bento · '), findsNWidgets(2));
+      await semErros(tester);
+    });
+  }
+
+  testWidgets('falha no histórico avisa e tenta de novo', (tester) async {
+    final api = _Api('ALUNO')..falharHistorico = true;
+    await entrar(tester, api, 390);
+    await abrirFicha(tester, 'Cirurgia');
+    await tocar(tester, find.text('Ver histórico'));
+    expect(find.text('Não foi possível carregar o histórico'), findsOneWidget);
+    api.falharHistorico = false;
+    await tocar(tester, find.text('Tentar novamente'));
+    expect(find.text('Rever a HDA'), findsOneWidget);
+  });
+
+  testWidgets('correção: o aviso diz de quem é a observação', (tester) async {
+    await entrar(tester, _Api('ALUNO'), 390);
+    await abrirFicha(tester, 'Prótese');
+    expect(
+      find.descendant(
+        of: find.byType(FormularioSemiologiaView),
+        matching: find.text('Observação de $_bento'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  for (final largura in [360.0, 768.0, 1024.0, 1440.0]) {
+    final tabela = largura >= 1440;
+
+    testWidgets('prontuário mostra quem decidiu em $largura', (tester) async {
+      textoGrande(tester);
+      await entrar(tester, _Api('PROFESSOR'), largura);
+      await prontuario(tester);
+      expect(
+        find.textContaining('Aprovada por $_carla', skipOffstage: false),
+        findsWidgets,
+      );
+      await semErros(tester);
+    });
+
+    testWidgets('aluno vê quem decidiu nas listas em $largura', (tester) async {
+      textoGrande(tester);
+      await entrar(tester, _Api('ALUNO'), largura);
+      await semErros(tester);
+      await menu(tester, 'Atendimentos');
+      expect(
+        find.textContaining(tabela ? 'Por $_carla' : 'Aprovada por $_carla'),
+        findsOneWidget,
+      );
+      expect(find.text('Observação de $_bento'), findsOneWidget);
+      await semErros(tester);
+    });
+
+    testWidgets('professor vê quem decidiu em Revisões em $largura', (
+      tester,
+    ) async {
+      textoGrande(tester);
+      await entrar(tester, _Api('PROFESSOR'), largura);
+      await menu(tester, 'Revisões');
+      for (final (aba, nome) in [
+        ('Aprovadas', _carla),
+        ('Correção solicitada', _bento),
+      ]) {
+        await tocar(
+          tester,
+          find
+              .descendant(
+                of: find.byType(TabBar).last,
+                matching: find.textContaining(aba),
+              )
+              .first,
+        );
+        expect(find.textContaining('or $nome'), findsWidgets);
+        await semErros(tester);
+      }
+    });
+  }
+}
+
+const _bento = 'Bento Alves de Albuquerque Cavalcanti';
+const _carla = 'Carla Souza';
+
+Map<String, Object?> _decisao(String tipo, String nome, [String? obs]) => {
+  'decisao': tipo,
+  'professor_nome': nome,
+  'observacao': obs,
+  'criado_em': '2026-11-30T23:10:00',
+};
+
+final _decisoes = [
+  _decisao('CORRECAO_SOLICITADA', _bento, 'Detalhar a queixa'),
+  _decisao('CORRECAO_SOLICITADA', _bento, 'Rever a HDA'),
+  _decisao('APROVADA', _carla),
+];
+
+final _historico = [
+  for (final (status, nome) in [
+    ('RASCUNHO', 'Joana Silva'),
+    ('AGUARDANDO_APROVACAO', 'Joana Silva'),
+    ('CORRECAO_SOLICITADA', _bento),
+    ('AGUARDANDO_APROVACAO', 'Joana Silva'),
+    ('CORRECAO_SOLICITADA', _bento),
+    ('AGUARDANDO_APROVACAO', 'Joana Silva'),
+    ('APROVADA', _carla),
+  ])
+    {
+      'status_novo': status,
+      'usuario_nome': nome,
+      'criado_em': '2026-11-30T23:10:00',
+    },
+];
+
+const _paciente = {
+  'id': 11,
+  'prontuario_id': 111,
+  'nome_completo': 'Bruno Lima',
+  'cpf': '12345678901',
+};
+
+Widget _app(_Api api) {
+  final tokenStore = AuthTokenStore();
+  final client = ApiClient(
+    dio: Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1'))
+      ..httpClientAdapter = api,
+    tokenProvider: () async => tokenStore.accessToken,
+  );
+  return MyApp(
+    authRepository: AutenticacaoRepository(
+      apiClient: client,
+      tokenStore: tokenStore,
+    ),
+    patientRepository: PacienteRepository(apiClient: client),
+    atendimentoRepository: AtendimentoRepository(apiClient: client),
+    semiologiaRepository: SemiologiaRepository(apiClient: client),
+    professorRepository: ProfessorRepository(apiClient: client),
+  );
+}
+
+class _Api implements HttpClientAdapter {
+  _Api(this.perfil, {this.dono = 4});
+
+  final String perfil;
+  final int dono;
+  bool falharHistorico = false, pediuHistorico = false;
+
+  static Map<String, Object?> _ultima(String status) => status == 'APROVADA'
+      ? _decisao(status, _carla)
+      : _decisao(status, _bento);
+
+  Map<String, Object?> _atendimento(int id, String tipo, String status) => {
+    'id': id,
+    'prontuario_id': 111,
+    'paciente_id': 11,
+    'paciente_nome': 'Bruno Lima',
+    'especialidade_id': id,
+    'especialidade_nome': tipo,
+    'aluno_id': dono,
+    'aluno_nome': 'Joana Silva',
+    'iniciado_em': '2026-11-30T23:10:00',
+    'ficha_id': 100 + id,
+    'status': status,
+    'observacao_correcao': status == 'APROVADA' ? null : 'Rever a HDA',
+    'ultima_decisao': _ultima(status),
+  };
+
+  Map<String, Object?> _ficha(int id, String status) => {
+    'id': id,
+    'atendimento_id': id - 100,
+    'tipo': 'SEMIOLOGIA',
+    'status': status,
+    'versao': 1,
+    'paciente': _paciente,
+    'aluno': {'id': dono, 'nome': 'Joana Silva', 'matricula': 'OD1'},
+    'enviada_em': '2026-11-30T23:10:00',
+    'ultima_decisao': _ultima(status),
+  };
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final usuario = {
+      'id': 4,
+      'nome': 'Joana Silva',
+      'email': 'a@x.br',
+      'matricula': 'OD2026A',
+      'perfil': perfil,
+      'ativo': true,
+    };
+    final chave = '${options.method} ${options.path}';
+    final historico = chave.endsWith('/historico');
+    pediuHistorico |= historico;
+    final atendimentos = [
+      _atendimento(3, 'Prótese', 'CORRECAO_SOLICITADA'),
+      _atendimento(4, 'Cirurgia', 'APROVADA'),
+    ];
+    final status = options.queryParameters['status'];
+    final (codigo, Object corpo) = switch (chave) {
+      'POST auth/login' => (
+        200,
+        {'access_token': 'jwt', 'token_type': 'bearer', 'usuario': usuario},
+      ),
+      'GET usuarios/me' => (200, usuario),
+      'GET usuarios' || 'GET especialidades' => (200, <Object>[]),
+      _ when historico && falharHistorico => (500, {'detail': 'erro'}),
+      _ when historico => (200, _historico),
+      'GET fichas/104/aprovacoes' => (200, _decisoes),
+      'GET pacientes' => (200, [_paciente]),
+      'GET pacientes/11' => (200, _paciente),
+      'GET atendimentos/meus' || 'GET atendimentos' => (200, atendimentos),
+      'GET fichas' => (
+        200,
+        [
+          if (status == 'APROVADA' || status == 'CORRECAO_SOLICITADA')
+            _ficha(104, status as String),
+        ],
+      ),
+      'GET fichas/103' => (200, _ficha(103, 'CORRECAO_SOLICITADA')),
+      'GET fichas/104' => (200, _ficha(104, 'APROVADA')),
+      'GET pacientes/11/prontuario' => (
+        200,
+        {
+          'id': 111,
+          'paciente_id': 11,
+          'criado_em': '2026-11-30T23:10:00',
+          'paciente': _paciente,
+          'condicoes_medicas': <Object>[],
+          'alergias': <Object>[],
+          'medicamentos': <Object>[],
+          'atendimentos': atendimentos,
+        },
+      ),
+      _ when chave.endsWith('/sinais-vitais') => (200, <Object>[]),
+      final outra => (404, {'detail': 'não mapeado: $outra'}),
+    };
+    return ResponseBody.fromString(
+      jsonEncode(corpo),
+      codigo,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}

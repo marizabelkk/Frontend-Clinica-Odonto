@@ -1,3 +1,5 @@
+import 'decisao_ficha_model.dart';
+
 enum StatusFicha {
   rascunho('RASCUNHO'),
   aguardandoAprovacao('AGUARDANDO_APROVACAO'),
@@ -20,6 +22,8 @@ class FichaSemiologiaModel {
     required this.atendimentoId,
     required this.status,
     required this.versao,
+    this.alunoId,
+    this.ultimaDecisao,
     this.semiologia,
   });
 
@@ -27,15 +31,22 @@ class FichaSemiologiaModel {
   final int atendimentoId;
   final StatusFicha status;
   final int versao;
+  final int? alunoId;
+
+  /// Quem aprovou ou pediu correção.
+  final DecisaoRegistradaModel? ultimaDecisao;
   final SemiologiaDraftModel? semiologia;
 
   factory FichaSemiologiaModel.fromJson(Map<String, dynamic> json) {
     final data = json['semiologia'];
+    final aluno = json['aluno'];
     return FichaSemiologiaModel(
       id: json['id'] as int,
       atendimentoId: json['atendimento_id'] as int,
       status: StatusFicha.fromApi(json['status'] as String),
       versao: json['versao'] as int,
+      alunoId: aluno is Map ? aluno['id'] as int? : null,
+      ultimaDecisao: DecisaoRegistradaModel.tentar(json['ultima_decisao']),
       semiologia: data is Map
           ? SemiologiaDraftModel.fromJson(Map<String, dynamic>.from(data))
           : null,

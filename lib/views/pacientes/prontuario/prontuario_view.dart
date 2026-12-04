@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/api_date.dart';
+import '../../../core/utils/historico_ficha.dart';
 import '../../../core/utils/paciente_formato.dart';
 import '../../../core/utils/status_ficha.dart';
+import '../../../models/decisao_ficha_model.dart';
 import '../../../models/ficha_semiologia_model.dart';
 import '../../../models/paciente_model.dart';
 import '../../../models/prontuario_model.dart';

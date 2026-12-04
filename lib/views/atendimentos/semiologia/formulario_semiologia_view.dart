@@ -5,17 +5,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/historico_ficha.dart';
 import '../../../models/ficha_semiologia_model.dart';
 import '../../../models/paciente_model.dart';
+import '../../../models/usuario_model.dart';
 import '../../../ui/components/components.dart';
 import '../../../ui/shell/app_headers.dart';
 import '../../../ui/shell/app_shell_scope.dart';
 import '../../../ui/shell/botao_alternar_tema.dart';
 import '../../../view_models/atendimento_view_model.dart';
+import '../../../view_models/autenticacao_view_model.dart';
 import '../../../view_models/odontograma_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../revisao_ficha_aluno_view.dart';
+import '../widgets/cartao_historico_ficha.dart';
 import '../widgets/cartao_paciente_ficha.dart';
 import 'campos_semiologia.dart';
 import 'widgets/barra_semiologia.dart';
@@ -82,6 +86,13 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
       !widget.readOnly &&
       (widget.ficha.status == StatusFicha.rascunho ||
           widget.ficha.status == StatusFicha.correcaoSolicitada);
+
+  /// O histórico é do aluno dono, do professor e da Coordenação.
+  bool _veHistorico(UsuarioModel? usuario) =>
+      widget.ficha.status != StatusFicha.rascunho &&
+      usuario != null &&
+      (usuario.perfil != PerfilUsuario.aluno ||
+          usuario.id == widget.ficha.alunoId);
 
   @override
   void initState() {
@@ -373,6 +384,9 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
   Widget build(BuildContext context) {
     final expanded = context.isExpanded;
     final titulo = _podeEditar ? 'Ficha de Semiologia' : 'Visualizar ficha';
+    final veHistorico = _veHistorico(
+      context.watch<AutenticacaoViewModel>().usuario,
+    );
     final observacao = widget.teacherComment?.trim() ?? '';
     return PopScope<bool>(
       canPop: !_podeEditar,
@@ -417,7 +431,9 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                             if (observacao.isNotEmpty) ...[
                               const SizedBox(height: AppSpacing.lg),
                               AppNotice(
-                                title: 'Observação do professor',
+                                title: tituloObservacao(
+                                  widget.ficha.ultimaDecisao,
+                                ),
                                 message: observacao,
                               ),
                             ],
@@ -456,6 +472,10 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                                 () => _campos.especialidadeId = valor,
                               ),
                             ),
+                            if (veHistorico) ...[
+                              const SizedBox(height: AppSpacing.lg),
+                              CartaoHistoricoFicha(fichaId: widget.ficha.id),
+                            ],
                           ],
                         ),
                       ),

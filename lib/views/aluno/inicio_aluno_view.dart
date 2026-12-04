@@ -380,7 +380,10 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
           AppDataColumn(
             label: 'Status',
             flex: 4,
-            cell: (_, _) => AppStatusChip(status),
+            cell: (_, item) => AppStatusCell(
+              status,
+              subtitle: item.atendimento.ultimaDecisao?.porQuem,
+            ),
           ),
           AppDataColumn(
             label: 'Ação',
@@ -392,7 +395,10 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
         listItemBuilder: (_, item) => AppListItem(
           title: _nome(item),
           line1: tipoAtendimento(item),
-          line2: dataAtendimento(item),
+          line2: [
+            dataAtendimento(item),
+            ?item.atendimento.ultimaDecisao?.resumo,
+          ].join('\n'),
           status: status,
           action: _editar(item),
           onTap: () => _openPatientRecord(item),

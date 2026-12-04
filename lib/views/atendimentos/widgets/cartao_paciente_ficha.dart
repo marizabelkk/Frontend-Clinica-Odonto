@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/api_date.dart';
 import '../../../core/utils/paciente_formato.dart';
 import '../../../core/utils/status_ficha.dart';
 import '../../../models/ficha_semiologia_model.dart';
@@ -30,6 +31,7 @@ class CartaoPacienteFicha extends StatelessWidget {
         formatarNascimentoComIdade(paciente.dataNascimento),
       if (paciente.sexo != null) paciente.sexo!,
     ].join(' · ');
+    final decisao = ficha.ultimaDecisao;
     final status = AppStatusChip(ficha.status.visual);
     return AppCard(
       child: Row(
@@ -59,6 +61,11 @@ class CartaoPacienteFicha extends StatelessWidget {
                     if (context.isCompact) status,
                   ],
                 ),
+                if (decisao != null)
+                  Text(
+                    autorEData(decisao.resumo, decisao.criadoEm),
+                    style: text.bodyMedium,
+                  ),
               ],
             ),
           ),

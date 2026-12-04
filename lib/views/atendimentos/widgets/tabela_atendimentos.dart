@@ -81,7 +81,10 @@ class _TabelaAtendimentos extends StatelessWidget {
         flex: 4,
         cell: (_, item) => switch (item.status?.visual) {
           null => const Text('Sem ficha'),
-          final status => AppStatusChip(status),
+          final status => AppStatusCell(
+            status,
+            subtitle: _decisao(item)?.porQuem,
+          ),
         },
       ),
       AppDataColumn(
@@ -107,7 +110,10 @@ class _TabelaAtendimentos extends StatelessWidget {
             line1: status == null
                 ? '${tipoAtendimento(item)} · Sem ficha'
                 : tipoAtendimento(item),
-            line2: '${dataAtendimento(item)} · Prontuário ${_prontuario(item)}',
+            line2: [
+              '${dataAtendimento(item)} · Prontuário ${_prontuario(item)}',
+              ?_decisao(item)?.resumo,
+            ].join('\n'),
             status: status,
             action: acao(item),
             menu: menu(item),
@@ -119,8 +125,15 @@ class _TabelaAtendimentos extends StatelessWidget {
     },
   );
 
+  static String _textoObservacao(MeuAtendimentoModel item) =>
+      item.atendimento.observacaoCorrecao?.trim() ?? '';
+
+  /// Com observação, o nome já aparece no aviso.
+  static DecisaoRegistradaModel? _decisao(MeuAtendimentoModel item) =>
+      _textoObservacao(item).isEmpty ? item.atendimento.ultimaDecisao : null;
+
   static Widget? _observacao(MeuAtendimentoModel item) {
-    final texto = item.atendimento.observacaoCorrecao?.trim() ?? '';
+    final texto = _textoObservacao(item);
     if (texto.isEmpty) return null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -129,7 +142,10 @@ class _TabelaAtendimentos extends StatelessWidget {
         AppSpacing.lg,
         AppSpacing.md,
       ),
-      child: AppNotice(title: 'Observação do professor', message: texto),
+      child: AppNotice(
+        title: tituloObservacao(item.atendimento.ultimaDecisao),
+        message: texto,
+      ),
     );
   }
 }

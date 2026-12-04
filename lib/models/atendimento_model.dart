@@ -1,4 +1,5 @@
 import '../core/utils/api_date.dart';
+import 'decisao_ficha_model.dart';
 import 'ficha_semiologia_model.dart';
 import 'paciente_model.dart';
 
@@ -12,6 +13,7 @@ class AtendimentoModel {
     this.status,
     this.especialidadeNome,
     this.observacaoCorrecao,
+    this.ultimaDecisao,
     this.alunoNome,
     this.pacienteId,
     this.pacienteNome,
@@ -25,6 +27,9 @@ class AtendimentoModel {
   final StatusFicha? status;
   final String? especialidadeNome;
   final String? observacaoCorrecao;
+
+  /// Quem aprovou ou pediu correção.
+  final DecisaoRegistradaModel? ultimaDecisao;
   final String? alunoNome;
   final int? pacienteId;
   final String? pacienteNome;
@@ -48,6 +53,7 @@ class AtendimentoModel {
       status: status,
       especialidadeNome: json['especialidade_nome'] as String?,
       observacaoCorrecao: json['observacao_correcao'] as String?,
+      ultimaDecisao: DecisaoRegistradaModel.tentar(json['ultima_decisao']),
       alunoNome: json['aluno_nome'] as String?,
       pacienteId: json['paciente_id'] as int?,
       pacienteNome: json['paciente_nome'] as String?,

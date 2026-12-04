@@ -46,6 +46,7 @@ class _LinhaAtendimento extends StatelessWidget {
         : formatarDataHora(inicio);
     final aluno = item['aluno_nome'] as String?;
     final observacao = (item['observacao_correcao'] as String?)?.trim() ?? '';
+    final decisao = DecisaoRegistradaModel.tentar(item['ultima_decisao']);
     final status = item.statusFicha;
     final temFicha = item.fichaId != null;
     final rascunho = status == StatusFicha.rascunho;
@@ -58,7 +59,11 @@ class _LinhaAtendimento extends StatelessWidget {
           ? 'Avaliação inicial'
           : item.especialidade ?? 'Atendimento',
       line1: aluno == null ? null : 'Aluno: $aluno',
-      line2: avaliacao ? 'Realizada em $data' : data,
+      line2: [
+        avaliacao ? 'Realizada em $data' : data,
+        // Com observação, o nome já aparece no aviso.
+        if (observacao.isEmpty) ?decisao?.resumo,
+      ].join('\n'),
       status: status?.visual,
       action: podeGerenciar && temFicha && editavel
           ? IconButton(
@@ -90,7 +95,7 @@ class _LinhaAtendimento extends StatelessWidget {
             AppSpacing.md,
           ),
           child: AppNotice(
-            title: 'Observação do professor',
+            title: tituloObservacao(decisao),
             message: observacao,
           ),
         ),
