@@ -154,6 +154,26 @@ class DashboardCoordenacaoViewModel extends SessaoViewModel {
     return (escolhido.inicio, fim.isAfter(hoje) ? null : fim);
   }
 
+  /// Nome do período, igual na tela e no relatório.
+  /// Ex.: "dezembro de 2026" ou "janeiro a outubro de 2026".
+  String rotulo(PeriodoPainel periodo, DateTime agora) => switch (periodo) {
+    PeriodoPainel.mes => nomeMes(agora),
+    PeriodoPainel.semestre =>
+      agora.month <= 6
+          ? 'janeiro a junho de ${agora.year}'
+          : 'julho a dezembro de ${agora.year}',
+    PeriodoPainel.ano => 'ano de ${agora.year}',
+    PeriodoPainel.tudo => 'todo o período',
+    PeriodoPainel.personalizado => _personalizado?.rotulo ?? 'todo o período',
+  };
+
+  /// Período personalizado que termina antes de hoje, sem a data final
+  /// confirmada pelo servidor: os números vão do início até hoje.
+  bool semDataFinal(PeriodoPainel periodo, DateTime agora) =>
+      efetivo(periodo) == PeriodoPainel.personalizado &&
+      !_fimDisponivel &&
+      intervalo(PeriodoPainel.personalizado, agora).$2 != null;
+
   /// Escolhe outro período personalizado e carrega os números dele.
   Future<void> escolherPersonalizado(IntervaloPainel intervalo) {
     if (intervalo != _personalizado) _dados.remove(PeriodoPainel.personalizado);

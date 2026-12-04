@@ -4,12 +4,15 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/api_date.dart';
 import '../../models/dashboard_coordenacao_model.dart';
+import '../../services/relatorio/relatorio_clinica_pdf.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../ui/shell/botao_alternar_tema.dart';
+import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/dashboard_coordenacao_view_model.dart';
 import 'widgets/escolher_periodo_dialog.dart';
+import 'widgets/escolher_secoes_relatorio_dialog.dart';
 import 'widgets/fichas_por_status.dart';
 
 part 'widgets/dashboard_coordenacao_widgets.dart';
@@ -27,6 +30,7 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
     with AppTabAware, SingleTickerProviderStateMixin {
   late final _abas = TabController(length: 2, vsync: this);
   PeriodoPainel _periodo = PeriodoPainel.mes;
+  bool _exportando = false;
 
   @override
   void initState() {
@@ -69,6 +73,58 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
     await model.escolherPersonalizado(intervalo);
   }
 
+  /// Gera o PDF com os números da tela e abre o compartilhamento.
+  Future<void> _exportar() async {
+    final model = context.read<DashboardCoordenacaoViewModel>();
+    final dados = model.dashboard(_periodo);
+    if (dados == null) return;
+    final agora = DateTime.now();
+    final periodo = model.rotulo(model.efetivo(_periodo), agora);
+    final secoes = await escolherSecoesRelatorio(context, periodo: periodo);
+    if (secoes == null || !mounted) return;
+    final compartilhador =
+        Provider.of<CompartilhadorPdf?>(context, listen: false) ??
+        const CompartilhadorPdf();
+    final relatorio = RelatorioClinica(
+      dados: dados,
+      periodo: periodo,
+      geradoEm: agora,
+      geradoPor: context.read<AutenticacaoViewModel>().usuario?.nome,
+      secoes: secoes,
+      avisos: _avisosDoRelatorio(model, dados, agora),
+      usuariosContados: model.usuariosContados,
+      pacientesContados: model.pacientesContados,
+    );
+    setState(() => _exportando = true);
+    try {
+      final bytes = await gerarRelatorioClinica(relatorio);
+      await compartilhador.compartilhar(bytes, nomeArquivoRelatorio(periodo));
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(context, 'Não foi possível gerar o relatório.');
+      }
+    } finally {
+      if (mounted) setState(() => _exportando = false);
+    }
+  }
+
+  /// Os mesmos limites que a tela mostra, escritos no PDF.
+  List<String> _avisosDoRelatorio(
+    DashboardCoordenacaoViewModel model,
+    DashboardCoordenacaoModel dados,
+    DateTime agora,
+  ) => [
+    if (_periodo != PeriodoPainel.tudo && !model.filtroDisponivel)
+      'O servidor ainda não filtra por período: os números são de todo o '
+          'período.',
+    if (model.semDataFinal(_periodo, agora))
+      'O servidor ainda não filtra pela data final: os números vão de '
+          '${formatarData(model.personalizado!.inicio)} até '
+          '${formatarData(agora)}.',
+    if (!dados.atendimentosCompletos)
+      'Atendimentos no período: soma somente os alunos com conta ativa.',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final expanded = context.isExpanded;
@@ -78,18 +134,28 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
       color: color,
       icon: const Icon(Icons.refresh),
     );
+    final carregado =
+        context.watch<DashboardCoordenacaoViewModel>().dashboard(_periodo) !=
+        null;
+    IconButton exportar({Color? color}) => IconButton(
+      tooltip: 'Exportar relatório em PDF',
+      onPressed: carregado && !_exportando ? _exportar : null,
+      color: color,
+      icon: const Icon(Icons.picture_as_pdf_outlined),
+    );
     return Scaffold(
       appBar: expanded
           ? AppTopBar(
               title: 'Painel',
               themeButton: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [atualizar(), const BotaoAlternarTema()],
+                children: [exportar(), atualizar(), const BotaoAlternarTema()],
               ),
             )
           : PageHeader(
               title: 'Painel',
               actions: [
+                exportar(color: Colors.white),
                 atualizar(color: Colors.white),
                 if (!context.isCompact)
                   const BotaoAlternarTema(color: Colors.white),
@@ -133,7 +199,7 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
           ),
         const SizedBox(height: AppSpacing.md),
         _PeriodoAtual(periodo: model.efetivo(_periodo)),
-        if (_semDataFinal(model)) ...[
+        if (model.semDataFinal(_periodo, DateTime.now())) ...[
           const SizedBox(height: AppSpacing.md),
           AppNotice(
             title: 'Data final ainda não aplicada',
@@ -168,13 +234,6 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
       ],
     );
   }
-
-  /// Período personalizado que termina antes de hoje, sem a data final
-  /// confirmada pelo servidor.
-  bool _semDataFinal(DashboardCoordenacaoViewModel model) =>
-      model.efetivo(_periodo) == PeriodoPainel.personalizado &&
-      !model.fimDisponivel &&
-      model.intervalo(PeriodoPainel.personalizado, DateTime.now()).$2 != null;
 
   List<Widget> _lista(DashboardCoordenacaoModel dados, PeriodoPainel periodo) {
     final alunos = _abas.index == 0;

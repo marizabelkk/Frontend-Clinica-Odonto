@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../models/dashboard_coordenacao_model.dart';
 
+export '../../../core/utils/contagem.dart';
+
 typedef FichasDoStatus = ({
   FichaStatus status,
   int total,
@@ -37,10 +39,6 @@ List<FichasDoStatus> fichasPorStatus(FichasPorStatusModel fichas) => [
     nomeCurto: 'Aprovadas',
   ),
 ];
-
-/// "1 ficha", "2 fichas".
-String contagem(int total, String singular, String plural) =>
-    '$total ${total == 1 ? singular : plural}';
 
 /// Parte de cada status no total. Os números ficam sempre ao lado, com o nome.
 class BarraFichas extends StatelessWidget {

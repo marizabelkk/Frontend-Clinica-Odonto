@@ -6,6 +6,7 @@ import 'core/network/api_client.dart';
 import 'core/network/auth_token_store.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/invite_link.dart';
+import 'services/relatorio/relatorio_clinica_pdf.dart';
 import 'services/repositories/autenticacao_repository.dart';
 import 'services/repositories/atendimento_repository.dart';
 import 'services/repositories/dashboard_repository.dart';
@@ -73,6 +74,7 @@ class MyApp extends StatelessWidget {
     this.odontogramaRepository,
     this.dashboardRepository,
     this.inviteToken,
+    this.compartilhadorPdf = const CompartilhadorPdf(),
     super.key,
   });
 
@@ -88,12 +90,16 @@ class MyApp extends StatelessWidget {
   /// Opcional: por padrão usa o mesmo cliente HTTP do login.
   final DashboardRepository? dashboardRepository;
 
+  /// Entrega o PDF do relatório; os testes trocam por um falso.
+  final CompartilhadorPdf compartilhadorPdf;
+
   /// Token do link de ativação (`/?convite=...`); quando presente, abre a ativação de conta.
   final String? inviteToken;
 
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
+      Provider<CompartilhadorPdf?>.value(value: compartilhadorPdf),
       ChangeNotifierProvider(create: (_) => TemaViewModel()..load()),
       ChangeNotifierProvider(
         create: (_) => AutenticacaoViewModel(repository: authRepository),

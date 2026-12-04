@@ -10,6 +10,7 @@ import 'package:ondonto_uninassau/core/network/auth_token_store.dart';
 import 'package:ondonto_uninassau/main.dart';
 import 'package:ondonto_uninassau/core/utils/api_date.dart';
 import 'package:ondonto_uninassau/models/dashboard_coordenacao_model.dart';
+import 'package:ondonto_uninassau/services/relatorio/relatorio_clinica_pdf.dart';
 import 'package:ondonto_uninassau/services/repositories/atendimento_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/autenticacao_repository.dart';
 import 'package:ondonto_uninassau/services/repositories/dashboard_repository.dart';
@@ -30,9 +31,10 @@ void main() {
     WidgetTester tester, {
     double largura = 1440,
     _Api? api,
+    CompartilhadorPdf compartilhador = const _CompartilhadorFalso(),
   }) async {
     api ??= _Api();
-    await tester.pumpWidget(_app(api));
+    await tester.pumpWidget(_app(api, compartilhador));
     await _loginAsAdmin(tester);
     tester.view.physicalSize = Size(largura, 1000);
     tester.view.devicePixelRatio = 1;
@@ -521,6 +523,47 @@ void main() {
     expect(find.text('Data final ainda não aplicada'), findsNothing);
   });
 
+  testWidgets('exporta o relatório em PDF com as partes escolhidas', (
+    tester,
+  ) async {
+    final compartilhador = _CompartilhadorFalso.gravando();
+    await entrar(tester, compartilhador: compartilhador);
+    await abrirPainel(tester);
+
+    await tocar(tester, find.byTooltip('Exportar relatório em PDF'));
+    expect(find.text('Exportar relatório em PDF'), findsOneWidget);
+    final periodo = nomeMes(DateTime.now());
+    expect(find.text('Período: $periodo'), findsWidgets);
+
+    // sem nenhuma parte, não gera
+    for (final secao in SecaoRelatorio.values) {
+      await tocar(tester, find.widgetWithText(CheckboxListTile, secao.label));
+    }
+    expect(find.text('Escolha ao menos uma parte.'), findsOneWidget);
+    final gerar = find.widgetWithText(FilledButton, 'Gerar PDF');
+    expect(tester.widget<FilledButton>(gerar).onPressed, isNull);
+
+    await tocar(tester, find.widgetWithText(CheckboxListTile, 'Alunos'));
+    // o PDF é montado de verdade
+    await tocar(tester, gerar);
+    final (bytes, nome) = compartilhador.arquivos.single;
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    expect(nome, nomeArquivoRelatorio(periodo));
+    expect(nome, startsWith('relatorio-clinica-'));
+  });
+
+  testWidgets('falha ao gerar o PDF avisa sem sair do Painel', (tester) async {
+    await entrar(
+      tester,
+      compartilhador: const _CompartilhadorFalso(falha: true),
+    );
+    await abrirPainel(tester);
+    await tocar(tester, find.byTooltip('Exportar relatório em PDF'));
+    await tocar(tester, find.widgetWithText(FilledButton, 'Gerar PDF'));
+    expect(find.text('Não foi possível gerar o relatório.'), findsOneWidget);
+    expect(naLista('Bruno Lima'), findsOneWidget);
+  });
+
   testWidgets('erro no Painel permite tentar de novo', (tester) async {
     final api = await entrar(tester);
     await abrirPainel(tester);
@@ -674,7 +717,7 @@ Future<void> _loginAsAdmin(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Widget _app(_Api api) {
+Widget _app(_Api api, CompartilhadorPdf compartilhador) {
   final tokenStore = AuthTokenStore();
   final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1'))
     ..httpClientAdapter = api;
@@ -692,7 +735,24 @@ Widget _app(_Api api) {
     atendimentoRepository: AtendimentoRepository(apiClient: apiClient),
     semiologiaRepository: SemiologiaRepository(apiClient: apiClient),
     professorRepository: ProfessorRepository(apiClient: apiClient),
+    compartilhadorPdf: compartilhador,
   );
+}
+
+/// Guarda o PDF em vez de abrir o compartilhamento do sistema.
+class _CompartilhadorFalso implements CompartilhadorPdf {
+  const _CompartilhadorFalso({this.falha = false}) : arquivos = const [];
+
+  _CompartilhadorFalso.gravando() : falha = false, arquivos = [];
+
+  final bool falha;
+  final List<(Uint8List, String)> arquivos;
+
+  @override
+  Future<void> compartilhar(Uint8List bytes, String nomeArquivo) async {
+    if (falha) throw Exception('sem plugin');
+    arquivos.add((bytes, nomeArquivo));
+  }
 }
 
 class _Api implements HttpClientAdapter {

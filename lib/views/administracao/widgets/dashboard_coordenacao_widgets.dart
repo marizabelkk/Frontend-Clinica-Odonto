@@ -17,19 +17,10 @@ class _PeriodoAtual extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final model = context.watch<DashboardCoordenacaoViewModel>();
-    final agora = DateTime.now();
-    final nome = switch (periodo) {
-      PeriodoPainel.mes => nomeMes(agora),
-      PeriodoPainel.semestre =>
-        agora.month <= 6
-            ? 'janeiro a junho de ${agora.year}'
-            : 'julho a dezembro de ${agora.year}',
-      PeriodoPainel.ano => 'ano de ${agora.year}',
-      PeriodoPainel.tudo => 'todo o período',
-      PeriodoPainel.personalizado =>
-        model.personalizado?.rotulo ?? 'todo o período',
-    };
+    final nome = context.watch<DashboardCoordenacaoViewModel>().rotulo(
+      periodo,
+      DateTime.now(),
+    );
     final cor = Theme.of(context).colorScheme.primary;
     return Row(
       spacing: AppSpacing.sm,
@@ -57,55 +48,10 @@ class _Estatisticas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final model = context.watch<DashboardCoordenacaoViewModel>();
-    final estatisticas = dados.estatisticas;
-    String? total(int? valor) => valor?.toString();
-    final itens = [
-      _destaque(
-        'Aluno com mais fichas aprovadas',
-        dados.alunoMaisAprovacoes,
-        'ficha aprovada',
-        'fichas aprovadas',
-        vazio: 'Nenhuma ficha aprovada no período',
-      ),
-      _destaque(
-        'Aluno com mais atendimentos',
-        dados.alunoMaisAtendimentos,
-        'atendimento',
-        'atendimentos',
-        vazio: 'Nenhum atendimento no período',
-      ),
-      _destaque(
-        'Professor que mais aprovou',
-        dados.professorMaisAprovacoes,
-        'aprovação',
-        'aprovações',
-        vazio: 'Nenhuma aprovação no período',
-      ),
-      (
-        titulo: 'Usuários cadastrados',
-        valor:
-            total(estatisticas.usuariosTotal ?? model.usuariosContados) ?? '—',
-        detalhe: 'Todas as contas, em qualquer data',
-      ),
-      (
-        titulo: 'Pacientes cadastrados',
-        valor:
-            total(estatisticas.pacientesTotal ?? model.pacientesContados) ??
-            '—',
-        detalhe: 'Em qualquer data',
-      ),
-      (
-        titulo: 'Atendimentos no período',
-        valor: '${dados.atendimentosNoPeriodo}',
-        detalhe: dados.atendimentosCompletos
-            ? 'De todos os alunos'
-            : 'Somente alunos com conta ativa',
-      ),
-    ];
-    final destaquesDaLista =
-        estatisticas.alunoMaisAprovacoes == null ||
-        estatisticas.alunoMaisAtendimentos == null ||
-        estatisticas.professorMaisAprovacoes == null;
+    final itens = dados.itensEstatisticas(
+      usuariosContados: model.usuariosContados,
+      pacientesContados: model.pacientesContados,
+    );
     final secundario = Theme.of(
       context,
     ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary);
@@ -137,7 +83,7 @@ class _Estatisticas extends StatelessWidget {
                     ],
                   ),
                 ),
-              if (destaquesDaLista)
+              if (dados.destaquesDaLista)
                 Text(
                   'Destaques entre as contas ativas. Empates aparecem juntos.',
                   style: secundario,
@@ -148,28 +94,12 @@ class _Estatisticas extends StatelessWidget {
       ),
     );
   }
-
-  static _Item _destaque(
-    String titulo,
-    DestaqueModel? destaque,
-    String singular,
-    String plural, {
-    required String vazio,
-  }) => destaque == null
-      ? (titulo: titulo, valor: '—', detalhe: vazio)
-      : (
-          titulo: titulo,
-          valor: destaque.nomesTexto,
-          detalhe: contagem(destaque.total, singular, plural),
-        );
 }
-
-typedef _Item = ({String titulo, String valor, String detalhe});
 
 class _Estatistica extends StatelessWidget {
   const _Estatistica(this.item);
 
-  final _Item item;
+  final ItemEstatistica item;
 
   @override
   Widget build(BuildContext context) {

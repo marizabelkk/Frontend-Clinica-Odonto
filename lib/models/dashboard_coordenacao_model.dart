@@ -1,4 +1,5 @@
 import '../core/utils/api_date.dart';
+import '../core/utils/contagem.dart';
 
 export '../core/utils/api_date.dart' show parseApiDate;
 
@@ -178,6 +179,8 @@ class EstatisticasClinicaModel {
   }
 }
 
+typedef ItemEstatistica = ({String titulo, String valor, String detalhe});
+
 class DashboardCoordenacaoModel {
   const DashboardCoordenacaoModel({
     required this.alunos,
@@ -219,6 +222,76 @@ class DashboardCoordenacaoModel {
   DestaqueModel? get professorMaisAprovacoes =>
       estatisticas.professorMaisAprovacoes ??
       DestaqueModel.maior(professores, (p) => p.fichasAprovadas, (p) => p.nome);
+
+  /// Algum destaque foi calculado no app, só com as contas ativas.
+  bool get destaquesDaLista =>
+      estatisticas.alunoMaisAprovacoes == null ||
+      estatisticas.alunoMaisAtendimentos == null ||
+      estatisticas.professorMaisAprovacoes == null;
+
+  /// Os números de "Estatísticas gerais", iguais na tela e no relatório.
+  /// [usuariosContados] e [pacientesContados] valem quando a API não manda
+  /// os totais; sem nenhum dos dois, o valor fica "—".
+  List<ItemEstatistica> itensEstatisticas({
+    int? usuariosContados,
+    int? pacientesContados,
+  }) {
+    ItemEstatistica destaque(
+      String titulo,
+      DestaqueModel? destaque,
+      String singular,
+      String plural, {
+      required String vazio,
+    }) => destaque == null
+        ? (titulo: titulo, valor: '—', detalhe: vazio)
+        : (
+            titulo: titulo,
+            valor: destaque.nomesTexto,
+            detalhe: contagem(destaque.total, singular, plural),
+          );
+    final usuarios = estatisticas.usuariosTotal ?? usuariosContados;
+    final pacientes = estatisticas.pacientesTotal ?? pacientesContados;
+    return [
+      destaque(
+        'Aluno com mais fichas aprovadas',
+        alunoMaisAprovacoes,
+        'ficha aprovada',
+        'fichas aprovadas',
+        vazio: 'Nenhuma ficha aprovada no período',
+      ),
+      destaque(
+        'Aluno com mais atendimentos',
+        alunoMaisAtendimentos,
+        'atendimento',
+        'atendimentos',
+        vazio: 'Nenhum atendimento no período',
+      ),
+      destaque(
+        'Professor que mais aprovou',
+        professorMaisAprovacoes,
+        'aprovação',
+        'aprovações',
+        vazio: 'Nenhuma aprovação no período',
+      ),
+      (
+        titulo: 'Usuários cadastrados',
+        valor: usuarios?.toString() ?? '—',
+        detalhe: 'Todas as contas, em qualquer data',
+      ),
+      (
+        titulo: 'Pacientes cadastrados',
+        valor: pacientes?.toString() ?? '—',
+        detalhe: 'Em qualquer data',
+      ),
+      (
+        titulo: 'Atendimentos no período',
+        valor: '$atendimentosNoPeriodo',
+        detalhe: atendimentosCompletos
+            ? 'De todos os alunos'
+            : 'Somente alunos com conta ativa',
+      ),
+    ];
+  }
 
   int get atendimentosTotal =>
       alunos.fold(0, (soma, aluno) => soma + aluno.atendimentosTotal);
