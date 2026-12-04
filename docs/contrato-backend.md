@@ -141,3 +141,100 @@ O app não substitui a regra na API: dois aparelhos ao mesmo tempo, ou um client
 - Isso cobre o caso pedido (atendimento aprovado) e também fichas aguardando revisão ou em correção.
 - Recusar também (`409`) a troca para uma especialidade de outro tipo quando o atendimento já tiver uma ficha. Exemplo: um atendimento com ficha de Semiologia não pode virar Cirurgia. Sem isso, o limite de rascunho do item 3.1 deixa de valer.
 - Fazer a verificação com as fichas travadas (`lock_by_atendimento`), como em `get_atendimento_for_records`.
+
+## 4. Aluno inativo e transferência da correção
+
+**Contexto.** O aluno pode ficar inativo (por exemplo, com a matrícula cancelada) depois de fazer uma ficha. A API já recusa login e tokens de usuários inativos. Por isso, se uma ficha dele for reaberta ou receber pedido de correção, ninguém consegue corrigi-la: ela fica parada em `CORRECAO_SOLICITADA`.
+
+### 4.1 Situação da conta do aluno nas respostas
+
+**Pedido ao back-end.** Informar se o aluno responsável está ativo:
+
+| Resposta | Campo novo | Exemplo |
+|---|---|---|
+| `FichaOut.aluno` (`FichaAlunoOut`): `GET /fichas`, `GET /fichas/{id}` | `ativo: bool` | `"aluno": {"id": 2, "nome": "Ana", "matricula": "OD1", "ativo": false}` |
+| `AtendimentoOut`: `GET /atendimentos`, `GET /atendimentos/{id}` e os atendimentos do prontuário | `aluno_ativo: bool` | `"aluno_nome": "Ana", "aluno_ativo": false` |
+
+- O valor é o `usuarios.ativo` do aluno **no momento da consulta**. Não é preciso guardar histórico dessa situação.
+- **Quem vê:** professores, Coordenação e, quando existir, a Responsável Técnica. Para o perfil `ALUNO` (colega consultando ficha aprovada), o campo pode ser omitido.
+
+**Situação no app (já pronto).** Com `ativo: false`:
+- O nome aparece como "Ana (inativo)" nas listas de revisão, no Início do professor, na ficha em revisão e nas linhas de atendimento do prontuário.
+- A ficha em revisão mostra o aviso "Aluno inativo", que explica o que acontece em cada status:
+  - **Aprovada:** se for reaberta, fica parada.
+  - **Aguardando:** se pedir correção, fica parada.
+  - **Em correção:** a correção está parada.
+- A reabertura repete o aviso na tela do motivo e na confirmação.
+- No histórico da ficha, os passos feitos pelo aluno (os de `usuario_id` igual ao `aluno.id`) ganham a etiqueta "Aluno inativo". O nome de quem fez e de quem aprovou continua igual.
+
+**Enquanto não existir.** Sem o campo, o app não mostra aviso nem etiqueta. A tela fica como hoje.
+
+### 4.2 Reabrir ou pedir correção com o aluno inativo
+
+**Regra sugerida.** Continuar permitindo. Reabrir é a forma de desfazer uma aprovação errada, e isso não pode depender da situação do aluno. O app já avisa quem reabre. Nenhuma trava nova é necessária nesses endpoints.
+
+### 4.3 Transferir a correção para outro aluno ativo
+
+**Objetivo.** O professor ou a gestão passa a correção de uma ficha parada para outro aluno ativo, sem apagar quem fez, quem aprovou nem quem reabriu.
+
+**Endpoint novo:**
+
+```http
+PATCH /api/v1/fichas/{id}/transferir-correcao
+{ "aluno_id": 15, "motivo": "Autora com matrícula cancelada." }
+```
+
+Resposta `200`: a `FichaOut` atualizada (veja os campos novos abaixo).
+
+**Permissões.** `PROFESSOR`, `ADMIN` e, quando existir, `RESPONSAVEL_TECNICA`.
+
+**Travas (todas na API, com bloqueio da linha da ficha, como em `reopen`):**
+
+| Situação | Resposta |
+|---|---|
+| Ficha fora de `CORRECAO_SOLICITADA` | `409` "Só é possível transferir uma ficha em correção." |
+| Responsável atual ainda ativo | `409` "O aluno responsável está ativo. A transferência é só para alunos inativos." |
+| Destino não é `ALUNO`, está inativo ou é o próprio responsável atual | `422`, campo `aluno_id` |
+| `motivo` vazio | `422` (mesmas regras do `motivo` da reabertura: 1 a 1000 caracteres) |
+
+**Banco (migração nova):**
+- **`fichas.responsavel_correcao_id`** (FK `usuarios.id`, pode ser nulo): o aluno que pode corrigir e reenviar agora. Vazio significa o autor (`atendimentos.aluno_id`).
+- **Não alterar `atendimentos.aluno_id`.** O autor original continua registrado para sempre.
+- **Tabela nova `ficha_transferencias`**, só para inclusão (nunca editar nem apagar):
+
+  | Coluna | Conteúdo |
+  |---|---|
+  | `id` | chave |
+  | `ficha_id` | a ficha |
+  | `de_aluno_id` | quem deixa a correção |
+  | `para_aluno_id` | quem recebe |
+  | `usuario_id` | quem transferiu |
+  | `motivo` | texto |
+  | `criado_em` | data e hora |
+
+- **Histórico (`historico_status_ficha`):** uma linha com `status_anterior = status_novo = CORRECAO_SOLICITADA` e `evento = "CORRECAO_TRANSFERIDA"`, com `usuario_id` de quem transferiu. O app já mostra esse passo como "Correção transferida".
+
+**Quem pode editar a ficha depois da transferência.** As verificações de dono (`ensure_owner`, `_ensure_responsible_student`, `get_atendimento_for_records`) passam a aceitar o **responsável atual**: `responsavel_correcao_id`, se preenchido, ou então `atendimentos.aluno_id`. Isso vale para:
+- salvar o rascunho;
+- reenviar;
+- cancelar o envio;
+- sinais vitais e odontograma **desse atendimento**.
+
+O autor original perde a edição enquanto a transferência valer.
+
+**Para o aluno que recebe.** `GET /atendimentos/meus` também deve trazer os atendimentos das fichas em que ele é o responsável atual, com dois campos a mais:
+
+```json
+"responsavel_correcao": {"id": 15, "nome": "Bruno", "matricula": "OD9", "ativo": true},
+"transferida_de": {"id": 2, "nome": "Ana", "matricula": "OD1", "ativo": false}
+```
+
+**Na `FichaOut`.** `responsavel_correcao` (mesmo formato do `aluno`, ou `null`) e `transferencias`: lista de `{de, para, por, motivo, criado_em}`, da mais antiga para a mais nova, visível para professor e gestão.
+
+**Reassumir.** Se o autor for reativado enquanto a correção ainda está com outro aluno, o mesmo endpoint devolve a correção a ele, com `aluno_id` igual ao autor. A regra "responsável atual inativo" não vale nesse caso. O evento no histórico é `"CORRECAO_REASSUMIDA"`, e quando o destino é o autor o campo `responsavel_correcao_id` volta a ficar vazio. O app também já tem título para esse evento ("Correção reassumida").
+
+**Depois da aprovação.**
+- A ficha mantém `responsavel_correcao_id` e as transferências, para rastrear quem fez cada parte.
+- **Decisão pendente com a Coordenação:** nas estatísticas, a ficha aprovada conta para o autor original ou para quem fez a última correção. Sugestão: o atendimento conta para o autor, e a aprovação para quem enviou a versão aprovada.
+
+**No app (próxima etapa, quando o endpoint existir).** Ação "Transferir correção" na ficha em revisão, só quando ela estiver em correção e com o aluno inativo, com escolha de um aluno ativo (`GET /usuarios?perfil=ALUNO&ativo=true`) e o motivo. Se o endpoint responder `404` ou `405`, a ação some.
