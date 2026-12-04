@@ -34,7 +34,7 @@ As seções abaixo já estão prontas no app e funcionam com o servidor atual, c
 | 7. Responsável Técnica | Valor no ENUM, grupos de permissão, `GET /alunos` | ENUM | O perfil não tem como ser criado |
 | 8. Anular ficha | Endpoint, status `ANULADA` e bloco `anulacao` | ENUM e tabela nova | Avisa que o servidor ainda não permite |
 | 9. Odontograma | Histórico, `substituir` e `remover` | Colunas e tabela de eventos | Mapa normal, sem histórico nem mudança de aprovadas |
-| 10. Documentos e termo | Upload, download, listagem e remoção | Tabela e armazenamento de arquivos | Só gera o termo em PDF para o papel |
+| 10. Documentos e exames | Upload, download, listagem e remoção, com as regras da ficha | Tabela e armazenamento de arquivos | Avisa que o servidor ainda não guarda documentos; a ficha funciona sem eles |
 
 **Sugestão de ordem:** primeiro o que protege os dados (3.1, 3.2, 8 e 10, este por guardar dados de saúde), depois o perfil da seção 7, que destrava o uso pela Responsável Técnica, e por fim os complementos de tela (2, 4, 5 e 9).
 
@@ -51,7 +51,6 @@ As seções abaixo já estão prontas no app e funcionam com o servidor atual, c
 | `tipo` do registro do odontograma | `MARCA`, `REMOCAO` (seção 9) |
 | `acao` do histórico do odontograma | `CRIADA`, `EDITADA`, `EXCLUIDA` (seção 9) |
 | `tipo` do documento | `EXAME`, `DOCUMENTO`, `TERMO_CONSENTIMENTO` (seção 10) |
-| `situacao` do termo de consentimento | `ASSINADO`, `PENDENTE`, `REVOGADO` (seção 10) |
 
 O status `ANULADA` está na seção 8. Nos campos das seções 9 e 10, um valor desconhecido também não quebra a tela: a marca é tratada como comum, a ação aparece como "Alteração" e o documento vai para o grupo "Outros".
 
@@ -596,27 +595,32 @@ Os dois respondem `201` com o registro novo (formato da 9.2). Os erros são `403
 | Registros sem `tipo`, `substitui_id` ou `motivo` | Todos são marcas comuns, como hoje |
 | Registro com `substitui_id` de uma marca que não veio na lista | Mostra "Altera uma condição aprovada." sem o antes |
 
-## 10. Documentos, exames e termo de consentimento
+## 10. Documentos e exames do prontuário
 
-**Situação no app.** Pronto, com fallback. O prontuário ganhou:
+**Situação no app.** Pronto, com fallback. Os anexos aparecem em quatro lugares:
 
-- **um cartão "Termo de consentimento"** no topo do Resumo, que mostra se o termo está assinado, pendente ou revogado;
-- **o botão "Gerar termo para assinar"**, que monta no próprio app um PDF com os dados do paciente para imprimir e colher a assinatura;
-- **a aba "Documentos"**, onde se anexam e se consultam exames, documentos e termos assinados. Os arquivos são escolhidos com o seletor nativo do aparelho (pacote `file_picker`), e as imagens abrem dentro do app. O PDF é salvo no aparelho.
+- **No Resumo do prontuário**, um cartão "Documentos e exames" logo depois do resumo clínico, com os 3 mais recentes, "Ver todos" (abre a aba) e "Anexar documento".
+- **Na aba "Documentos"** do prontuário, a lista completa agrupada em Exames, Documentos e Outros, com "Anexar documento", que permite ligar o anexo a um atendimento.
+- **Na ficha de semiologia**, uma seção "Documentos e exames" enquanto a ficha é preenchida. O arquivo é enviado na hora, já ligado àquele atendimento, e também aparece no prontuário. A seção é opcional, e a revisão antes de enviar diz quantos documentos foram anexados. Se o aluno sair sem salvar a ficha, os anexos continuam no prontuário.
+- **Na revisão do professor**, uma aba "Documentos" só para consulta, com os anexos do atendimento.
 
-> **Texto do termo:** o modelo gerado pelo app (`lib/services/relatorio/termo_consentimento_pdf.dart`) é um ponto de partida. A clínica precisa revisar a redação com a coordenação do curso antes de usar.
+Os arquivos são escolhidos com o seletor nativo do aparelho (pacote `file_picker`), as imagens abrem dentro do app e os PDFs são salvos no aparelho.
+
+> **Termo de consentimento: fica para depois.** O app não gera mais o termo em PDF nem mostra o cartão do termo (o código está no histórico do Git). O tipo `TERMO_CONSENTIMENTO` continua aceito, para guardar um termo assinado em papel e digitalizado. A situação do termo (assinado, pendente, revogado) e a obrigatoriedade voltam quando a clínica definir o fluxo, provavelmente junto com a cirurgia. Veja "Para depois", no fim desta seção.
 
 ### 10.1 Regras de negócio (decididas no app; a API precisa garantir)
 
 1. **Quem vê:** os mesmos perfis do prontuário (`permissions.CLINICAL` mais a Responsável Técnica). A Recepção não acessa dados clínicos e não vê os documentos.
-2. **Quem anexa:** aluno, professor, Responsável Técnica e Coordenação.
-3. **Formatos e tamanho:** PDF, JPG e PNG, até 10 MB por arquivo. A API confere o tipo pelo conteúdo, não só pela extensão. Arquivo grande demais: `413`. Formato não aceito: `415` com `detail`.
-4. **Termo de consentimento:** é um documento do tipo `TERMO_CONSENTIMENTO` com o nome de quem assinou (`assinado_por`, obrigatório nesse tipo: `422` sem ele) e a data da assinatura (`data_documento`; sem ela, vale a data do envio). O termo mais recente define a situação do paciente.
-5. **Revogação:** se o paciente retirar o consentimento, a situação passa a `REVOGADO` até um termo novo ser anexado. O app mostra o aviso, mas ainda não tem a ação de revogar. Ela pode vir depois, pela Coordenação ou pela RT.
-6. **O termo ainda não bloqueia nada.** Hoje é só um aviso. Se a clínica decidir exigir o termo assinado antes de iniciar um atendimento, a API responde `409` "O paciente ainda não assinou o termo de consentimento." em `POST /atendimentos`, e o app mostra a mensagem que já chega no `detail`.
-7. **Remover é exclusão lógica,** com motivo de pelo menos 10 caracteres (`422` sem ele). O arquivo sai da lista, mas fica guardado com quem removeu, quando e por quê. Quem enviou pode remover o próprio documento; a Coordenação e a RT, qualquer um. Os outros recebem `403`.
-8. **Ligação opcional com um atendimento** (`atendimento_id`), do mesmo prontuário. Senão, `422`.
-9. **Ficha anulada (seção 8):** os documentos ligados ao atendimento dela continuam no prontuário.
+2. **Quem anexa pelo prontuário:** aluno, professor, Responsável Técnica e Coordenação.
+3. **Quem anexa pela ficha (com `atendimento_id`):** o aluno responsável pelo atendimento (ou quem está com a correção, seção 4.3), e só enquanto a ficha está em `RASCUNHO` ou `CORRECAO_SOLICITADA`. Professor, RT e Coordenação também podem ligar um anexo a qualquer atendimento do prontuário. Para os outros casos, a API responde `409` "A ficha deste atendimento já foi enviada; anexe pelo prontuário." O aluno ainda pode anexar pelo prontuário sem ligar a um atendimento.
+4. **Formatos e tamanho:** PDF, JPG e PNG, até 10 MB por arquivo. A API confere o tipo pelo conteúdo, não só pela extensão. Arquivo grande demais: `413`. Formato não aceito: `415` com `detail`.
+5. **Remover é exclusão lógica,** com motivo de pelo menos 10 caracteres (`422` sem ele). O arquivo sai da lista, mas fica guardado com quem removeu, quando e por quê.
+   - Quem enviou pode remover o próprio documento. Se ele estiver ligado a um atendimento, só enquanto a ficha estiver em `RASCUNHO` ou `CORRECAO_SOLICITADA`. Depois do envio, a API responde `409` "Este documento faz parte de uma ficha já enviada. Peça à Coordenação ou à Responsável Técnica para removê-lo."
+   - A Coordenação e a RT removem qualquer documento, em qualquer situação da ficha.
+   - Os outros recebem `403`.
+6. **Ligação com um atendimento** (`atendimento_id`) é opcional e precisa ser do mesmo prontuário. Senão, `422`.
+7. **Ficha anulada (seção 8):** os documentos ligados ao atendimento dela continuam no prontuário.
+8. **`assinado_por` é opcional** em qualquer tipo, inclusive no termo.
 
 ### 10.2 Endpoints
 
@@ -627,55 +631,49 @@ Os dois respondem `201` com o registro novo (formato da 9.2). Os erros são `403
   "documentos": [
     {
       "id": 9,
-      "tipo": "TERMO_CONSENTIMENTO",
-      "titulo": "Termo de consentimento",
-      "nome_arquivo": "termo.pdf",
-      "mime_type": "application/pdf",
+      "tipo": "EXAME",
+      "titulo": "Radiografia panorâmica",
+      "nome_arquivo": "panoramica.jpg",
+      "mime_type": "image/jpeg",
       "tamanho": 184320,
       "data_documento": "2026-12-03",
-      "assinado_por": "Maria Lima (mãe)",
-      "atendimento_id": null,
+      "assinado_por": null,
+      "atendimento_id": 6,
       "observacao": null,
       "enviado_por": "Joana Silva",
       "enviado_por_id": 4,
       "enviado_em": "2026-12-03T14:00:00"
     }
-  ],
-  "termo_consentimento": {
-    "situacao": "ASSINADO",
-    "documento_id": 9,
-    "assinado_em": "2026-12-03",
-    "assinado_por": "Maria Lima (mãe)"
-  }
+  ]
 }
 ```
 
 - `tipo`: `EXAME`, `DOCUMENTO` ou `TERMO_CONSENTIMENTO`. Um tipo que o app não conhece aparece no grupo "Outros".
-- `termo_consentimento.situacao`: `ASSINADO`, `PENDENTE` ou `REVOGADO`. O bloco é opcional: sem ele, o app considera assinado quando há algum documento `TERMO_CONSENTIMENTO`, e pendente quando não há.
 - O app também aceita a lista direto, sem o objeto. Itens sem `id` ou `nome_arquivo` são ignorados. Documentos removidos não vêm.
+- **Não há endpoint novo para a ficha.** O app carrega a lista do prontuário e filtra por `atendimento_id`. Se a lista ficar grande, a API pode aceitar o filtro opcional `?atendimento_id=6` e devolver o valor aplicado na resposta (`"atendimento_id": 6`, convenção 4). Hoje o app não depende dele.
 
 **Anexar:** `POST /api/v1/prontuarios/{id}/documentos`, em `multipart/form-data`:
 
 | Campo | Obrigatório | Observação |
 |---|---|---|
 | `arquivo` | sim | O arquivo, com nome e `Content-Type` |
-| `tipo` | sim | `EXAME`, `DOCUMENTO` ou `TERMO_CONSENTIMENTO` |
+| `tipo` | sim | `EXAME`, `DOCUMENTO` ou `TERMO_CONSENTIMENTO`. Pela ficha, o app só envia `EXAME` ou `DOCUMENTO` |
 | `titulo` | sim | Até 150 caracteres |
 | `data_documento` | não | `AAAA-MM-DD`: data do exame ou da assinatura |
-| `assinado_por` | só no termo | Nome do paciente ou do responsável legal, com o parentesco |
-| `atendimento_id` | não | Atendimento do mesmo prontuário |
+| `assinado_por` | não | Quem assinou o documento, se houver |
+| `atendimento_id` | não | Atendimento do mesmo prontuário. Pela ficha, vai sempre o atendimento dela (regra 3) |
 | `observacao` | não | Texto livre |
 
-A resposta é `201` com o documento no formato da lista. O app recarrega a lista depois do envio e mostra o progresso do upload. Os erros são `403`, `404` (prontuário não encontrado, com `detail` próprio), `413`, `415` e `422`.
+A resposta é `201` com o documento no formato da lista. O app recarrega a lista depois do envio e mostra o progresso do upload. Os erros são `403`, `404` (prontuário não encontrado, com `detail` próprio), `409` (regra 3), `413`, `415` e `422`.
 
 **Baixar:** `GET /api/v1/documentos/{id}/arquivo` devolve o conteúdo bruto, com `Content-Type` e `Content-Disposition`. Precisa do mesmo token das outras rotas, porque o app baixa pela API e não por um link público.
 
-**Remover:** `DELETE /api/v1/documentos/{id}` com o corpo `{ "motivo": "..." }`. A resposta é `204`.
+**Remover:** `DELETE /api/v1/documentos/{id}` com o corpo `{ "motivo": "..." }`. A resposta é `204`. Os erros são `403` e `409` (regra 5).
 
 ### 10.3 Banco e armazenamento
 
 - Tabela `documentos_prontuario`: `id`, `prontuario_id` (FK), `atendimento_id` (FK, nulo), `tipo` ENUM, `titulo` VARCHAR(150), `nome_arquivo`, `mime_type`, `tamanho` INT, `caminho` (onde o arquivo está guardado, nunca exposto na API), `sha256`, `data_documento` DATE NULL, `assinado_por` VARCHAR(150) NULL, `observacao` TEXT NULL, `enviado_por_id` (FK `usuarios`), `enviado_em`, `removido_em` NULL, `removido_por_id` NULL, `motivo_remocao` TEXT NULL.
-- Se a revogação vier: tabela `termos_consentimento_eventos` (`prontuario_id`, `situacao`, `documento_id`, `usuario_id`, `motivo`, `criado_em`). Até lá, a situação sai dos documentos.
+- Índice em (`prontuario_id`, `atendimento_id`), para a lista do prontuário e o filtro da ficha.
 - **Os arquivos ficam fora do banco**, numa pasta do servidor fora da raiz pública (ou num armazenamento de objetos), com o nome gerado pela API (por exemplo o `sha256` ou um UUID), nunca o nome enviado. Configurar `MAX_CONTENT_LENGTH` do Flask em pouco mais de 10 MB.
 - São dados de saúde (LGPD): acesso só pela API autenticada, cópia de segurança junto com o banco e nenhum link público.
 
@@ -683,9 +681,20 @@ A resposta é `201` com o documento no formato da lista. O app recarrega a lista
 
 | Situação no servidor | O que o app faz |
 |---|---|
-| `GET .../documentos` responde `405` ou `404` de rota desconhecida | O Resumo diz "O servidor ainda não guarda documentos" e mantém só "Gerar termo para assinar" (a via assinada fica em papel). A aba Documentos mostra "Ainda não disponível" e esconde "Anexar documento" |
-| `GET .../documentos` falha por outro motivo | O cartão do termo mostra o erro e "Tentar novamente", e a aba mostra o erro. O resto do prontuário funciona |
+| `GET .../documentos` responde `405` ou `404` de rota desconhecida | O cartão do Resumo diz "O servidor ainda não guarda documentos e exames do prontuário." A aba Documentos mostra "Ainda não disponível" e esconde "Anexar documento" |
+| O mesmo, dentro da ficha | A seção "Documentos e exames" diz que o servidor ainda não guarda documentos e que a ficha funciona normalmente sem eles. Não há botão de anexar, e a ficha salva e é enviada como antes |
+| O mesmo, na revisão do professor | A aba Documentos mostra o mesmo aviso |
+| `GET .../documentos` falha por outro motivo | O cartão, a aba e a seção da ficha mostram o erro com a opção de carregar de novo. O resto do prontuário e da ficha funciona |
 | `POST .../documentos` responde `405` ou `404` de rota desconhecida | "O servidor ainda não guarda documentos do prontuário.", e o app passa a tratar o recurso como indisponível |
 | `413` ou `415` | "O arquivo passa do limite de 10,0 MB do servidor." ou o `detail` do formato |
-| Sem o bloco `termo_consentimento` | A situação sai dos documentos do tipo termo |
+| `409` ao anexar pela ficha ou ao remover | O app mostra o `detail` |
 | Arquivo que o app não consegue mostrar | A imagem dá lugar a "Salve o arquivo para abrir em outro aplicativo" |
+
+### Para depois (ex.: cirurgia): termo de consentimento
+
+Nada disto precisa existir agora. Fica registrado para quando a clínica definir o fluxo:
+
+- **Situação do termo:** um bloco opcional `termo_consentimento` na lista (`situacao` `ASSINADO`, `PENDENTE` ou `REVOGADO`, `documento_id`, `assinado_em`, `assinado_por`), definido pelo termo mais recente.
+- **Revogação:** a situação passa a `REVOGADO` até um termo novo ser anexado, com a tabela `termos_consentimento_eventos` (`prontuario_id`, `situacao`, `documento_id`, `usuario_id`, `motivo`, `criado_em`).
+- **Obrigatoriedade:** se a clínica exigir o termo antes de um procedimento, a API responde `409` "O paciente ainda não assinou o termo de consentimento." na ação bloqueada, e o app mostra o `detail`.
+- **Modelo para imprimir:** o app chegou a gerar o termo em PDF (commit `c882b96`, `lib/services/relatorio/termo_consentimento_pdf.dart`). A redação precisa ser revisada com a coordenação do curso antes de voltar.
