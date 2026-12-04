@@ -17,6 +17,27 @@ O documento é atualizado a cada etapa do front-end. Os endpoints seguem o padr�
 4. **Filtros novos.** Quando a API aplica um filtro, ela devolve o valor aplicado na resposta (como `desde` já faz no dashboard). É assim que o app sabe se o filtro funcionou.
 5. **Regras de negócio.** Todo bloqueio descrito aqui deve ser feito na API, com `409 Conflict` (conflito de estado) ou `403 Forbidden` (sem permissão) e uma mensagem em português que possa ser mostrada ao usuário.
 
+## Resumo das pendências
+
+As seções abaixo já estão prontas no app e funcionam com o servidor atual, cada uma com o seu fallback. A exceção é a ação de transferir a correção (4.3), que entra no app quando o endpoint existir. O relatório em PDF (seção 6) não depende do back-end. A tabela resume o que falta do lado do back-end.
+
+| Seção | O que o back-end precisa fazer | Banco | Sem isso, o app… |
+|---|---|---|---|
+| 1. Valores conhecidos | Nada; só avisar antes de criar valores novos | — | Mostra "não reconhecido" |
+| 2.1 Sexo | Validar os três valores em `sexo` | Opcional (padronizar) | Funciona; só não barra texto livre de outros clientes |
+| 2.3 Comentário ao aprovar | `observacao` em `ultima_decisao` | — | Mostra o comentário só no histórico |
+| 3.1 Limite de rascunho | `409` ao criar o segundo rascunho; trava `FOR UPDATE` | — | Evita sozinho, mas dois aparelhos ainda conseguem |
+| 3.2 Troca de especialidade | `409` depois do envio | — | Nada muda (o app não troca especialidade) |
+| 4.1 Aluno inativo | `ativo` / `aluno_ativo` nas respostas | — | Não mostra o aviso |
+| 4.3 Transferir correção | Endpoint novo e responsável atual | Coluna e tabela novas | A ação ainda não aparece |
+| 5.1 e 5.3 Painel | Parâmetro `ate` e bloco `estatisticas` | Coluna em `aprovacoes` | Avisa e calcula com limites |
+| 7. Responsável Técnica | Valor no ENUM, grupos de permissão, `GET /alunos` | ENUM | O perfil não tem como ser criado |
+| 8. Anular ficha | Endpoint, status `ANULADA` e bloco `anulacao` | ENUM e tabela nova | Avisa que o servidor ainda não permite |
+| 9. Odontograma | Histórico, `substituir` e `remover` | Colunas e tabela de eventos | Mapa normal, sem histórico nem mudança de aprovadas |
+| 10. Documentos e termo | Upload, download, listagem e remoção | Tabela e armazenamento de arquivos | Só gera o termo em PDF para o papel |
+
+**Sugestão de ordem:** primeiro o que protege os dados (3.1, 3.2, 8 e 10, este por guardar dados de saúde), depois o perfil da seção 7, que destrava o uso pela Responsável Técnica, e por fim os complementos de tela (2, 4, 5 e 9).
+
 ## 1. Status e perfis desconhecidos
 
 **Situação no app.** O status da ficha que o app não reconhece vira "Status não reconhecido": aparece com etiqueta neutra e a ficha fica só para leitura. Um perfil de usuário desconhecido abre a tela "perfil não reconhecido".
@@ -26,9 +47,13 @@ O documento é atualizado a cada etapa do front-end. Os endpoints seguem o padr�
 | Campo | Valores |
 |---|---|
 | `status` da ficha | `RASCUNHO`, `AGUARDANDO_APROVACAO`, `CORRECAO_SOLICITADA`, `APROVADA`, `ANULADA` |
-| `perfil` do usuário | `ALUNO`, `PROFESSOR`, `RECEPCAO`, `ADMIN`, `RESPONSAVEL_TECNICA` |
+| `perfil` do usuário | `ALUNO`, `PROFESSOR`, `RECEPCAO`, `ADMIN`, `RESPONSAVEL_TECNICA` (seção 7) |
+| `tipo` do registro do odontograma | `MARCA`, `REMOCAO` (seção 9) |
+| `acao` do histórico do odontograma | `CRIADA`, `EDITADA`, `EXCLUIDA` (seção 9) |
+| `tipo` do documento | `EXAME`, `DOCUMENTO`, `TERMO_CONSENTIMENTO` (seção 10) |
+| `situacao` do termo de consentimento | `ASSINADO`, `PENDENTE`, `REVOGADO` (seção 10) |
 
-O app também já reconhece o perfil `RESPONSAVEL_TECNICA` (seção 7) e o status `ANULADA` (seção 8).
+O status `ANULADA` está na seção 8. Nos campos das seções 9 e 10, um valor desconhecido também não quebra a tela: a marca é tratada como comum, a ação aparece como "Alteração" e o documento vai para o grupo "Outros".
 
 ## 2. Cadastro de paciente e comentário ao aprovar
 
@@ -76,7 +101,7 @@ Se o professor não escrever nada, `observacao` vai como `null`. A API já aceit
 }
 ```
 
-- **Quem pode ver:** o aluno responsável pela ficha, os professores e a Coordenação.
+- **Quem pode ver:** o aluno responsável pela ficha, os professores, a Responsável Técnica e a Coordenação.
 - **Quem não pode ver:** outro aluno que consulta a ficha aprovada de um colega. Para ele, `observacao` deve vir omitido ou `null`, como já acontece com `observacao_correcao` em `_DeOutroAluno`.
 
 **Enquanto não existir.** Sem `ultima_decisao.observacao`, o app não mostra o comentário de aprovação na lista "Meus atendimentos" nem na abertura da ficha. Ele continua visível no histórico.
@@ -158,7 +183,7 @@ O app não substitui a regra na API: dois aparelhos ao mesmo tempo, ou um client
 | `AtendimentoOut`: `GET /atendimentos`, `GET /atendimentos/{id}` e os atendimentos do prontuário | `aluno_ativo: bool` | `"aluno_nome": "Ana", "aluno_ativo": false` |
 
 - O valor é o `usuarios.ativo` do aluno **no momento da consulta**. Não é preciso guardar histórico dessa situação.
-- **Quem vê:** professores, Coordenação e, quando existir, a Responsável Técnica. Para o perfil `ALUNO` (colega consultando ficha aprovada), o campo pode ser omitido.
+- **Quem vê:** professores, Coordenação e a Responsável Técnica (seção 7). Para o perfil `ALUNO` (colega consultando ficha aprovada), o campo pode ser omitido.
 
 **Situação no app (já pronto).** Com `ativo: false`:
 - O nome aparece como "Ana (inativo)" nas listas de revisão, no Início do professor, na ficha em revisão e nas linhas de atendimento do prontuário.
@@ -188,7 +213,7 @@ PATCH /api/v1/fichas/{id}/transferir-correcao
 
 Resposta `200`: a `FichaOut` atualizada (veja os campos novos abaixo).
 
-**Permissões.** `PROFESSOR`, `ADMIN` e, quando existir, `RESPONSAVEL_TECNICA`.
+**Permissões.** `PROFESSOR`, `ADMIN` e `RESPONSAVEL_TECNICA` (o grupo `REVIEWERS` da seção 7.2, mais a Coordenação).
 
 **Travas (todas na API, com bloqueio da linha da ficha, como em `reopen`):**
 
@@ -239,7 +264,7 @@ O autor original perde a edição enquanto a transferência valer.
 - A ficha mantém `responsavel_correcao_id` e as transferências, para rastrear quem fez cada parte.
 - **Decisão pendente com a Coordenação:** nas estatísticas, a ficha aprovada conta para o autor original ou para quem fez a última correção. Sugestão: o atendimento conta para o autor, e a aprovação para quem enviou a versão aprovada.
 
-**No app (próxima etapa, quando o endpoint existir).** Ação "Transferir correção" na ficha em revisão, só quando ela estiver em correção e com o aluno inativo, com escolha de um aluno ativo e o motivo. Hoje `GET /usuarios` é só da Coordenação. Para o professor também escolher, é preciso liberar a ele uma listagem de alunos ativos com apenas `id`, `nome` e `matricula` (por exemplo `GET /alunos?ativo=true`). Se o endpoint responder `404` ou `405`, a ação some.
+**No app (próxima etapa, quando o endpoint existir).** Ação "Transferir correção" na ficha em revisão, só quando ela estiver em correção e com o aluno inativo, com escolha de um aluno ativo e o motivo. A lista de alunos vem de `GET /alunos?ativo=true` (seção 7.2, item 5), que precisa estar aberta também ao professor. Enquanto a rota de transferência não existir (convenção 3), a ação não aparece.
 
 ## 5. Painel da Coordenação: período personalizado e estatísticas gerais
 
@@ -316,7 +341,7 @@ Empates aparecem juntos (ex.: "Ana e Bruno"). Um valor zero aparece como "—", 
 
 ## 6. Relatório em PDF do Painel
 
-**Situação no front-end:** pronto. O PDF é montado no próprio app, com os números que o Painel já carregou. **Não há endpoint novo.**
+**Situação no app.** Pronto. O PDF é montado no próprio app, com os números que o Painel já carregou. **Não há endpoint novo.**
 
 ### 6.1 O que vai no PDF
 
@@ -337,7 +362,7 @@ Nada além das seções 5.1 e 5.3. Quando `ate` e o bloco `estatisticas` chegare
 
 ## 7. Perfil Responsável Técnica
 
-**Situação no front-end:** pronto. O app reconhece `perfil = "RESPONSAVEL_TECNICA"` e também aceita `RESPONSAVEL_TECNICO`. O nome mostrado é "Responsável Técnica".
+**Situação no app.** Pronto. O app reconhece `perfil = "RESPONSAVEL_TECNICA"` e também aceita `RESPONSAVEL_TECNICO`. O nome mostrado é "Responsável Técnica".
 
 ### 7.1 O que o perfil faz no app
 
@@ -409,7 +434,7 @@ PATIENT_DELETE = (P.ADMIN, P.RESPONSAVEL_TECNICA)   # a RECEPCAO sai
 
 ## 8. Anular ficha
 
-**Situação no front-end:** pronto. O app reconhece `status = "ANULADA"`: mostra a etiqueta "Anulada", deixa a ficha só para leitura e mostra o motivo e quem anulou. A Coordenação ganhou a ação "Anular ficha" e a lista de fichas anuladas.
+**Situação no app.** Pronto. O app reconhece `status = "ANULADA"`: mostra a etiqueta "Anulada", deixa a ficha só para leitura e mostra o motivo e quem anulou. A Coordenação ganhou a ação "Anular ficha" e a lista de fichas anuladas.
 
 ### 8.1 Regras de negócio (decididas no app; a API precisa garantir)
 
@@ -417,7 +442,7 @@ PATIENT_DELETE = (P.ADMIN, P.RESPONSAVEL_TECNICA)   # a RECEPCAO sai
 2. **De que status:** `AGUARDANDO_APROVACAO`, `CORRECAO_SOLICITADA` ou `APROVADA`. Rascunho não se anula (o aluno exclui), e uma ficha já anulada responde `409`.
 3. **Motivo obrigatório,** com pelo menos 10 caracteres sem contar os espaços das pontas. Sem isso, `422` com mensagem.
 4. **É definitivo.** Não há "desfazer". Para refazer, o aluno começa uma ficha nova, e a anulada não conta no limite de rascunhos da seção 3.
-5. **A ficha anulada fica só para leitura** para todos: não aceita edição, envio, decisão, reabertura, cancelamento de envio nem transferência. Essas rotas respondem `409` com a mensagem "A ficha foi anulada.".
+5. **A ficha anulada fica só para leitura** para todos: não aceita edição, envio, decisão, reabertura, cancelamento de envio nem transferência. Também não aceita mudanças no odontograma do atendimento dela (criar, editar, apagar, `substituir` e `remover` da seção 9). Essas rotas respondem `409` com a mensagem "A ficha foi anulada.". Os documentos da seção 10 não são afetados.
 6. **Visibilidade:** quem já via a ficha continua vendo, agora anulada. O professor vê as anuladas que não eram rascunho. O aluno vê as próprias. Dos colegas, o aluno só vê as que estavam aprovadas antes de anular, como já acontece com as aprovadas.
 7. **Pedido de correção em aberto:** ao anular uma ficha `CORRECAO_SOLICITADA`, `observacao_correcao` deixa de vir no atendimento.
 8. **Odontograma:** as marcas da ficha anulada não entram no odontograma consolidado do paciente. Elas continuam visíveis na própria ficha.
@@ -472,7 +497,7 @@ As anuladas **não entram** em `fichas` (rascunho, aguardando, correção, aprov
 
 ## 9. Odontograma: histórico de versões e mudança de condições aprovadas
 
-**Situação no front-end:** pronto, com fallback. Hoje o `PUT` sobrescreve a marca e o `DELETE` a apaga sem deixar rastro. Por isso o professor não sabe o que o aluno editou ou apagou, e uma condição aprovada (por exemplo uma cárie que já foi restaurada) não tem como sair do mapa. O app agora:
+**Situação no app.** Pronto, com fallback. Hoje o `PUT` sobrescreve a marca e o `DELETE` a apaga sem deixar rastro. Por isso o professor não sabe o que o aluno editou ou apagou, e uma condição aprovada (por exemplo uma cárie que já foi restaurada) não tem como sair do mapa. O app agora:
 
 - mostra o histórico de cada dente e as versões de cada marca, com quem mudou e quando;
 - na revisão, separa as marcas novas, as editadas (antes → depois), as mudanças em condições aprovadas e as marcas apagadas na ficha;
@@ -573,7 +598,7 @@ Os dois respondem `201` com o registro novo (formato da 9.2). Os erros são `403
 
 ## 10. Documentos, exames e termo de consentimento
 
-**Situação no front-end:** pronto, com fallback. O prontuário ganhou:
+**Situação no app.** Pronto, com fallback. O prontuário ganhou:
 
 - **um cartão "Termo de consentimento"** no topo do Resumo, que mostra se o termo está assinado, pendente ou revogado;
 - **o botão "Gerar termo para assinar"**, que monta no próprio app um PDF com os dados do paciente para imprimir e colher a assinatura;
