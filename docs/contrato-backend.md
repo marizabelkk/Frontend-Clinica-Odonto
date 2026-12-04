@@ -311,3 +311,24 @@ Empates aparecem juntos (ex.: "Ana e Bruno"). Um valor zero aparece como "—", 
 - **Qualquer campo pode faltar.** O app usa o campo que vier e calcula os outros como na tabela acima.
 
 **Por que pedir isso.** O cálculo do app ignora contas inativas e precisa baixar as listas inteiras de usuários e pacientes a cada atualização. Com o bloco `estatisticas`, essas duas chamadas deixam de ser feitas.
+
+## 6. Relatório em PDF do Painel
+
+**Situação no front-end:** pronto. O PDF é montado no próprio app, com os números que o Painel já carregou. **Não há endpoint novo.**
+
+### 6.1 O que vai no PDF
+
+- **Cabeçalho:** "Relatório geral da clínica", o período (o mesmo texto da tela), a data e a hora em que foi gerado e o nome de quem gerou (`usuarios/me`).
+- **Partes, escolhidas pela Coordenação antes de gerar:** estatísticas gerais, fichas por status, tabela de alunos e tabela de professores.
+- **Observações:** os mesmos limites que a tela avisa. Por exemplo, o servidor ainda não filtrar pela data final, ou o total de atendimentos somar só os alunos com conta ativa.
+- **Arquivo:** `relatorio-clinica-<periodo>.pdf`, por exemplo `relatorio-clinica-janeiro-a-outubro-de-2026.pdf`. No navegador, o arquivo é baixado. No celular, abre o compartilhamento do sistema.
+
+### 6.2 O que depende do back-end
+
+Nada além das seções 5.1 e 5.3. Quando `ate` e o bloco `estatisticas` chegarem, o PDF passa a usá-los sozinho, e as observações correspondentes somem.
+
+### 6.3 Limites conhecidos
+
+- O PDF usa a fonte padrão (Helvetica), que cobre o português. Caracteres fora do Latin-1, como emoji ou letras de outros alfabetos num nome, saem como `?`.
+- As tabelas listam só as contas ativas, como a tela.
+- **Opcional, no futuro:** um relatório gerado no servidor (por exemplo, `GET /dashboard/coordenacao/relatorio.pdf?desde=&ate=`) só valeria a pena se precisar incluir contas inativas ou ser enviado por e-mail. Hoje não é necessário.
