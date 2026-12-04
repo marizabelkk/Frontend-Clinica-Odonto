@@ -58,7 +58,7 @@ void main() {
   final form = find.byType(FormularioSemiologiaView);
   final resumo = find.byType(RevisaoFichaAlunoView);
   Finder campo(String rotulo) => find.descendant(
-    of: find.widgetWithText(AppTextField, rotulo),
+    of: find.byWidgetPredicate((w) => w is AppTextField && w.label == rotulo),
     matching: find.byType(TextField),
   );
   Finder botao(String texto) => find.ancestor(
@@ -380,6 +380,26 @@ void main() {
     expect(api.corpos[_postVitais], {'peso': 70});
   });
 
+  testWidgets('cadastra medicamento pela ficha, sem enviar', (tester) async {
+    final api = _Api();
+    final retornos = await abrir(tester, api);
+    expect(find.text('Látex'), findsOneWidget);
+    await tocar(tester, find.byKey(const Key('adicionar-medicamento')));
+    await digitar(tester, 'Nome do medicamento', 'Losartana');
+    await tocar(tester, find.text('Salvar'));
+    expect(api.total('POST pacientes/11/medicamentos'), 1);
+    expect(api.total('GET pacientes/11/prontuario'), 2);
+    expect(api.total('PATCH fichas/60'), 0);
+    await voltar(tester);
+    // nada da ficha ficou por salvar, e quem abriu recarrega
+    expect(retornos, [true]);
+  });
+
+  testWidgets('só leitura não mostra o cadastro clínico', (tester) async {
+    await abrir(tester, _Api(), status: 'APROVADA', leitura: true);
+    expect(find.textContaining('Adicionar '), findsNothing);
+  });
+
   testWidgets('retirar a especialidade envia vazio', (tester) async {
     final api = _Api();
     await abrir(tester, api, destino: 1);
@@ -613,6 +633,22 @@ class _Api implements HttpClientAdapter {
       ),
       _apagarVital => (204, null),
       _postVitais => (201, <String, Object?>{}),
+      'GET pacientes/11/prontuario' => (
+        200,
+        {
+          'id': 111,
+          'paciente_id': 11,
+          'criado_em': '2026-11-30T23:10:00',
+          'paciente': _paciente,
+          'condicoes_medicas': <Object>[],
+          'alergias': [
+            {'id': 1, 'tipo': 'OUTRA', 'agente': 'Látex', 'ativa': true},
+          ],
+          'medicamentos': <Object>[],
+          'atendimentos': <Object>[],
+        },
+      ),
+      'POST pacientes/11/medicamentos' => (201, <String, Object?>{}),
       'PATCH fichas/60' => (200, <String, Object?>{}),
       _enviar => (200, {'status': 'AGUARDANDO_APROVACAO'}),
       'GET prontuarios/111/odontograma' => (

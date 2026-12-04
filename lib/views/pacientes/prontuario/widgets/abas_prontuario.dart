@@ -7,6 +7,7 @@ class _AbasProntuario extends StatelessWidget {
     required this.abas,
     required this.onEditar,
     required this.onAtualizar,
+    required this.onMudarClinico,
     required this.onNovoAtendimento,
     required this.onNovaAvaliacao,
     required this.onAbrirFicha,
@@ -20,6 +21,7 @@ class _AbasProntuario extends StatelessWidget {
   final ProntuarioModel prontuario;
   final TabController abas;
   final VoidCallback onEditar, onAtualizar, onNovoAtendimento;
+  final Future<void> Function() onMudarClinico;
 
   /// Null enquanto a avaliação é criada.
   final VoidCallback? onNovaAvaliacao;
@@ -128,7 +130,12 @@ class _AbasProntuario extends StatelessWidget {
             ),
           ],
           0 => [
-            _ResumoClinico(prontuario: prontuario, onAtualizar: onAtualizar),
+            _ResumoClinico(
+              prontuario: prontuario,
+              podeEditar: aluno,
+              onAtualizar: onAtualizar,
+              onMudar: onMudarClinico,
+            ),
             const SizedBox(height: AppSpacing.lg),
             cartao(
               titulo: 'Avaliação inicial (Semiologia)',

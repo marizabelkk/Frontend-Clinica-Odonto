@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../ui/components/components.dart';
+import '../../../pacientes/clinico/cadastro_clinico_ficha.dart';
 import '../campos_semiologia.dart';
 import 'campos_ficha.dart';
 
@@ -17,6 +18,8 @@ class SecoesSemiologia extends StatelessWidget {
     required this.vitaisCarregados,
     required this.onRecarregarVitais,
     required this.onEditarVital,
+    required this.pacienteId,
+    required this.onMudarClinico,
     required this.prontuarioId,
     required this.onAbrirOdontograma,
     required this.onEncaminhar,
@@ -34,7 +37,8 @@ class SecoesSemiologia extends StatelessWidget {
   final bool editavel, vitaisFalharam, vitaisCarregados;
   final VoidCallback onRecarregarVitais;
   final ValueChanged<String> onEditarVital;
-  final int? prontuarioId;
+  final int? pacienteId, prontuarioId;
+  final VoidCallback onMudarClinico;
   final ValueChanged<int> onAbrirOdontograma;
   final ValueChanged<bool> onEncaminhar;
   final ValueChanged<int?> onEspecialidade;
@@ -99,6 +103,8 @@ class SecoesSemiologia extends StatelessWidget {
           linhas: 6,
           maxLength: 4000,
         ),
+        if (pacienteId case final id? when editavel)
+          CadastroClinicoFicha(pacienteId: id, aoMudar: onMudarClinico),
       ],
       [
         CampoTexto(

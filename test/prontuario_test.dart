@@ -174,11 +174,142 @@ void main() {
     expect(naTela(find.text('Alergia antiga')), findsNothing);
     expect(naTela(find.text('Asma')), findsNothing);
     expect(naTela(find.text('+1')), findsOneWidget);
-    expect(naTela(find.text('Nenhuma informação cadastrada')), findsOneWidget);
+    expect(
+      naTela(find.text('Nada cadastrado aqui. Confira também as fichas.')),
+      findsOneWidget,
+    );
     await tocar(tester, naTela(find.text('Ver tudo')));
     expect(naTela(find.text('Asma')), findsOneWidget);
     await tocar(tester, naTela(find.text('Ver mais')));
     expect(naTela(find.text('Dentista')), findsOneWidget);
+  });
+
+  testWidgets('resumo mostra o que foi escrito nas fichas', (tester) async {
+    await abrir(tester, _Api('PROFESSOR'), 390);
+    expect(naTela(find.text('Alergia a dipirona')), findsOneWidget);
+    expect(naTela(find.text('Usa losartana')), findsOneWidget);
+    expect(naTela(find.text('Ainda não aprovado')), findsOneWidget);
+    expect(
+      naTela(find.textContaining('Na ficha de 04/12/2026 · Ana · Aprovada')),
+      findsOneWidget,
+    );
+    expect(naTela(find.text('Nega alergias')), findsNothing);
+    await tocar(tester, naTela(find.text('Ver fichas anteriores (1)')));
+    expect(naTela(find.text('Nega alergias')), findsOneWidget);
+    // quem não é aluno só consulta
+    expect(naTela(find.textContaining('Adicionar ')), findsNothing);
+    expect(naTela(find.byTooltip('Mais ações')), findsNothing);
+  });
+
+  for (final largura in [360.0, 1440.0]) {
+    testWidgets('aluno adiciona, edita e retira alergia em $largura', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final api = _Api('ALUNO');
+      await abrir(tester, api, largura);
+      const criar = 'POST pacientes/11/alergias';
+      final nome = find.descendant(
+        of: find.byWidgetPredicate(
+          (w) => w is AppTextField && w.label == 'Alergia a',
+        ),
+        matching: find.byType(TextField),
+      );
+      await tocar(tester, naTela(find.byKey(const Key('adicionar-alergia'))));
+      await tocar(tester, find.text('Salvar'));
+      expect(find.text('Escreva pelo menos 2 letras.'), findsOneWidget);
+      expect(find.text('Escolha o tipo.'), findsOneWidget);
+      await tester.enterText(nome, ' dipirona ');
+      await tocar(tester, find.byKey(const Key('clinico-tipo')));
+      await tester.tap(find.text('Medicamento').last);
+      await tester.pumpAndSettle();
+      await tocar(tester, find.text('Salvar'));
+      expect(
+        find.text('Já está cadastrado para este paciente.'),
+        findsOneWidget,
+      );
+      await tester.enterText(nome, 'Nimesulida');
+      api.falharClinico = true;
+      await tocar(tester, find.text('Salvar'));
+      expect(find.text('Não foi possível salvar'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      api.falharClinico = false;
+      final antes = api.prontuarios;
+      await tester.tap(find.text('Salvar'));
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+      expect(api.corpos[criar], {
+        'tipo': 'MEDICAMENTO',
+        'agente': 'Nimesulida',
+        'reacao': '',
+      });
+      expect(api.chamadas.where((c) => c == criar), hasLength(2)); // 1 erro
+      expect(api.prontuarios, antes + 1);
+      expect(find.text('Salvo no prontuário.'), findsOneWidget);
+
+      Future<void> acao(String texto) async {
+        final linha = find.ancestor(
+          of: naTela(find.text('Látex')),
+          matching: find.byType(Row),
+        );
+        await tocar(
+          tester,
+          find.descendant(of: linha.first, matching: find.byType(AppMoreMenu)),
+        );
+        await tester.tap(find.text(texto));
+        await tester.pumpAndSettle();
+      }
+
+      await acao('Editar');
+      await tester.enterText(nome, 'Látex natural');
+      await tocar(tester, find.text('Cancelar'));
+      expect(find.text('Sair sem salvar?'), findsOneWidget);
+      await tocar(tester, find.text('Continuar editando'));
+      await tocar(tester, find.text('Salvar'));
+      expect(
+        api.corpos['PUT pacientes/11/alergias/1'],
+        containsPair('agente', 'Látex natural'),
+      );
+      await acao('Retirar');
+      await tocar(tester, find.text('Cancelar'));
+      expect(api.chamadas, isNot(contains('DELETE pacientes/11/alergias/1')));
+      await acao('Retirar');
+      await tester.tap(find.widgetWithText(FilledButton, 'Retirar'));
+      await tester.pumpAndSettle();
+      expect(api.chamadas, contains('DELETE pacientes/11/alergias/1'));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('aluno adiciona medicamento e condição', (tester) async {
+    final api = _Api('ALUNO');
+    await abrir(tester, api, 1440);
+    await tocar(tester, naTela(find.byKey(const Key('adicionar-medicamento'))));
+    await tester.enterText(
+      find.descendant(
+        of: find.byWidgetPredicate(
+          (w) => w is AppTextField && w.label == 'Nome do medicamento',
+        ),
+        matching: find.byType(TextField),
+      ),
+      'Losartana',
+    );
+    await tocar(tester, find.text('Salvar'));
+    expect(
+      api.corpos['POST pacientes/11/medicamentos'],
+      containsPair('nome', 'Losartana'),
+    );
+    await tocar(tester, naTela(find.byKey(const Key('adicionar-condicao'))));
+    await tocar(tester, find.byKey(const Key('clinico-condicao')));
+    expect(find.text('Epilepsia'), findsWidgets);
+    await tester.tap(find.text('Epilepsia').last);
+    await tester.pumpAndSettle();
+    await tocar(tester, find.text('Salvar'));
+    expect(api.corpos['POST pacientes/11/condicoes-medicas'], {
+      'condicao_id': 9,
+      'observacao': '',
+    });
   });
 
   for (final (perfil, dono, edita) in [
@@ -406,7 +537,9 @@ class _Api implements HttpClientAdapter {
   final String perfil;
   bool falharProntuario = false, falharExclusao = false, criar = false;
   Future<void>? espera;
+  bool falharClinico = false;
   final List<String> chamadas = [];
+  final Map<String, Object?> corpos = {};
   List<Object?> atendimentos = [
     _atendimento(1, 'Semiologia', 'RASCUNHO'),
     _atendimento(2, 'Semiologia', 'CORRECAO_SOLICITADA'),
@@ -434,6 +567,7 @@ class _Api implements HttpClientAdapter {
     };
     final chave = '${options.method} ${options.path}';
     chamadas.add(chave);
+    corpos[chave] = options.data;
     await espera;
     Map<String, Object?> ficha(int id, String status) => {
       'id': id,
@@ -479,14 +613,43 @@ class _Api implements HttpClientAdapter {
               },
           ],
           'alergias': [
-            for (final nome in ['Látex', 'Dipirona', 'Penicilina'])
-              {'tipo': 'OUTRA', 'agente': nome, 'ativa': true},
+            for (final (i, nome) in ['Látex', 'Dipirona', 'Penicilina'].indexed)
+              {'id': i + 1, 'tipo': 'OUTRA', 'agente': nome, 'ativa': true},
             {'tipo': 'OUTRA', 'agente': 'Alergia antiga', 'ativa': false},
           ],
           'medicamentos': <Object>[],
           'atendimentos': atendimentos,
+          'relatos': [
+            for (final (i, texto, status, quando) in [
+              (
+                3,
+                'Usa losartana',
+                'AGUARDANDO_APROVACAO',
+                '2026-12-05T12:00:00',
+              ),
+              (2, 'Alergia a dipirona', 'APROVADA', '2026-12-04T12:00:00'),
+              (1, 'Nega alergias', 'APROVADA', '2026-10-01T12:00:00'),
+            ])
+              {
+                'ficha_id': i,
+                'texto': texto,
+                'status': status,
+                'data': quando,
+                'aluno_nome': 'Ana',
+              },
+          ],
         },
       ),
+      'GET condicoes-medicas' => (
+        200,
+        [
+          {'id': 1, 'nome': 'Diabetes'},
+          {'id': 9, 'nome': 'Epilepsia'},
+        ],
+      ),
+      _ when chave.startsWith('GET ') => (404, {'detail': 'não mapeado'}),
+      _ when chave.contains('pacientes/11/') =>
+        falharClinico ? (500, {'detail': 'erro'}) : (200, <String, Object?>{}),
       final outra => (404, {'detail': 'não mapeado: $outra'}),
     };
     return ResponseBody.fromString(

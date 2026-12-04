@@ -88,6 +88,37 @@ class PacienteRepository {
     return ProntuarioModel.fromJson(data);
   }
 
+  /// Catálogo de condições médicas.
+  Future<List<({int id, String nome})>> listCondicoesMedicas() async {
+    final response = await apiClient.dio.get<List<dynamic>>(
+      'condicoes-medicas',
+    );
+    return [
+      for (final item in response.data ?? const <dynamic>[])
+        (id: (item as Map)['id'] as int, nome: item['nome'] as String),
+    ];
+  }
+
+  /// Cria quando [id] é null; senão, altera.
+  Future<void> saveClinico(
+    int pacienteId,
+    TipoClinico tipo,
+    Map<String, Object?> dados, {
+    int? id,
+  }) async {
+    final rota = 'pacientes/$pacienteId/${tipo.rota}';
+    if (id == null) {
+      await apiClient.dio.post<void>(rota, data: dados);
+    } else {
+      await apiClient.dio.put<void>('$rota/$id', data: dados);
+    }
+  }
+
+  /// O servidor só inativa: o registro antigo continua guardado.
+  Future<void> removeClinico(int pacienteId, TipoClinico tipo, int id) async {
+    await apiClient.dio.delete<void>('pacientes/$pacienteId/${tipo.rota}/$id');
+  }
+
   static String userMessageFor(Object error) {
     if (error is FormatException) {
       return 'A resposta da API está fora do formato esperado.';

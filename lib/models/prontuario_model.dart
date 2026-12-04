@@ -1,4 +1,40 @@
+import '../core/utils/api_date.dart';
 import 'paciente_model.dart';
+
+/// Listas clínicas do paciente, com o nome da rota na API.
+enum TipoClinico {
+  condicao('condicoes-medicas', 'Condições médicas', 'condição médica'),
+  alergia('alergias', 'Alergias', 'alergia'),
+  medicamento('medicamentos', 'Medicamentos em uso', 'medicamento');
+
+  const TipoClinico(this.rota, this.titulo, this.singular);
+
+  final String rota, titulo, singular;
+}
+
+/// O que foi escrito sobre medicamentos e alergias em uma ficha.
+class RelatoClinicoModel {
+  const RelatoClinicoModel({
+    required this.texto,
+    required this.status,
+    this.alunoNome,
+    this.data,
+  });
+
+  final String texto, status;
+  final String? alunoNome;
+  final DateTime? data;
+
+  bool get aprovado => status == 'APROVADA';
+
+  factory RelatoClinicoModel.fromJson(Map<String, dynamic> json) =>
+      RelatoClinicoModel(
+        texto: json['texto'] as String,
+        status: json['status'] as String,
+        alunoNome: json['aluno_nome'] as String?,
+        data: parseApiDate(json['data']),
+      );
+}
 
 class ProntuarioModel {
   const ProntuarioModel({
@@ -10,6 +46,7 @@ class ProntuarioModel {
     required this.alergias,
     required this.medicamentos,
     required this.atendimentos,
+    this.relatos = const [],
   });
 
   final int id;
@@ -20,6 +57,15 @@ class ProntuarioModel {
   final List<Map<String, dynamic>> alergias;
   final List<Map<String, dynamic>> medicamentos;
   final List<Map<String, dynamic>> atendimentos;
+
+  /// Do mais novo para o mais antigo.
+  final List<RelatoClinicoModel> relatos;
+
+  List<Map<String, dynamic>> lista(TipoClinico tipo) => switch (tipo) {
+    TipoClinico.condicao => condicoesMedicas,
+    TipoClinico.alergia => alergias,
+    TipoClinico.medicamento => medicamentos,
+  };
 
   factory ProntuarioModel.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
@@ -48,6 +94,10 @@ class ProntuarioModel {
       alergias: _mapList(json, 'alergias'),
       medicamentos: _mapList(json, 'medicamentos'),
       atendimentos: _mapList(json, 'atendimentos'),
+      relatos: [
+        for (final item in json['relatos'] as List? ?? const [])
+          RelatoClinicoModel.fromJson(Map<String, dynamic>.from(item as Map)),
+      ],
     );
   }
 

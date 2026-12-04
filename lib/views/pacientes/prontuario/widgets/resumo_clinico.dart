@@ -1,52 +1,35 @@
 part of '../prontuario_view.dart';
 
 class _ResumoClinico extends StatefulWidget {
-  const _ResumoClinico({required this.prontuario, required this.onAtualizar});
+  const _ResumoClinico({
+    required this.prontuario,
+    required this.podeEditar,
+    required this.onAtualizar,
+    required this.onMudar,
+  });
 
   final ProntuarioModel prontuario;
+
+  /// Só o aluno cadastra.
+  final bool podeEditar;
   final VoidCallback onAtualizar;
+  final Future<void> Function() onMudar;
 
   @override
   State<_ResumoClinico> createState() => _ResumoClinicoState();
 }
 
 class _ResumoClinicoState extends State<_ResumoClinico> {
-  static const _porBloco = 2;
   bool _tudo = false;
-
-  /// Nome do item; a condição médica vem dentro de `condicao`.
-  static String _nome(Map<String, dynamic> item) {
-    final condicao = item['condicao'];
-    final nome =
-        item['nome'] ??
-        item['agente'] ??
-        (condicao is Map ? condicao['nome'] : null);
-    return nome?.toString() ?? 'Informação registrada';
-  }
-
-  static List<String> _ativos(List<Map<String, dynamic>> itens) => [
-    for (final item in itens)
-      if (item['ativo'] != false && item['ativa'] != false) _nome(item),
-  ];
+  bool _relatosAntigos = false;
 
   @override
   Widget build(BuildContext context) {
-    final condicoes = _ativos(widget.prontuario.condicoesMedicas);
-    final alergias = _ativos(widget.prontuario.alergias);
-    final medicamentos = _ativos(widget.prontuario.medicamentos);
-    final temMais =
-        condicoes.length > _porBloco || medicamentos.length > _porBloco;
-    final blocos = [
-      _bloco('Condições médicas', Icons.monitor_heart_outlined, condicoes),
-      // Alergia nunca fica escondida.
-      _bloco(
-        'Alergias',
-        Icons.warning_amber_outlined,
-        alergias,
-        alerta: alergias.isNotEmpty,
-      ),
-      _bloco('Medicamentos em uso', Icons.medication_outlined, medicamentos),
-    ];
+    final temMais = [TipoClinico.condicao, TipoClinico.medicamento].any(
+      (tipo) =>
+          BlocosClinicos.ativos(widget.prontuario, tipo).length >
+          BlocosClinicos.porBloco,
+    );
     return AppCard(
       title: 'Resumo clínico',
       trailing: FilledButton.tonal(
@@ -55,86 +38,94 @@ class _ResumoClinicoState extends State<_ResumoClinico> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.md,
         children: [
-          if (context.isCompact)
-            for (final (i, bloco) in blocos.indexed) ...[
-              if (i > 0) const SizedBox(height: AppSpacing.sm),
-              bloco,
-            ]
-          else
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, bloco) in blocos.indexed) ...[
-                    if (i > 0) const SizedBox(width: AppSpacing.md),
-                    Expanded(child: bloco),
-                  ],
-                ],
+          BlocosClinicos(
+            prontuario: widget.prontuario,
+            podeEditar: widget.podeEditar,
+            tudo: _tudo,
+            aoMudar: widget.onMudar,
+          ),
+          if (temMais)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => setState(() => _tudo = !_tudo),
+                child: Text(_tudo ? 'Ver menos' : 'Ver tudo'),
               ),
             ),
-          const SizedBox(height: AppSpacing.md),
-          AppNotice(
+          if (widget.prontuario.relatos.isNotEmpty) ..._relatos(),
+          const AppNotice(
             title: 'Registros clínicos ativos do paciente',
             message:
                 'Os detalhes de cada avaliação estão nas fichas de Semiologia.',
-            action: temMais
-                ? TextButton(
-                    onPressed: () => setState(() => _tudo = !_tudo),
-                    child: Text(_tudo ? 'Ver menos' : 'Ver tudo'),
-                  )
-                : null,
           ),
         ],
       ),
     );
   }
 
-  Widget _bloco(
-    String titulo,
-    IconData icone,
-    List<String> itens, {
-    bool alerta = false,
-  }) {
-    final theme = Theme.of(context);
-    final text = theme.textTheme;
-    final brand = context.brand;
-    final visiveis = _tudo || alerta ? itens : itens.take(_porBloco).toList();
-    final secundario = text.bodyMedium!.copyWith(color: brand.textSecondary);
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: alerta ? brand.danger : theme.colorScheme.outlineVariant,
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.md),
+  /// Aprovado mais novo e tudo o que ainda não foi aprovado; o resto, recolhido.
+  List<Widget> _relatos() {
+    final todos = widget.prontuario.relatos;
+    RelatoClinicoModel? aprovado;
+    for (final relato in todos) {
+      if (relato.aprovado) {
+        aprovado = relato;
+        break;
+      }
+    }
+    final antigos = [
+      for (final r in todos)
+        if (r.aprovado && r != aprovado) r,
+    ];
+    return [
+      Text(
+        'Medicamentos e alergias escritos nas fichas',
+        style: Theme.of(context).textTheme.titleMedium,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                alerta ? Icons.warning_amber : icone,
-                size: 20,
-                color: alerta ? brand.danger : brand.textSecondary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(child: Text(titulo, style: text.labelLarge)),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          if (itens.isEmpty)
-            Text('Nenhuma informação cadastrada', style: secundario),
-          for (final item in visiveis)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              child: Text(item, style: text.bodyMedium),
+      for (final r in todos)
+        if (!r.aprovado || r == aprovado || _relatosAntigos) _Relato(r),
+      if (antigos.isNotEmpty)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => setState(() => _relatosAntigos = !_relatosAntigos),
+            child: Text(
+              _relatosAntigos
+                  ? 'Esconder fichas anteriores'
+                  : 'Ver fichas anteriores (${antigos.length})',
             ),
-          if (visiveis.length < itens.length)
-            Text('+${itens.length - visiveis.length}', style: secundario),
-        ],
-      ),
+          ),
+        ),
+    ];
+  }
+}
+
+class _Relato extends StatelessWidget {
+  const _Relato(this.relato);
+
+  final RelatoClinicoModel relato;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final data = relato.data;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpacing.xs,
+      children: [
+        Text(
+          [
+            data == null ? 'Na ficha' : 'Na ficha de ${formatarData(data)}',
+            ?relato.alunoNome,
+            statusFichaLabel(relato.status),
+          ].join(' · '),
+          style: text.bodySmall!.copyWith(color: context.brand.textSecondary),
+        ),
+        Text(relato.texto, style: text.bodyMedium),
+        if (!relato.aprovado) const AppIdChip('Ainda não aprovado'),
+      ],
     );
   }
 }

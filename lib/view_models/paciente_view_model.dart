@@ -1,3 +1,4 @@
+import '../core/network/api_errors.dart';
 import '../models/paciente_model.dart';
 import '../models/prontuario_model.dart';
 import '../services/repositories/paciente_repository.dart';
@@ -141,6 +142,47 @@ class PacienteViewModel extends SessaoViewModel {
         _isLoading = false;
         notifyListeners();
       }
+    }
+  }
+
+  /// Recarrega sem esconder o que está na tela. False se falhou.
+  Future<bool> atualizarProntuario(int pacienteId) async {
+    final pedido = ++_ultimoProntuario;
+    try {
+      final recebido = await repository.getProntuario(pacienteId);
+      if (pedido != _ultimoProntuario) return true;
+      _prontuario = recebido;
+      return true;
+    } catch (_) {
+      return pedido != _ultimoProntuario;
+    } finally {
+      if (pedido == _ultimoProntuario) {
+        _isLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Devolvem a mensagem de erro, ou null se deu certo.
+  Future<String?> salvarClinico(
+    int pacienteId,
+    TipoClinico tipo,
+    Map<String, Object?> dados, {
+    int? id,
+  }) => _clinico(() => repository.saveClinico(pacienteId, tipo, dados, id: id));
+
+  Future<String?> retirarClinico(int pacienteId, TipoClinico tipo, int id) =>
+      _clinico(() => repository.removeClinico(pacienteId, tipo, id));
+
+  Future<String?> _clinico(Future<void> Function() acao) async {
+    try {
+      await acao();
+      return null;
+    } catch (error) {
+      return apiErrorMessage(
+        error,
+        fallback: 'Não foi possível salvar. Tente novamente.',
+      );
     }
   }
 

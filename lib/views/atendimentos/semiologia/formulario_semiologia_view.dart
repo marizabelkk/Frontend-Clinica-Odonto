@@ -79,6 +79,9 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
   /// O que já está no servidor, para saber se há algo a perder.
   late Map<String, Object?> _salvo;
   bool _ocupado = false;
+
+  /// Algo mudou no servidor: quem abriu a ficha recarrega ao voltar.
+  bool _gravou = false;
   String? _erro;
 
   /// "Rascunho salvo." fica na barra: um aviso flutuante cobriria os botões.
@@ -259,6 +262,7 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
     );
     if (!mounted) return false;
     if (salvou) {
+      _gravou = true;
       _salvo = enviados;
     } else {
       setState(
@@ -403,7 +407,7 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
       );
       if (!sair) return;
     }
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop(_gravou ? true : null);
   }
 
   Future<void> _irParaSecao(int index) async {
@@ -555,6 +559,8 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                                 _vitaisEditados.add(key);
                                 _vitaisSalvos = false;
                               },
+                              pacienteId: widget.paciente.pacienteId,
+                              onMudarClinico: () => _gravou = true,
                               prontuarioId: _prontuarioId,
                               onAbrirOdontograma: _abrirOdontograma,
                               onEncaminhar: (valor) {

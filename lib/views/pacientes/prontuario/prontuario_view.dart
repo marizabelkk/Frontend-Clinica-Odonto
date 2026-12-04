@@ -24,6 +24,7 @@ import '../../atendimentos/iniciar_atendimento_view.dart';
 import '../../atendimentos/semiologia/formulario_semiologia_view.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../cadastrar_paciente_view.dart';
+import '../clinico/blocos_clinicos.dart';
 
 part 'widgets/abas_prontuario.dart';
 part 'widgets/cartao_atendimentos.dart';
@@ -65,6 +66,15 @@ class _ProntuarioViewState extends State<ProntuarioView>
 
   Future<void> _recarregar() =>
       context.read<PacienteViewModel>().loadProntuario(widget.pacienteId);
+
+  Future<void> _aoMudarClinico() async {
+    final atualizou = await context
+        .read<PacienteViewModel>()
+        .atualizarProntuario(widget.pacienteId);
+    if (!atualizou && mounted) {
+      showAppSnackBar(context, 'Foi salvo, mas a lista não atualizou.');
+    }
+  }
 
   // -------------------------------------------------------------------------
   // Ações
@@ -322,6 +332,7 @@ class _ProntuarioViewState extends State<ProntuarioView>
       abas: _abas,
       onEditar: () => _editarPaciente(paciente),
       onAtualizar: _recarregar,
+      onMudarClinico: _aoMudarClinico,
       onNovoAtendimento: () => _novoAtendimento(paciente),
       onNovaAvaliacao: _abrindoAvaliacao
           ? null
