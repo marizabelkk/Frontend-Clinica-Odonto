@@ -9,6 +9,7 @@ import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/paciente_view_model.dart';
+import 'widgets/campo_sexo.dart';
 
 class CadastrarPacienteView extends StatefulWidget {
   const CadastrarPacienteView({this.paciente, super.key});
@@ -24,11 +25,11 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
   final _nameController = TextEditingController();
   final _cpfController = TextEditingController();
   final _rgController = TextEditingController();
-  final _sexController = TextEditingController();
   final _cellphoneController = TextEditingController();
   final _birthDateController = TextEditingController();
   final _errorKey = GlobalKey();
   DateTime? _birthDate;
+  String? _sexo;
   bool _didSubmit = false;
   String? _error;
 
@@ -42,7 +43,8 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
     _nameController.text = paciente.nomeCompleto ?? '';
     _cpfController.text = paciente.cpf ?? '';
     _rgController.text = paciente.rg ?? '';
-    _sexController.text = paciente.sexo ?? '';
+    final sexo = paciente.sexo?.trim() ?? '';
+    _sexo = sexoPadronizado(sexo) ?? (sexo.isEmpty ? null : sexo);
     _cellphoneController.text = paciente.celular ?? '';
     final date = DateTime.tryParse(paciente.dataNascimento ?? '');
     if (date != null) _setBirthDate(date);
@@ -53,7 +55,6 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
     _nameController.dispose();
     _cpfController.dispose();
     _rgController.dispose();
-    _sexController.dispose();
     _cellphoneController.dispose();
     _birthDateController.dispose();
     super.dispose();
@@ -89,7 +90,7 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
       cpf: _cpfController.text.trim(),
       rg: _rgController.text.trim().isEmpty ? null : _rgController.text.trim(),
       dataNascimento: birthDate == null ? null : _dateForApi(birthDate),
-      sexo: _sexController.text.trim(),
+      sexo: _sexo ?? '',
       celular: _cellphoneController.text.trim(),
     );
     final model = context.read<PacienteViewModel>();
@@ -196,6 +197,7 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
           ),
           AppTextField(
             label: 'RG',
+            hint: 'Número e órgão emissor',
             icon: Icons.credit_card,
             controller: _rgController,
             textInputAction: TextInputAction.next,
@@ -219,15 +221,11 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
                 : AutovalidateMode.disabled,
             validator: _requiredForCreation('Informe a data de nascimento.'),
           ),
-          AppTextField(
-            label: 'Sexo/gênero',
-            hint: 'Conforme informado pelo paciente',
-            icon: Icons.wc,
+          CampoSexo(
+            value: _sexo,
             required: !_editing,
-            controller: _sexController,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.next,
             validator: _requiredForCreation('Informe sexo/gênero.'),
+            onChanged: (valor) => setState(() => _sexo = valor),
           ),
         ]),
       ),

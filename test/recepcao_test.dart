@@ -16,6 +16,7 @@ import 'package:ondonto_uninassau/services/repositories/semiologia_repository.da
 import 'package:ondonto_uninassau/ui/components/components.dart';
 import 'package:ondonto_uninassau/view_models/paciente_view_model.dart';
 import 'package:ondonto_uninassau/view_models/tema_view_model.dart';
+import 'package:ondonto_uninassau/views/pacientes/widgets/campo_sexo.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -207,7 +208,8 @@ void main() {
       await tester.pumpAndSettle();
       for (var i = 0; i < 2; i++) {
         expect(tester.takeException(), isNull);
-        expect(find.byType(AppTextField), findsNWidgets(6));
+        expect(find.byType(AppTextField), findsNWidgets(5));
+        expect(find.byType(CampoSexo), findsOneWidget);
         expect(find.text('Responsável'), findsNothing);
         expect(find.text('Endereço'), findsNothing);
         final nome = tester.getTopLeft(find.text('Nome completo *'));
@@ -248,16 +250,24 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cadastrar paciente').last);
     await tester.pumpAndSettle();
+    expect(find.text('Número e órgão emissor'), findsOneWidget);
     final campos = find.byType(TextFormField);
     for (final (i, texto) in [
       (0, 'Ana Lima'),
       (1, '111.222.333-44'),
       (2, 'RG1'),
-      (4, 'Feminino'),
-      (5, '81911112222'),
+      (4, '81911112222'),
     ]) {
       await tester.enterText(campos.at(i), texto);
     }
+    expect(find.text('Selecione'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    for (final opcao in ['Feminino', 'Masculino', 'Outro']) {
+      expect(find.text(opcao), findsOneWidget);
+    }
+    await tester.tap(find.text('Feminino'));
+    await tester.pumpAndSettle();
     await tester.tap(campos.at(3));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
