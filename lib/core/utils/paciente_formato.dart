@@ -36,9 +36,22 @@ String formatarTelefone(String valor) {
   return '(${n.substring(0, 2)}) ${n.substring(2, meio)}-${n.substring(meio)}';
 }
 
+/// RG só com números, nos tamanhos usuais:
+/// 7 dígitos `1.234.567`, 8 dígitos `1.234.567-8`, 9 dígitos `12.345.678-9`.
+/// Com pontuação, letras ou órgão emissor (`1.234.567 SSP/PB`), ou em outro
+/// tamanho, fica como foi cadastrado: registros antigos não mudam.
 String formatarRg(String valor) {
-  final n = valor.replaceAll(RegExp(r'\D'), '');
-  if (n.length != 8 && n.length != 9) return valor;
-  final a = n.length - 7;
-  return '${n.substring(0, a)}.${n.substring(a, a + 3)}.${n.substring(a + 3, a + 6)}-${n.substring(a + 6)}';
+  final rg = valor.trim();
+  if (!RegExp(r'^\d+$').hasMatch(rg)) return rg;
+  return switch (rg.length) {
+    7 => '${rg[0]}.${rg.substring(1, 4)}.${rg.substring(4)}',
+    8 => '${rg[0]}.${rg.substring(1, 4)}.${rg.substring(4, 7)}-${rg[7]}',
+    9 =>
+      '${rg.substring(0, 2)}.${rg.substring(2, 5)}.${rg.substring(5, 8)}-${rg[8]}',
+    _ => rg,
+  };
 }
+
+/// `RG 1.234.567`; null quando não há RG.
+String? rgDoPaciente(String? rg) =>
+    (rg ?? '').trim().isEmpty ? null : 'RG ${formatarRg(rg!)}';

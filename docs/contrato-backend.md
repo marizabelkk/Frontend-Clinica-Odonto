@@ -52,6 +52,8 @@ Um cadastro antigo com outro texto (por exemplo `F` ou `fem`) continua aparecend
 
 Nenhuma mudança na API. O campo continua opcional, com até 30 caracteres. O app só mostra o exemplo "Número e órgão emissor".
 
+**Exibição.** O prontuário, a ficha e a revisão mostram o RG formatado **quando ele tem só números** em tamanhos usuais: 7 dígitos como `1.234.567`, 8 como `1.234.567-8` e 9 como `12.345.678-9`. Com pontuação, letras ou órgão emissor (`1234567 SSP/PB`), ou com outro tamanho, o app mostra exatamente o que foi gravado. **A API deve continuar guardando o texto como foi digitado:** a formatação é só na tela, para não alterar registros antigos.
+
 ### 2.3 Comentário do professor ao aprovar
 
 **Situação no app.** O app agora envia o comentário também na aprovação:

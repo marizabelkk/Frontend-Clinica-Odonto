@@ -112,6 +112,8 @@ void main() {
       final aluno = perfil == 'ALUNO';
       Matcher se(bool v) => v ? findsOneWidget : findsNothing;
       expect(naTela(find.byTooltip('Editar paciente')), se(aluno));
+      // cabeçalho do prontuário: '1234567' formatado
+      expect(naTela(find.text('RG 1.234.567')), findsOneWidget);
       await tocar(tester, aba('Atendimentos'));
       // rascunho não aparece para o professor; o resto, sim
       expect(naTela(find.byType(AppListItem)), findsNWidgets(aluno ? 5 : 4));
@@ -161,6 +163,14 @@ void main() {
       );
       expect(tela.readOnly, isTrue);
       expect(tela.atendimentoId, 4);
+      // o RG só com números aparece formatado também na ficha
+      expect(
+        find.descendant(
+          of: find.byType(FormularioSemiologiaView),
+          matching: find.textContaining('RG 1.234.567'),
+        ),
+        findsOneWidget,
+      );
     });
   }
 

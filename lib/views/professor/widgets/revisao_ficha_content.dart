@@ -53,6 +53,7 @@ class _CartaoPaciente extends StatelessWidget {
                     Text(
                       [
                         info.cpf,
+                        info.rg,
                         info.nascimentoEIdade,
                         info.sexo,
                       ].where((e) => e.isNotEmpty).join(' · '),

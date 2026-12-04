@@ -23,8 +23,7 @@ class _CartaoPacienteState extends State<_CartaoPaciente> {
     final contatos = [
       if ((paciente.celular ?? '').trim().isNotEmpty)
         (Icons.call_outlined, formatarTelefone(paciente.celular!)),
-      if ((paciente.rg ?? '').trim().isNotEmpty)
-        (Icons.badge_outlined, 'RG ${formatarRg(paciente.rg!)}'),
+      if (rgDoPaciente(paciente.rg) case final rg?) (Icons.badge_outlined, rg),
     ];
     return AppCard(
       child: Column(

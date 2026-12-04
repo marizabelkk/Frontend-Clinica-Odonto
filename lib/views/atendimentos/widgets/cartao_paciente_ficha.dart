@@ -27,6 +27,7 @@ class CartaoPacienteFicha extends StatelessWidget {
     final nome = paciente.nomeCompleto ?? 'Paciente';
     final dados = [
       if (paciente.cpf != null) 'CPF ${mascararCpf(paciente.cpf)}',
+      ?rgDoPaciente(paciente.rg),
       if (paciente.dataNascimento != null)
         formatarNascimentoComIdade(paciente.dataNascimento),
       if (paciente.sexo != null) paciente.sexo!,

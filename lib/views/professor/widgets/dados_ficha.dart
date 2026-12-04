@@ -31,6 +31,8 @@ class _Info {
 
   String get cpf => 'CPF ${mascararCpf(paciente['cpf']?.toString())}';
 
+  String get rg => rgDoPaciente(paciente['rg']?.toString()) ?? '';
+
   String get nascimentoEIdade {
     final raw = paciente['data_nascimento']?.toString();
     final d = raw == null ? null : DateTime.tryParse(raw);

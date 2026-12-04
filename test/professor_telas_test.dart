@@ -106,6 +106,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final (rg, esperado) in [
+    ('123456789', 'RG 12.345.678-9'),
+    ('1234567 SSP/PB', 'RG 1234567 SSP/PB'),
+  ]) {
+    testWidgets('a revisão mostra o RG $rg como $esperado', (tester) async {
+      final ficha = api['ficha'] as Map<String, dynamic>;
+      final paciente = {...ficha['paciente'] as Map<String, dynamic>, 'rg': rg};
+      await entrar(
+        tester,
+        _FakeApi({
+          ...api,
+          'ficha': {...ficha, 'paciente': paciente},
+        }),
+      );
+      await tester.tap(find.text('Revisar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(esperado), findsOneWidget);
+    });
+  }
+
   testWidgets('o texto da revisão continua lá ao trocar de menu', (
     tester,
   ) async {
