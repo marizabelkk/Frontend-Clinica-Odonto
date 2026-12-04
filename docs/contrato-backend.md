@@ -13,7 +13,7 @@ O documento é atualizado a cada etapa do front-end. Os endpoints seguem o padr�
 
 1. **Valores novos de enum.** O app aceita status de ficha e perfis de usuário que ainda não conhece, sem quebrar (veja a seção 1). Mesmo assim, avise antes de criar um valor novo, para que o app ganhe a etiqueta e o fluxo certos.
 2. **Campos novos são opcionais para o app.** Quando um campo novo não vem na resposta, o app esconde o recurso. Por isso campos novos podem ser adicionados a qualquer momento, sem versão nova da API.
-3. **Endpoints novos.** Se a API responder `404` ou `405` em um endpoint novo, o app trata o recurso como "ainda não disponível" e não mostra erro.
+3. **Endpoints novos.** Se a API responder `405`, ou `404` de rota desconhecida (o `detail` padrão "Recurso não encontrado." ou nenhum `detail`), o app trata o recurso como "ainda não disponível" e não mostra erro. Um `404` com outro `detail` (por exemplo "Ficha não encontrada.") é um erro de verdade e aparece ao usuário. Por isso, ao implementar uma rota nova, o `404` de "registro não existe" precisa vir com uma mensagem própria.
 4. **Filtros novos.** Quando a API aplica um filtro, ela devolve o valor aplicado na resposta (como `desde` já faz no dashboard). É assim que o app sabe se o filtro funcionou.
 5. **Regras de negócio.** Todo bloqueio descrito aqui deve ser feito na API, com `409 Conflict` (conflito de estado) ou `403 Forbidden` (sem permissão) e uma mensagem em português que possa ser mostrada ao usuário.
 
@@ -464,8 +464,109 @@ As anuladas **não entram** em `fichas` (rascunho, aguardando, correção, aprov
 
 | Situação no servidor | O que o app faz |
 |---|---|
-| `PATCH /anular` responde `405`, ou `404` sem `detail` | "O servidor ainda não permite anular fichas.", e a ficha não muda |
+| `PATCH /anular` responde `405`, ou `404` de rota desconhecida (`detail` = "Recurso não encontrado." ou sem `detail`) | "O servidor ainda não permite anular fichas.", e a ficha não muda |
 | `PATCH /anular` responde `403` | Mostra o `detail` da API, ou "Só a Coordenação pode anular fichas." |
 | `GET /fichas?status=ANULADA` responde `400` ou `422` | A lista "Anuladas" mostra "Ainda não disponível" |
 | O filtro é ignorado e vêm outras fichas | O app mostra só as que têm `status = ANULADA` |
 | Ficha `ANULADA` sem o bloco `anulacao` | O aviso diz "Motivo: não informado" e esconde o autor |
+
+## 9. Odontograma: histórico de versões e mudança de condições aprovadas
+
+**Situação no front-end:** pronto, com fallback. Hoje o `PUT` sobrescreve a marca e o `DELETE` a apaga sem deixar rastro. Por isso o professor não sabe o que o aluno editou ou apagou, e uma condição aprovada (por exemplo uma cárie que já foi restaurada) não tem como sair do mapa. O app agora:
+
+- mostra o histórico de cada dente e as versões de cada marca, com quem mudou e quando;
+- na revisão, separa as marcas novas, as editadas (antes → depois), as mudanças em condições aprovadas e as marcas apagadas na ficha;
+- deixa o aluno, no atendimento aberto, **alterar** ou **pedir a remoção** de uma condição aprovada em outro atendimento, sempre com motivo. A mudança vai para a revisão junto com a ficha.
+
+### 9.1 Regras de negócio (decididas no app; a API precisa garantir)
+
+1. **Nada muda o que já foi aprovado diretamente.** Alterar ou remover uma condição aprovada cria um registro **novo** no atendimento aberto, que aponta para a marca aprovada (`substitui_id`). A marca aprovada continua igual no banco.
+2. **Só vale quando a ficha for aprovada.** Até lá, o mapa do paciente continua com a condição aprovada. Quando a ficha do atendimento novo é aprovada, a marca antiga sai do mapa consolidado (alteração: a nova toma o lugar; remoção: o dente fica sem ela). Se a ficha for anulada (seção 8), a mudança não vale.
+3. **Quem pode:** o aluno dono do atendimento aberto (rascunho ou correção), como nas outras marcas. A marca de origem precisa ser `APROVADA`, de **outro** atendimento do **mesmo** prontuário, e do tipo `MARCA`. Senão, `409` com mensagem.
+4. **Uma mudança pendente por marca.** Se já existe uma mudança ainda não aprovada para a mesma marca (em qualquer atendimento), `409` "Já existe uma mudança pendente para esta condição.".
+5. **Motivo obrigatório,** com pelo menos 10 caracteres sem contar os espaços das pontas. Senão, `422`.
+6. **Alteração precisa mudar algo** (condição, face ou observação). Senão, `422` "Nada mudou em relação à condição aprovada.". O dente é sempre o da marca aprovada.
+7. **Desfazer** é o `DELETE` que já existe, no registro da mudança, enquanto o atendimento puder ser editado. A condição aprovada fica como estava.
+8. **Toda criação, edição e exclusão de marca gera um evento** de histórico, inclusive no rascunho. Exclusão não apaga o evento.
+9. **Visibilidade do histórico:** a mesma do odontograma do prontuário (`permissions.CLINICAL`), com o mesmo filtro: os eventos de rascunhos que a pessoa não pode ver (por exemplo, rascunho de outro aluno para o professor) não vêm.
+
+### 9.2 Campos novos no registro
+
+Em todo registro de `GET /prontuarios/{id}/odontograma` e nas respostas de criação e edição:
+
+```json
+{
+  "id": 20,
+  "atendimento_id": 50,
+  "numero_dente": 11,
+  "face": "VESTIBULAR",
+  "condicao_id": 7,
+  "observacao": null,
+  "situacao": "RASCUNHO",
+  "tipo": "MARCA",
+  "substitui_id": 1,
+  "motivo": "Restaurada na clínica em novembro."
+}
+```
+
+- `tipo`: `MARCA` (padrão) ou `REMOCAO`. Sem o campo, o app trata como `MARCA`.
+- `substitui_id`: a marca aprovada que este registro altera (`MARCA`) ou remove (`REMOCAO`). Nulo numa marca comum.
+- `motivo`: só com `substitui_id`.
+- Num registro `REMOCAO`, `numero_dente`, `face` e `condicao_id` repetem os da marca removida (o app mostra "Remover: Cárie").
+- **A lista do prontuário continua trazendo tudo,** inclusive marcas já substituídas. O app tira do mapa a marca que tem uma mudança `APROVADA` apontando para ela, e tira as remoções aprovadas. Assim a versão antiga continua no histórico.
+
+### 9.3 Endpoints novos
+
+**Alterar uma condição aprovada:**
+`POST /api/v1/atendimentos/{atendimento_id}/odontograma/registros/{registro_id}/substituir`, em que `atendimento_id` é o atendimento aberto e `registro_id` é a marca aprovada:
+
+```json
+{ "numero_dente": 11, "face": "VESTIBULAR", "condicao_id": 7, "observacao": "", "motivo": "Restaurada na clínica em novembro." }
+```
+
+**Pedir a remoção:**
+`POST /api/v1/atendimentos/{atendimento_id}/odontograma/registros/{registro_id}/remover`
+
+```json
+{ "motivo": "Diagnóstico revisto: era mancha, não cárie." }
+```
+
+Os dois respondem `201` com o registro novo (formato da 9.2). Os erros são `403`, `404` (atendimento ou marca não encontrados, **com** `detail` próprio, veja a convenção 3), `409` (regras 3 e 4) e `422` (regras 5 e 6).
+
+**Histórico:** `GET /api/v1/prontuarios/{id}/odontograma/historico`, do mais antigo para o mais novo:
+
+```json
+{
+  "eventos": [
+    {
+      "registro_id": 5,
+      "atendimento_id": 50,
+      "acao": "EDITADA",
+      "antes":  { "numero_dente": 16, "face": "MESIAL",  "condicao_id": 2, "observacao": null },
+      "depois": { "numero_dente": 16, "face": "OCLUSAL", "condicao_id": 2, "observacao": null },
+      "usuario_id": 4,
+      "usuario_nome": "Joana Silva",
+      "criado_em": "2026-12-01T10:05:00"
+    }
+  ]
+}
+```
+
+- `acao`: `CRIADA` (sem `antes`), `EDITADA` (com os dois) ou `EXCLUIDA` (sem `depois`). Uma ação que o app não conhece aparece como "Alteração".
+- `antes` e `depois` são cópias da marca naquele momento, não referências, porque a marca pode ter sido apagada.
+- O app também aceita a lista direto, sem o objeto `eventos`. Itens sem `registro_id`, `atendimento_id` ou estado válido são ignorados.
+
+### 9.4 Banco
+
+- Em `odontograma_registros`: `tipo` ENUM(`MARCA`, `REMOCAO`) NOT NULL DEFAULT `MARCA`; `substitui_id` INT NULL (FK `odontograma_registros.id`, com índice); `motivo` TEXT NULL. Os registros existentes ficam como `MARCA` sem mudança.
+- Tabela `odontograma_eventos`: `id`, `odontograma_id` (FK), `registro_id` (sem FK, porque o registro pode ter sido apagado), `atendimento_id` (FK), `acao` ENUM(`CRIADA`, `EDITADA`, `EXCLUIDA`), `antes` JSON NULL, `depois` JSON NULL, `usuario_id` (FK `usuarios`), `criado_em`. O evento é gravado na mesma transação do `POST`, `PUT` ou `DELETE`.
+- Os registros que já existem não têm histórico. O app mostra só o que vier.
+
+### 9.5 Enquanto não existir
+
+| Situação no servidor | O que o app faz |
+|---|---|
+| `GET .../historico` responde `405` ou `404` de rota desconhecida, ou falha | O mapa carrega normalmente. O painel do dente diz "O histórico de versões ainda não está disponível no servidor.", e a revisão avisa que edições e exclusões do aluno não aparecem como mudança |
+| `POST .../substituir` ou `.../remover` responde `405` ou `404` de rota desconhecida | "O servidor ainda não permite alterar ou remover condições aprovadas. Se a condição mudou, registre a condição atual como uma marca nova neste atendimento: o professor verá o antes e o agora." Os botões somem até o odontograma ser aberto de novo |
+| Registros sem `tipo`, `substitui_id` ou `motivo` | Todos são marcas comuns, como hoje |
+| Registro com `substitui_id` de uma marca que não veio na lista | Mostra "Altera uma condição aprovada." sem o antes |
