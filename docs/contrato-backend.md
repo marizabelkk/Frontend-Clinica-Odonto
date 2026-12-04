@@ -237,4 +237,4 @@ O autor original perde a edição enquanto a transferência valer.
 - A ficha mantém `responsavel_correcao_id` e as transferências, para rastrear quem fez cada parte.
 - **Decisão pendente com a Coordenação:** nas estatísticas, a ficha aprovada conta para o autor original ou para quem fez a última correção. Sugestão: o atendimento conta para o autor, e a aprovação para quem enviou a versão aprovada.
 
-**No app (próxima etapa, quando o endpoint existir).** Ação "Transferir correção" na ficha em revisão, só quando ela estiver em correção e com o aluno inativo, com escolha de um aluno ativo (`GET /usuarios?perfil=ALUNO&ativo=true`) e o motivo. Se o endpoint responder `404` ou `405`, a ação some.
+**No app (próxima etapa, quando o endpoint existir).** Ação "Transferir correção" na ficha em revisão, só quando ela estiver em correção e com o aluno inativo, com escolha de um aluno ativo e o motivo. Hoje `GET /usuarios` é só da Coordenação. Para o professor também escolher, é preciso liberar a ele uma listagem de alunos ativos com apenas `id`, `nome` e `matricula` (por exemplo `GET /alunos?ativo=true`). Se o endpoint responder `404` ou `405`, a ação some.
