@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/network/api_errors.dart';
 import '../../models/ficha_semiologia_model.dart';
 
 class SemiologiaRepository {
@@ -74,10 +75,7 @@ class SemiologiaRepository {
       if (code != null && code >= 500) {
         return 'O serviço está indisponível no momento. Tente novamente mais tarde.';
       }
-      if (error.type == DioExceptionType.connectionError ||
-          error.type == DioExceptionType.connectionTimeout ||
-          error.type == DioExceptionType.receiveTimeout ||
-          error.type == DioExceptionType.sendTimeout) {
+      if (semConexao(error)) {
         return 'Não foi possível conectar. Verifique sua internet e tente novamente.';
       }
     }

@@ -11,6 +11,13 @@ String? serverDetail(Object error) {
   return null;
 }
 
+/// A chamada não chegou ao servidor, ou a resposta não chegou a tempo.
+bool semConexao(DioException error) =>
+    error.type == DioExceptionType.connectionError ||
+    error.type == DioExceptionType.connectionTimeout ||
+    error.type == DioExceptionType.receiveTimeout ||
+    error.type == DioExceptionType.sendTimeout;
+
 /// Mensagem amigável para qualquer falha de chamada à API.
 /// Mostra o `detail` do servidor em erros 4xx e no 503 (que traz a orientação
 /// de como resolver, ex.: banco não inicializado).
@@ -31,10 +38,7 @@ String apiErrorMessage(Object error, {required String fallback}) {
       return 'O serviço está indisponível no momento. Tente novamente mais tarde.';
     }
     if (status != null && detail != null) return detail;
-    if (error.type == DioExceptionType.connectionError ||
-        error.type == DioExceptionType.connectionTimeout ||
-        error.type == DioExceptionType.receiveTimeout ||
-        error.type == DioExceptionType.sendTimeout) {
+    if (semConexao(error)) {
       return 'Não foi possível conectar. Verifique sua internet e tente novamente.';
     }
   }

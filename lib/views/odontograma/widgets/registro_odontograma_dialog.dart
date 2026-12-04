@@ -111,24 +111,15 @@ class _RegistroDialogState extends State<_RegistroDialog> {
   Future<void> _fechar() async {
     if (_salvando) return;
     if (_mudou) {
-      final sair = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Sair sem salvar?'),
-          content: const Text('O que não foi salvo será perdido.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Continuar editando'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Sair sem salvar'),
-            ),
-          ],
-        ),
+      final sair = await showAppConfirm(
+        context,
+        title: 'Sair sem salvar?',
+        message: 'O que não foi salvo será perdido.',
+        confirmLabel: 'Sair sem salvar',
+        cancelLabel: 'Continuar editando',
+        destructive: false,
       );
-      if (sair != true) return;
+      if (!sair) return;
     }
     if (mounted) Navigator.of(context).pop(false);
   }

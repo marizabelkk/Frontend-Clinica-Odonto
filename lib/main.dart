@@ -5,7 +5,6 @@ import 'package:provider/single_child_widget.dart';
 import 'core/network/api_client.dart';
 import 'core/network/auth_token_store.dart';
 import 'core/theme/app_theme.dart';
-import 'core/theme/brand_background.dart';
 import 'core/utils/invite_link.dart';
 import 'services/repositories/autenticacao_repository.dart';
 import 'services/repositories/atendimento_repository.dart';
@@ -134,8 +133,6 @@ class MyApp extends StatelessWidget {
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: theme.mode,
-        builder: (context, child) =>
-            BrandBackground(child: child ?? const SizedBox.shrink()),
         home: inviteToken == null
             ? const EntrarView()
             : AtivarContaView(token: inviteToken!),

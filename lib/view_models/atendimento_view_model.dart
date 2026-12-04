@@ -65,15 +65,17 @@ class AtendimentoViewModel extends SessaoViewModel {
         // A lista de atendimentos continua útil mesmo quando os dados de paciente falham.
       }
 
-      _myAttendances = all.map((attendance) {
-        return MeuAtendimentoModel(
-          atendimento: attendance,
-          status: attendance.status,
-          paciente: attendance.prontuarioId == null
-              ? null
-              : patientsByRecord[attendance.prontuarioId],
-        );
-      }).toList(growable: false);
+      _myAttendances = all
+          .map((attendance) {
+            return MeuAtendimentoModel(
+              atendimento: attendance,
+              status: attendance.status,
+              paciente: attendance.prontuarioId == null
+                  ? null
+                  : patientsByRecord[attendance.prontuarioId],
+            );
+          })
+          .toList(growable: false);
     } catch (error) {
       _myAttendancesError = AtendimentoRepository.userMessageFor(error);
     } finally {
@@ -183,5 +185,12 @@ class AtendimentoViewModel extends SessaoViewModel {
   void clearError() {
     _errorMessage = null;
     notifyListeners();
+  }
+
+  String nomeEspecialidade(int id) {
+    for (final item in especialidades) {
+      if (item.id == id) return item.nome;
+    }
+    return 'Especialidade #$id';
   }
 }

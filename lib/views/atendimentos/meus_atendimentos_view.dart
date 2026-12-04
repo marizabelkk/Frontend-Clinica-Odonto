@@ -2,19 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/api_date.dart';
+import '../../core/utils/atendimento_formato.dart';
 import '../../core/utils/paciente_formato.dart';
+import '../../core/utils/status_ficha.dart';
 import '../../models/atendimento_model.dart';
 import '../../models/ficha_semiologia_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/atendimento_view_model.dart';
 import '../../view_models/semiologia_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import '../pacientes/buscar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 import 'semiologia/formulario_semiologia_view.dart';
+
+part 'widgets/tabela_atendimentos.dart';
 
 class MeusAtendimentosView extends StatefulWidget {
   const MeusAtendimentosView({super.key});
@@ -71,61 +74,6 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
 
   Future<void> _recarregar() =>
       context.read<AtendimentoViewModel>().loadMyAttendances();
-
-  // -------------------------------------------------------------------------
-  // Dados
-  // -------------------------------------------------------------------------
-
-  // A lista de pacientes pode falhar; o atendimento já traz o nome.
-  static String? _paciente(MeuAtendimentoModel item) =>
-      item.paciente?.nomeCompleto ?? item.atendimento.pacienteNome;
-
-  static String _nome(MeuAtendimentoModel item) =>
-      _paciente(item) ?? 'Atendimento #${item.atendimento.id}';
-
-  static String _tipo(MeuAtendimentoModel item) =>
-      item.atendimento.especialidadeNome ?? 'Atendimento';
-
-  static String _data(MeuAtendimentoModel item) {
-    final data = item.atendimento.iniciadoEm;
-    return data == null
-        ? 'Data não informada'
-        : formatarDataHora(data.toLocal());
-  }
-
-  static String _prontuario(MeuAtendimentoModel item) =>
-      formatarProntuario(item.atendimento.prontuarioId);
-
-  static FichaStatus? _chip(MeuAtendimentoModel item) {
-    for (final (api, status, _) in _status) {
-      if (api == item.status) return status;
-    }
-    return null;
-  }
-
-  static bool _encontrado(MeuAtendimentoModel item, String texto) {
-    final busca = texto.trim().toLowerCase();
-    if (busca.isEmpty) return true;
-    bool contem(String? valor) => valor?.toLowerCase().contains(busca) ?? false;
-    if (contem(_paciente(item)) ||
-        contem(item.atendimento.especialidadeNome) ||
-        // A hora pode ser digitada com "às", "·" ou só espaço.
-        _data(item).toLowerCase().contains(
-          busca.replaceFirstMapped(
-            RegExp(r'^(\S+/\d{4})\s+(?:às\s+|·\s+)?'),
-            (m) => '${m[1]} · ',
-          ),
-        ) ||
-        contem(_prontuario(item)) ||
-        item.atendimento.id.toString() == busca) {
-      return true;
-    }
-    // CPF com ou sem pontos.
-    final cpf = item.paciente?.cpf;
-    if (cpf == null || !RegExp(r'^\d[\d.\-]*$').hasMatch(busca)) return false;
-    String numeros(String valor) => valor.replaceAll(RegExp(r'\D'), '');
-    return numeros(cpf).contains(numeros(busca));
-  }
 
   // -------------------------------------------------------------------------
   // Ações
@@ -192,24 +140,12 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
   }
 
   Future<bool> _confirmarExclusao(String descricao) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Confirmar exclusão'),
-          content: Text('Tem certeza que você quer excluir? $descricao'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancelar'),
-            ),
-            AppDangerButton.filled(
-              label: 'Excluir',
-              onPressed: () => Navigator.pop(dialogContext, true),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+      await showAppConfirm(
+        context,
+        title: 'Confirmar exclusão',
+        message: 'Tem certeza que você quer excluir? $descricao',
+        confirmLabel: 'Excluir',
+      );
 
   Future<void> _excluirRascunho(MeuAtendimentoModel item) async {
     final fichaId = item.atendimento.fichaId;
@@ -295,17 +231,8 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
                 notificationPredicate: (aviso) => !expanded && aviso.depth == 0,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.all(
-                    expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-                  ),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AppSpacing.maxContentWidth,
-                      ),
-                      child: _conteudo(context.watch<AtendimentoViewModel>()),
-                    ),
+                  child: AppPageBody(
+                    child: _conteudo(context.watch<AtendimentoViewModel>()),
                   ),
                 ),
               ),
@@ -405,7 +332,12 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
               if (model.isLoadingMine && model.myAttendances.isEmpty)
                 const AppListSkeleton()
               else if (itens.isNotEmpty)
-                _lista(itens.take(_limite).toList())
+                _TabelaAtendimentos(
+                  itens: itens.take(_limite).toList(),
+                  onAbrir: _abrirProntuario,
+                  acao: _acao,
+                  menu: _menu,
+                )
               else if (erro == null || model.myAttendances.isNotEmpty)
                 const AppEmptyState(
                   icon: Icons.assignment_outlined,
@@ -426,76 +358,6 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
       ],
     );
   }
-
-  Widget _lista(
-    List<MeuAtendimentoModel> itens,
-  ) => AppDataTable<MeuAtendimentoModel>(
-    items: itens,
-    embedded: true,
-    minTableWidth: 900,
-    onRowTap: _abrirProntuario,
-    rowDetail: (_, item) => _observacao(item),
-    columns: [
-      AppDataColumn(
-        label: 'Paciente',
-        flex: 5,
-        cell: (_, item) => AppNameCell(_nome(item)),
-      ),
-      AppDataColumn(
-        label: 'Tipo de ficha',
-        flex: 3,
-        cell: (_, item) => Text(_tipo(item)),
-      ),
-      AppDataColumn(
-        label: 'Data',
-        flex: 3,
-        cell: (_, item) => Text(_data(item)),
-      ),
-      AppDataColumn(
-        label: 'Prontuário',
-        flex: 2,
-        cell: (_, item) => Text(_prontuario(item)),
-      ),
-      AppDataColumn(
-        label: 'Status',
-        flex: 4,
-        cell: (_, item) => switch (_chip(item)) {
-          null => const Text('Sem ficha'),
-          final status => AppStatusChip(status),
-        },
-      ),
-      AppDataColumn(
-        label: 'Ações',
-        flex: 3,
-        alignEnd: true,
-        cell: (_, item) {
-          final menu = _menu(item);
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [?_acao(item), if (menu.isNotEmpty) AppMoreMenu(menu)],
-          );
-        },
-      ),
-    ],
-    listItemBuilder: (_, item) {
-      final status = _chip(item);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppListItem(
-            title: _nome(item),
-            line1: status == null ? '${_tipo(item)} · Sem ficha' : _tipo(item),
-            line2: '${_data(item)} · Prontuário ${_prontuario(item)}',
-            status: status,
-            action: _acao(item),
-            menu: _menu(item),
-            onTap: () => _abrirProntuario(item),
-          ),
-          ?_observacao(item),
-        ],
-      );
-    },
-  );
 
   static bool _editavel(MeuAtendimentoModel item) =>
       item.status == StatusFicha.rascunho ||
@@ -530,18 +392,4 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
         destructive: true,
       ),
   ];
-
-  Widget? _observacao(MeuAtendimentoModel item) {
-    final texto = item.atendimento.observacaoCorrecao?.trim() ?? '';
-    if (texto.isEmpty) return null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.md,
-      ),
-      child: AppNotice(title: 'Observação do professor', message: texto),
-    );
-  }
 }

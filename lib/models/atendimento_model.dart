@@ -8,7 +8,6 @@ class AtendimentoModel {
     this.prontuarioId,
     this.especialidadeId,
     this.iniciadoEm,
-    this.finalizadoEm,
     this.fichaId,
     this.status,
     this.especialidadeNome,
@@ -22,7 +21,6 @@ class AtendimentoModel {
   final int? prontuarioId;
   final int? especialidadeId;
   final DateTime? iniciadoEm;
-  final DateTime? finalizadoEm;
   final int? fichaId;
   final StatusFicha? status;
   final String? especialidadeNome;
@@ -45,8 +43,7 @@ class AtendimentoModel {
       id: json['id'] as int,
       prontuarioId: json['prontuario_id'] as int?,
       especialidadeId: json['especialidade_id'] as int?,
-      iniciadoEm: _dateTime(json['iniciado_em']),
-      finalizadoEm: _dateTime(json['finalizado_em']),
+      iniciadoEm: parseApiDate(json['iniciado_em']),
       fichaId: json['ficha_id'] as int? ?? ficha?['id'] as int?,
       status: status,
       especialidadeNome: json['especialidade_nome'] as String?,
@@ -56,8 +53,6 @@ class AtendimentoModel {
       pacienteNome: json['paciente_nome'] as String?,
     );
   }
-
-  static DateTime? _dateTime(Object? value) => parseApiDate(value);
 }
 
 class MeuAtendimentoModel {
@@ -98,8 +93,8 @@ class SinaisVitaisModel {
         pressaoSistolica: (json['pressao_sistolica'] as num?)?.toInt(),
         pressaoDiastolica: (json['pressao_diastolica'] as num?)?.toInt(),
         pulso: (json['pulso'] as num?)?.toInt(),
-        frequenciaRespiratoria:
-            (json['frequencia_respiratoria'] as num?)?.toInt(),
+        frequenciaRespiratoria: (json['frequencia_respiratoria'] as num?)
+            ?.toInt(),
         temperatura: (json['temperatura'] as num?)?.toDouble(),
         peso: (json['peso'] as num?)?.toDouble(),
         altura: (json['altura'] as num?)?.toDouble(),

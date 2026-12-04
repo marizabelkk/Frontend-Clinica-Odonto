@@ -550,7 +550,22 @@ Regras:
 
 ## 6. Componentes
 
-Todos em `lib/ui/components/`, prefixo `App`.
+Todos em `lib/ui/components/`, prefixo `App`. Exceções de nome: `BotaoEnviar` e `BotaoMostrarSenha`.
+
+**Onde fica cada peça:**
+
+| Tipo de peça | Pasta |
+|---|---|
+| Genérica (botão, card, campo): não conhece telas nem dados do app | `lib/ui/components/` |
+| Moldura do app (menu, cabeçalho, logo, botão de tema, voltar) | `lib/ui/shell/` |
+| Usada em um só domínio | `lib/views/<domínio>/widgets/` |
+| Usada em uma só subpasta | o `widgets/` da subpasta |
+| Não visual (textos e formatos) | `lib/core/utils/` |
+
+- Um domínio pode abrir a **tela** de outro, mas não usar as **peças internas** dele.
+- **Exceção:** peças de paciente usadas por mais de um domínio ficam em `lib/views/pacientes/widgets/` (ex.: `ListaPacientes`).
+- `ui/components/` não depende de `ui/shell/` nem das telas. Não existe pasta `lib/widgets/`.
+- Página: use `AppPageBody` (margem e largura máxima). Confirmação: use `showAppConfirm`.
 
 ### 6.1 Botões
 

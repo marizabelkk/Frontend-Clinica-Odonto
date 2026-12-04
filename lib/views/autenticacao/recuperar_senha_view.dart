@@ -4,9 +4,10 @@ import 'package:provider/provider.dart';
 import '../../core/constants/institutional_email.dart';
 import '../../core/theme/app_theme.dart';
 import '../../ui/components/app_text_field.dart';
+import '../../ui/components/botao_enviar.dart';
 import '../../view_models/autenticacao_view_model.dart';
-import 'widgets/estrutura_autenticacao.dart';
 import 'redefinir_senha_view.dart';
+import 'widgets/estrutura_autenticacao.dart';
 
 /// Passo 1 da recuperação: pede o código de 6 dígitos, enviado por e-mail.
 class RecuperarSenhaView extends StatefulWidget {

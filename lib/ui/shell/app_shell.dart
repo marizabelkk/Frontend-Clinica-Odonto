@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../components/app_confirm.dart';
 import '../components/app_responsive.dart';
 import 'app_bottom_nav.dart';
 import 'app_destinations.dart';
@@ -74,24 +75,15 @@ class _AppShellState extends State<AppShell> {
     final navigator = tab.navigator.currentState;
     if (navigator == null || !navigator.canPop()) return;
     if (tab.openForms.value > 0) {
-      final leave = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Sair do formulário?'),
-          content: const Text('O que não foi salvo será perdido.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Continuar editando'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Sair do formulário'),
-            ),
-          ],
-        ),
+      final leave = await showAppConfirm(
+        context,
+        title: 'Sair do formulário?',
+        message: 'O que não foi salvo será perdido.',
+        confirmLabel: 'Sair do formulário',
+        cancelLabel: 'Continuar editando',
+        destructive: false,
       );
-      if (leave != true || !mounted) return;
+      if (!leave || !mounted) return;
     }
     navigator.popUntil((route) => route.isFirst);
   }

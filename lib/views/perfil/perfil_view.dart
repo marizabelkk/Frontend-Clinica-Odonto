@@ -3,11 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/app_info.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/perfil_nome.dart';
 import '../../models/usuario_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/tema_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import '../autenticacao/recuperar_senha_view.dart';
 
 /// Perfil do usuário autenticado, o mesmo para todos os perfis.
@@ -274,11 +275,3 @@ class _EscolhaTema extends StatelessWidget {
     );
   }
 }
-
-String nomePerfil(PerfilUsuario perfil) => switch (perfil) {
-  PerfilUsuario.aluno => 'Aluno',
-  PerfilUsuario.professor => 'Professor',
-  PerfilUsuario.recepcao => 'Recepção',
-  PerfilUsuario.admin => 'Coordenação',
-  PerfilUsuario.desconhecido => 'Não informado',
-};

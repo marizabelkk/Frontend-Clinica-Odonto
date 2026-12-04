@@ -7,9 +7,8 @@ import '../../models/paciente_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/paciente_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
-import '../autenticacao/widgets/estrutura_autenticacao.dart' show BotaoEnviar;
 
 class CadastrarPacienteView extends StatefulWidget {
   const CadastrarPacienteView({this.paciente, super.key});
@@ -146,17 +145,8 @@ class _CadastrarPacienteViewState extends State<CadastrarPacienteView> {
             children: [
               Expanded(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.all(
-                    expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-                  ),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AppSpacing.maxContentWidth,
-                      ),
-                      child: Form(key: _formKey, child: _sections(expanded)),
-                    ),
+                  child: AppPageBody(
+                    child: Form(key: _formKey, child: _sections(expanded)),
                   ),
                 ),
               ),

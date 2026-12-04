@@ -4,22 +4,26 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/api_date.dart';
 import '../../../core/utils/paciente_formato.dart';
+import '../../../core/utils/status_ficha.dart';
 import '../../../models/ficha_semiologia_model.dart';
 import '../../../models/paciente_model.dart';
 import '../../../models/prontuario_model.dart';
 import '../../../models/usuario_model.dart';
 import '../../../ui/components/components.dart';
 import '../../../ui/shell/app_headers.dart';
+import '../../../ui/shell/botao_alternar_tema.dart';
 import '../../../view_models/atendimento_view_model.dart';
 import '../../../view_models/autenticacao_view_model.dart';
 import '../../../view_models/paciente_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
-import '../../../widgets/botao_alternar_tema.dart';
 import '../../atendimentos/iniciar_atendimento_view.dart';
 import '../../atendimentos/semiologia/formulario_semiologia_view.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../cadastrar_paciente_view.dart';
 
+part 'widgets/abas_prontuario.dart';
+part 'widgets/cartao_atendimentos.dart';
+part 'widgets/cartao_odontogramas.dart';
 part 'widgets/cartao_paciente.dart';
 part 'widgets/linha_atendimento.dart';
 part 'widgets/resumo_clinico.dart';
@@ -35,9 +39,6 @@ class ProntuarioView extends StatefulWidget {
 
 class _ProntuarioViewState extends State<ProntuarioView>
     with SingleTickerProviderStateMixin {
-  static const _abaAvaliacao = 1;
-  static const _abaAtendimentos = 2;
-
   late final _abas = TabController(length: 4, vsync: this);
   bool _abrindoAvaliacao = false;
 
@@ -133,24 +134,12 @@ class _ProntuarioViewState extends State<ProntuarioView>
   }
 
   Future<bool> _confirmarExclusao(String descricao) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Confirmar exclusão'),
-          content: Text('Tem certeza que você quer excluir? $descricao'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancelar'),
-            ),
-            AppDangerButton.filled(
-              label: 'Excluir',
-              onPressed: () => Navigator.pop(dialogContext, true),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+      await showAppConfirm(
+        context,
+        title: 'Confirmar exclusão',
+        message: 'Tem certeza que você quer excluir? $descricao',
+        confirmLabel: 'Excluir',
+      );
 
   Future<void> _excluir(Map<String, dynamic> item) async {
     final status = item.statusFicha;
@@ -285,22 +274,14 @@ class _ProntuarioViewState extends State<ProntuarioView>
                     height: AppSpacing.xxxl,
                     child: ColoredBox(color: context.brand.navy),
                   ),
-                Padding(
+                AppPageBody(
                   padding: EdgeInsets.fromLTRB(
                     margem,
                     expanded ? margem : AppSpacing.sm,
                     margem,
                     margem,
                   ),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AppSpacing.maxContentWidth,
-                      ),
-                      child: _estado(model, prontuario),
-                    ),
-                  ),
+                  child: _estado(model, prontuario),
                 ),
               ],
             ),
@@ -327,213 +308,19 @@ class _ProntuarioViewState extends State<ProntuarioView>
         child: AppListSkeleton(itemCount: 6),
       );
     }
-    final usuario = context.watch<AutenticacaoViewModel>().usuario;
-    final perfil = usuario?.perfil;
-    final professor = perfil == PerfilUsuario.professor;
-    final aluno = perfil == PerfilUsuario.aluno;
-    final revisor = professor || perfil == PerfilUsuario.admin;
     final paciente = prontuario.paciente;
-    // Rascunho é só do aluno: o professor vê o que foi enviado.
-    final atendimentos = professor
-        ? prontuario.atendimentos
-              .where((item) => item.statusFicha != StatusFicha.rascunho)
-              .toList()
-        : prontuario.atendimentos;
-    final avaliacoes = atendimentos.where((item) => item.ehSemiologia).toList();
-
-    Widget linhas(
-      List<Map<String, dynamic>> itens, {
-      required bool avaliacao,
-    }) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (i, item) in itens.indexed) ...[
-          if (i > 0) const Divider(),
-          Builder(
-            builder: (context) {
-              final meu = usuario?.id != null && item.alunoId == usuario!.id;
-              return _LinhaAtendimento(
-                item: item,
-                avaliacao: avaliacao,
-                podeGerenciar: aluno && meu,
-                podeVer:
-                    revisor || item.statusFicha == StatusFicha.aprovada || meu,
-                onAbrir: ({required editar}) =>
-                    _abrirFicha(paciente, item, editar: editar),
-                onExcluir: () => _excluir(item),
-              );
-            },
-          ),
-        ],
-      ],
-    );
-
-    Widget cartao({
-      required String titulo,
-      required List<Map<String, dynamic>> itens,
-      required bool avaliacao,
-      String verMais = '',
-      VoidCallback? onVerMais,
-      Widget? botao,
-    }) => AppCard(
-      title: titulo,
-      actionLabel: verMais,
-      onAction: onVerMais,
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (itens.isEmpty)
-            AppEmptyState(
-              icon: Icons.assignment_outlined,
-              title: avaliacao
-                  ? 'Nenhuma avaliação de Semiologia'
-                  : 'Nenhum atendimento',
-              message: avaliacao
-                  ? 'As avaliações iniciais deste paciente aparecem aqui.'
-                  : 'Os atendimentos registrados aparecem aqui.',
-            )
-          else
-            linhas(itens, avaliacao: avaliacao),
-          if (botao != null) ...[
-            const Divider(),
-            Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: botao),
-          ],
-        ],
-      ),
-    );
-
-    final novoAtendimento = aluno
-        ? OutlinedButton.icon(
-            onPressed: () => _novoAtendimento(paciente),
-            icon: const Icon(Icons.add, size: 20),
-            label: const Text('Novo atendimento'),
-          )
-        : null;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _CartaoPaciente(
-          prontuario: prontuario,
-          onEditar: professor ? null : () => _editarPaciente(paciente),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        AppTabBar(
-          controller: _abas,
-          tabs: const [
-            AppTab.icon(
-              'Resumo',
-              icon: Icons.view_agenda_outlined,
-              activeIcon: Icons.view_agenda,
-            ),
-            AppTab.icon(
-              'Avaliação inicial',
-              icon: Icons.assignment_outlined,
-              activeIcon: Icons.assignment,
-            ),
-            AppTab.icon(
-              'Atendimentos',
-              icon: Icons.medical_services_outlined,
-              activeIcon: Icons.medical_services,
-            ),
-            AppTab.icon(
-              'Odontogramas',
-              icon: Icons.window_outlined,
-              activeIcon: Icons.window,
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        ...switch (_abas.index) {
-          _abaAvaliacao => [
-            cartao(
-              titulo: 'Avaliações de Semiologia',
-              itens: avaliacoes,
-              avaliacao: true,
-              botao: aluno
-                  ? OutlinedButton.icon(
-                      onPressed: _abrindoAvaliacao
-                          ? null
-                          : () => _novaAvaliacao(paciente),
-                      icon: const Icon(Icons.add, size: 20),
-                      label: const Text('Nova avaliação inicial'),
-                    )
-                  : null,
-            ),
-          ],
-          _abaAtendimentos => [
-            cartao(
-              titulo: 'Histórico de atendimentos',
-              itens: atendimentos,
-              avaliacao: false,
-              botao: novoAtendimento,
-            ),
-          ],
-          0 => [
-            _ResumoClinico(prontuario: prontuario, onAtualizar: _recarregar),
-            const SizedBox(height: AppSpacing.lg),
-            cartao(
-              titulo: 'Avaliação inicial (Semiologia)',
-              itens: avaliacoes.take(1).toList(),
-              avaliacao: true,
-              verMais: 'Ver todas',
-              onVerMais: () => _abas.animateTo(_abaAvaliacao),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            cartao(
-              titulo: 'Histórico de atendimentos',
-              itens: atendimentos.take(4).toList(),
-              avaliacao: false,
-              verMais: 'Ver todos',
-              onVerMais: () => _abas.animateTo(_abaAtendimentos),
-              botao: novoAtendimento,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            const AppNotice(
-              title: 'Informações confidenciais',
-              message: 'Acesso restrito a alunos e professores autorizados.',
-            ),
-          ],
-          _ => [_odontogramas(paciente, pode: aluno || revisor)],
-        },
-      ],
-    );
-  }
-
-  Widget _odontogramas(PacienteModel paciente, {required bool pode}) {
-    final id = paciente.prontuarioId;
-    final secundario = Theme.of(
-      context,
-    ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary);
-    return AppCard(
-      title: 'Odontogramas',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            id == null
-                ? 'Odontograma indisponível para este paciente.'
-                : 'Consulte o mapa odontológico e os registros vinculados ao prontuário.',
-            style: secundario,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton.icon(
-            onPressed: pode && id != null
-                ? () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => OdontogramaView(
-                        prontuarioId: id,
-                        pacienteNome: paciente.nomeCompleto,
-                      ),
-                    ),
-                  )
-                : null,
-            icon: const Icon(Icons.grid_view_rounded, size: 20),
-            label: const Text('Abrir odontograma'),
-          ),
-        ],
-      ),
+    return _AbasProntuario(
+      prontuario: prontuario,
+      abas: _abas,
+      onEditar: () => _editarPaciente(paciente),
+      onAtualizar: _recarregar,
+      onNovoAtendimento: () => _novoAtendimento(paciente),
+      onNovaAvaliacao: _abrindoAvaliacao
+          ? null
+          : () => _novaAvaliacao(paciente),
+      onAbrirFicha: (item, {required editar}) =>
+          _abrirFicha(paciente, item, editar: editar),
+      onExcluir: _excluir,
     );
   }
 }

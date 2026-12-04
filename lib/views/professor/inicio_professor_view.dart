@@ -8,9 +8,9 @@ import '../../ui/components/components.dart';
 import '../../ui/shell/app_destinations.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/professor_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import 'abrir_ficha.dart';
 
 class InicioProfessorView extends StatefulWidget {
@@ -82,20 +82,7 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
                 firstName: primeiroNome,
                 profileLine: 'Professor(a) · Clínica-escola',
               ),
-            Padding(
-              padding: EdgeInsets.all(
-                expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSpacing.maxContentWidth,
-                  ),
-                  child: _conteudo(context.watch<ProfessorViewModel>()),
-                ),
-              ),
-            ),
+            AppPageBody(child: _conteudo(context.watch<ProfessorViewModel>())),
           ],
         ),
       ),

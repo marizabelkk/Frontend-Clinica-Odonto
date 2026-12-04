@@ -55,7 +55,6 @@ class OdontogramaRegistroModel {
     required this.numeroDente,
     required this.face,
     required this.condicaoId,
-    this.registradoPor,
     this.observacao,
     this.registradoEm,
   });
@@ -65,7 +64,6 @@ class OdontogramaRegistroModel {
   final int numeroDente;
   final FaceDente face;
   final int condicaoId;
-  final int? registradoPor;
   final String? observacao;
   final DateTime? registradoEm;
 
@@ -76,7 +74,6 @@ class OdontogramaRegistroModel {
         numeroDente: json['numero_dente'] as int,
         face: FaceDente.fromApi(json['face'] as String),
         condicaoId: json['condicao_id'] as int,
-        registradoPor: json['registrado_por'] as int?,
         observacao: json['observacao'] as String?,
         registradoEm: parseApiDate(json['registrado_em']),
       );

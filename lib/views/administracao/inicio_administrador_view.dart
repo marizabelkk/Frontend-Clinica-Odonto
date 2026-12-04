@@ -3,19 +3,17 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/institutional_email.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/perfil_nome.dart';
 import '../../models/dashboard_coordenacao_model.dart';
 import '../../models/usuario_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_destinations.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/administracao_usuarios_view_model.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/dashboard_coordenacao_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
-import '../autenticacao/widgets/estrutura_autenticacao.dart'
-    show BotaoMostrarSenha;
-import '../perfil/perfil_view.dart' show nomePerfil;
 import 'widgets/fichas_por_status.dart';
 
 part 'widgets/admin_user_components.dart';
@@ -70,11 +68,12 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
   Future<void> _alterarStatus(UsuarioModel usuario, bool ativo) async {
     final viewModel = context.read<AdministracaoUsuariosViewModel>();
     if (!ativo) {
-      final confirmado = await _confirmar(
-        titulo: 'Desativar usuário?',
-        texto:
+      final confirmado = await showAppConfirm(
+        context,
+        title: 'Desativar usuário?',
+        message:
             '${usuario.nome} não poderá entrar no sistema até ser ativado de novo.',
-        acao: 'Desativar',
+        confirmLabel: 'Desativar',
       );
       if (!confirmado || !mounted) return;
     }
@@ -161,36 +160,13 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
         : showDialog<_DadosUsuario>(context: context, builder: form);
   }
 
-  Future<bool> _confirmar({
-    required String titulo,
-    required String texto,
-    required String acao,
-  }) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(titulo),
-          content: Text(texto),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
-            AppDangerButton.filled(
-              label: acao,
-              onPressed: () => Navigator.pop(context, true),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
   Future<void> _excluirUsuario(UsuarioModel usuario) async {
-    final confirmado = await _confirmar(
-      titulo: 'Excluir usuário',
-      texto:
+    final confirmado = await showAppConfirm(
+      context,
+      title: 'Excluir usuário',
+      message:
           'Tem certeza que deseja excluir ${usuario.nome}? Essa ação não pode ser desfeita. Usuários com registros vinculados devem ser inativados.',
-      acao: 'Excluir',
+      confirmLabel: 'Excluir',
     );
     if (!confirmado || !mounted) return;
     final viewModel = context.read<AdministracaoUsuariosViewModel>();
@@ -291,35 +267,25 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
                 profileLine: linhaPerfil,
                 overlap: resumo,
               ),
-            Padding(
-              padding: EdgeInsets.all(
-                expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSpacing.maxContentWidth,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (expanded) ...[
-                        Text(
-                          linhaPerfil,
-                          style: Theme.of(context).textTheme.bodyMedium!
-                              .copyWith(color: context.brand.textSecondary),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                      ],
-                      if (!compact) ...[
-                        resumo,
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-                      _usuarios(viewModel),
-                    ],
-                  ),
-                ),
+            AppPageBody(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (expanded) ...[
+                    Text(
+                      linhaPerfil,
+                      style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+                        color: context.brand.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
+                  if (!compact) ...[
+                    resumo,
+                    const SizedBox(height: AppSpacing.xl),
+                  ],
+                  _usuarios(viewModel),
+                ],
               ),
             ),
           ],

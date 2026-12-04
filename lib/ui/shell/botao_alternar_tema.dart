@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../view_models/tema_view_model.dart';
+import '../../view_models/tema_view_model.dart';
 
 /// Botão claro/escuro reutilizado em todas as telas.
 class BotaoAlternarTema extends StatelessWidget {

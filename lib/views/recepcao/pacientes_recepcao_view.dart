@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/paciente_formato.dart';
 import '../../models/paciente_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/paciente_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import '../pacientes/cadastrar_paciente_view.dart';
+import '../pacientes/widgets/lista_pacientes.dart';
 
 /// Pacientes da Recepção: só dados cadastrais, sem acesso ao prontuário.
 class PacientesRecepcaoView extends StatefulWidget {
@@ -101,26 +101,14 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
   Future<void> _excluir(PacienteModel paciente) async {
     final id = paciente.pacienteId;
     if (id == null || _model.isDeleting) return;
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Excluir paciente'),
-        content: Text(
+    final confirmado = await showAppConfirm(
+      context,
+      title: 'Excluir paciente',
+      message:
           'Tem certeza que deseja excluir ${paciente.nomeCompleto ?? 'este paciente'}? Esta ação não pode ser desfeita.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          AppDangerButton.filled(
-            label: 'Excluir',
-            onPressed: () => Navigator.pop(context, true),
-          ),
-        ],
-      ),
+      confirmLabel: 'Excluir',
     );
-    if (confirmado != true || !mounted) return;
+    if (!confirmado || !mounted) return;
     final model = _model;
     final excluido = await model.deletePatient(id);
     if (!mounted) return;
@@ -162,17 +150,8 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: EdgeInsets.all(
-                  expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-                ),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: AppSpacing.maxContentWidth,
-                    ),
-                    child: _conteudo(context.watch<PacienteViewModel>()),
-                  ),
+                child: AppPageBody(
+                  child: _conteudo(context.watch<PacienteViewModel>()),
                 ),
               ),
             ),
@@ -192,14 +171,6 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
   }
 
   Widget _conteudo(PacienteViewModel model) {
-    final carregando = model.isLoading && model.pacientes.isEmpty;
-    final pacientes = [...model.pacientes];
-    if (_porNome) {
-      pacientes.sort(
-        (a, b) => (a.nomeCompleto ?? '').compareTo(b.nomeCompleto ?? ''),
-      );
-    }
-    final erro = model.errorMessage;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -209,110 +180,31 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
               'A recepção pode cadastrar e editar pacientes. A exclusão fica disponível para cadastros sem atendimentos vinculados.',
         ),
         const SizedBox(height: AppSpacing.lg),
-        AppDataTable<PacienteModel>(
-          items: pacientes.take(_limite).toList(),
-          onRowTap: _abrirFormulario,
-          search: AppSearchField(
-            controller: _busca,
-            focusNode: _foco,
-            onChanged: _aoDigitar,
-            suffix: _busca.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Limpar busca',
-                    onPressed: () {
-                      _busca.clear();
-                      _aoDigitar('');
-                    },
-                    icon: const Icon(Icons.close, size: 20),
-                  ),
+        ListaPacientes(
+          model: model,
+          busca: _busca,
+          foco: _foco,
+          onBuscar: _aoDigitar,
+          porNome: _porNome,
+          onOrdenar: (valor) => setState(() => _porNome = valor),
+          limite: _limite,
+          onMostrarMais: () => setState(() => _limite += _porVez),
+          onAbrir: _abrirFormulario,
+          onRecarregar: _recarregar,
+          onCadastrar: _abrirFormulario,
+          colunaAcoes: AppDataColumn(
+            label: 'Ações',
+            flex: 2,
+            alignEnd: true,
+            cell: (_, p) => AppMoreMenu(_menu(p, editar: true)),
           ),
-          filters: [
-            AppSortMenu<bool>(
-              value: _porNome,
-              options: const {false: 'Relevância', true: 'Nome A–Z'},
-              onChanged: (valor) => setState(() => _porNome = valor),
-            ),
-          ],
-          primaryAction: context.isExpanded
-              ? FilledButton.icon(
-                  onPressed: _abrirFormulario,
-                  icon: const Icon(Icons.add, size: 20),
-                  label: const Text('Cadastrar paciente'),
-                )
-              : null,
-          columns: [
-            AppDataColumn(
-              label: 'Nome',
-              flex: 4,
-              cell: (_, p) => AppNameCell(p.nomeCompleto ?? 'Paciente'),
-            ),
-            AppDataColumn(
-              label: 'CPF',
-              flex: 3,
-              cell: (_, p) => Text(mascararCpf(p.cpf)),
-            ),
-            AppDataColumn(
-              label: 'Nascimento',
-              flex: 3,
-              cell: (_, p) => Text(formatarNascimento(p.dataNascimento)),
-            ),
-            AppDataColumn(
-              label: 'Prontuário',
-              flex: 3,
-              cell: (_, p) => Text(formatarProntuario(p.prontuarioId)),
-            ),
-            AppDataColumn(
-              label: 'Telefone',
-              flex: 3,
-              cell: (_, p) =>
-                  Text((p.celular ?? '').isEmpty ? '—' : p.celular!),
-            ),
-            AppDataColumn(
-              label: 'Ações',
-              flex: 2,
-              alignEnd: true,
-              cell: (_, p) => AppMoreMenu(_menu(p, editar: true)),
-            ),
-          ],
-          listItemBuilder: (_, p) => AppListItem(
-            title: p.nomeCompleto ?? 'Paciente',
-            line1: 'CPF ${mascararCpf(p.cpf)}',
-            line2:
-                'Nasc. ${formatarNascimento(p.dataNascimento)} · Prontuário ${formatarProntuario(p.prontuarioId)}',
-            action: IconButton(
-              tooltip: 'Editar paciente',
-              onPressed: () => _abrirFormulario(p),
-              icon: const Icon(Icons.edit_outlined, size: 20),
-            ),
-            menu: _menu(p),
-            onTap: () => _abrirFormulario(p),
-            asCard: true,
+          acao: (p) => IconButton(
+            tooltip: 'Editar paciente',
+            onPressed: () => _abrirFormulario(p),
+            icon: const Icon(Icons.edit_outlined, size: 20),
           ),
+          menu: _menu,
         ),
-        if (carregando)
-          const AppListSkeleton()
-        else if (erro != null)
-          AppErrorState(
-            title: 'Não foi possível carregar os pacientes',
-            message: erro,
-            onRetry: _recarregar,
-          )
-        else if (pacientes.isEmpty)
-          const AppEmptyState(
-            icon: Icons.manage_search,
-            title: 'Nenhum paciente encontrado',
-            message:
-                'Verifique os dados digitados ou cadastre um novo paciente.',
-          )
-        else if (pacientes.length > _limite)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.md),
-            child: TextButton(
-              onPressed: () => setState(() => _limite += _porVez),
-              child: const Text('Mostrar mais'),
-            ),
-          ),
       ],
     );
   }

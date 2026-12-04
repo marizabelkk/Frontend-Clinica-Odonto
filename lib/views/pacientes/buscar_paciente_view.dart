@@ -4,18 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/paciente_formato.dart';
 import '../../models/paciente_model.dart';
 import '../../models/usuario_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/paciente_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import '../atendimentos/iniciar_atendimento_view.dart';
 import 'cadastrar_paciente_view.dart';
 import 'prontuario/prontuario_view.dart';
+import 'widgets/lista_pacientes.dart';
 
 /// Pacientes do Aluno e do Professor, que só consulta.
 class BuscarPacienteView extends StatefulWidget {
@@ -166,19 +166,10 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView>
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: EdgeInsets.all(
-                  expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-                ),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: AppSpacing.maxContentWidth,
-                    ),
-                    child: _conteudo(
-                      context.watch<PacienteViewModel>(),
-                      podeEditar: !somenteConsulta,
-                    ),
+                child: AppPageBody(
+                  child: _conteudo(
+                    context.watch<PacienteViewModel>(),
+                    podeEditar: !somenteConsulta,
                   ),
                 ),
               ),
@@ -204,119 +195,27 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView>
     icon: const Icon(Icons.edit_outlined, size: 20),
   );
 
-  Widget _conteudo(PacienteViewModel model, {required bool podeEditar}) {
-    final pacientes = [...model.pacientes];
-    if (_porNome) {
-      pacientes.sort(
-        (a, b) => (a.nomeCompleto ?? '').compareTo(b.nomeCompleto ?? ''),
-      );
-    }
-    final erro = model.errorMessage;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppDataTable<PacienteModel>(
-          items: pacientes.take(_limite).toList(),
-          onRowTap: _openRecord,
-          search: AppSearchField(
-            controller: _searchController,
-            focusNode: _foco,
-            onChanged: _onSearchChanged,
-            suffix: _searchController.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Limpar busca',
-                    onPressed: () {
-                      _searchController.clear();
-                      _onSearchChanged('');
-                    },
-                    icon: const Icon(Icons.close, size: 20),
-                  ),
-          ),
-          filters: [
-            AppSortMenu<bool>(
-              value: _porNome,
-              options: const {false: 'Relevância', true: 'Nome A–Z'},
-              onChanged: (valor) => setState(() => _porNome = valor),
-            ),
-          ],
-          primaryAction: context.isExpanded && podeEditar
-              ? FilledButton.icon(
-                  onPressed: _createPatient,
-                  icon: const Icon(Icons.add, size: 20),
-                  label: const Text('Cadastrar paciente'),
-                )
-              : null,
-          columns: [
-            AppDataColumn(
-              label: 'Nome',
-              flex: 4,
-              cell: (_, p) => AppNameCell(p.nomeCompleto ?? 'Paciente'),
-            ),
-            AppDataColumn(
-              label: 'CPF',
-              flex: 3,
-              cell: (_, p) => Text(mascararCpf(p.cpf)),
-            ),
-            AppDataColumn(
-              label: 'Nascimento',
-              flex: 3,
-              cell: (_, p) => Text(formatarNascimento(p.dataNascimento)),
-            ),
-            AppDataColumn(
-              label: 'Prontuário',
-              flex: 3,
-              cell: (_, p) => Text(formatarProntuario(p.prontuarioId)),
-            ),
-            AppDataColumn(
-              label: 'Telefone',
-              flex: 3,
-              cell: (_, p) =>
-                  Text((p.celular ?? '').isEmpty ? '—' : p.celular!),
-            ),
-            if (podeEditar)
-              AppDataColumn(
+  Widget _conteudo(PacienteViewModel model, {required bool podeEditar}) =>
+      ListaPacientes(
+        model: model,
+        busca: _searchController,
+        foco: _foco,
+        onBuscar: _onSearchChanged,
+        porNome: _porNome,
+        onOrdenar: (valor) => setState(() => _porNome = valor),
+        limite: _limite,
+        onMostrarMais: () => setState(() => _limite += _porVez),
+        onAbrir: _openRecord,
+        onRecarregar: _recarregar,
+        onCadastrar: podeEditar ? _createPatient : null,
+        colunaAcoes: podeEditar
+            ? AppDataColumn(
                 label: 'Ação',
                 flex: 2,
                 alignEnd: true,
                 cell: (_, p) => _editar(p),
-              ),
-          ],
-          listItemBuilder: (_, p) => AppListItem(
-            title: p.nomeCompleto ?? 'Paciente',
-            line1: 'CPF ${mascararCpf(p.cpf)}',
-            line2:
-                'Nasc. ${formatarNascimento(p.dataNascimento)} · Prontuário ${formatarProntuario(p.prontuarioId)}',
-            action: podeEditar ? _editar(p) : null,
-            onTap: () => _openRecord(p),
-            asCard: true,
-          ),
-        ),
-        if (model.isLoading && pacientes.isEmpty)
-          const AppListSkeleton()
-        else if (erro != null)
-          AppErrorState(
-            title: 'Não foi possível carregar os pacientes',
-            message: erro,
-            onRetry: _recarregar,
-          )
-        else if (pacientes.isEmpty)
-          AppEmptyState(
-            icon: Icons.manage_search,
-            title: 'Nenhum paciente encontrado',
-            message: podeEditar
-                ? 'Verifique os dados digitados ou cadastre um novo paciente.'
-                : 'Verifique os dados digitados.',
-          )
-        else if (pacientes.length > _limite)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.md),
-            child: TextButton(
-              onPressed: () => setState(() => _limite += _porVez),
-              child: const Text('Mostrar mais'),
-            ),
-          ),
-      ],
-    );
-  }
+              )
+            : null,
+        acao: podeEditar ? _editar : null,
+      );
 }

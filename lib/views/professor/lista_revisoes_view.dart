@@ -125,35 +125,30 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
           context.isExpanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
         ),
         children: [
-          Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSpacing.maxContentWidth,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!carregando && erro != null) ...[
-                    AppErrorState(title: erro, onRetry: recarregar),
-                    const SizedBox(height: AppSpacing.lg),
-                  ],
-                  if (carregando)
-                    const AppListSkeleton()
-                  else if (fichas.isNotEmpty)
-                    _tabela(fichas, _filtros(todas, tipo))
-                  else if (erro == null)
-                    AppEmptyState(icon: Icons.task_alt, title: _vazio),
-                  if (fichas.length > _limite)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.md),
-                      child: TextButton(
-                        onPressed: () => setState(() => _limite += _porVez),
-                        child: const Text('Mostrar mais'),
-                      ),
-                    ),
+          AppPageBody(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!carregando && erro != null) ...[
+                  AppErrorState(title: erro, onRetry: recarregar),
+                  const SizedBox(height: AppSpacing.lg),
                 ],
-              ),
+                if (carregando)
+                  const AppListSkeleton()
+                else if (fichas.isNotEmpty)
+                  _tabela(fichas, _filtros(todas, tipo))
+                else if (erro == null)
+                  AppEmptyState(icon: Icons.task_alt, title: _vazio),
+                if (fichas.length > _limite)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.md),
+                    child: TextButton(
+                      onPressed: () => setState(() => _limite += _porVez),
+                      child: const Text('Mostrar mais'),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],

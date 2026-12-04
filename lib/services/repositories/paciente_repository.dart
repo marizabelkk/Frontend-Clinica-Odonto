@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../core/network/api_client.dart';
+import '../../core/network/api_errors.dart';
 import '../../models/paciente_model.dart';
 import '../../models/prontuario_model.dart';
 
@@ -112,10 +113,7 @@ class PacienteRepository {
       if (statusCode != null && statusCode >= 500) {
         return 'O serviço está indisponível no momento. Tente novamente mais tarde.';
       }
-      if (error.type == DioExceptionType.connectionError ||
-          error.type == DioExceptionType.connectionTimeout ||
-          error.type == DioExceptionType.receiveTimeout ||
-          error.type == DioExceptionType.sendTimeout) {
+      if (semConexao(error)) {
         return 'Não foi possível conectar à API. Verifique o endereço e tente novamente.';
       }
     }

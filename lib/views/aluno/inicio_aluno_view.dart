@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/api_date.dart';
+import '../../core/utils/atendimento_formato.dart';
 import '../../models/atendimento_model.dart';
 import '../../models/ficha_semiologia_model.dart';
 import '../../models/usuario_model.dart';
@@ -10,9 +10,9 @@ import '../../ui/components/components.dart';
 import '../../ui/shell/app_destinations.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/atendimento_view_model.dart';
 import '../../view_models/semiologia_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import '../atendimentos/semiologia/formulario_semiologia_view.dart';
 import '../pacientes/cadastrar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
@@ -200,22 +200,11 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
                 profileLine: linhaPerfil,
                 overlap: busca(floating: true),
               ),
-            Padding(
-              padding: EdgeInsets.all(
-                expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSpacing.maxContentWidth,
-                  ),
-                  child: _conteudo(
-                    context.watch<AtendimentoViewModel>(),
-                    linhaPerfil,
-                    busca,
-                  ),
-                ),
+            AppPageBody(
+              child: _conteudo(
+                context.watch<AtendimentoViewModel>(),
+                linhaPerfil,
+                busca,
               ),
             ),
           ],
@@ -356,16 +345,6 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
   static String _nome(MeuAtendimentoModel item) =>
       item.paciente?.nomeCompleto ?? 'Atendimento #${item.atendimento.id}';
 
-  static String _tipo(MeuAtendimentoModel item) =>
-      item.atendimento.especialidadeNome ?? 'Atendimento';
-
-  static String _data(MeuAtendimentoModel item) {
-    final data = item.atendimento.iniciadoEm;
-    return data == null
-        ? 'Data não informada'
-        : formatarDataHora(data.toLocal());
-  }
-
   Widget? _editar(MeuAtendimentoModel item) =>
       item.status == StatusFicha.rascunho ||
           item.status == StatusFicha.correcaoSolicitada
@@ -391,12 +370,12 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
           AppDataColumn(
             label: 'Tipo de ficha',
             flex: 3,
-            cell: (_, item) => Text(_tipo(item)),
+            cell: (_, item) => Text(tipoAtendimento(item)),
           ),
           AppDataColumn(
             label: 'Data',
             flex: 3,
-            cell: (_, item) => Text(_data(item)),
+            cell: (_, item) => Text(dataAtendimento(item)),
           ),
           AppDataColumn(
             label: 'Status',
@@ -412,8 +391,8 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
         ],
         listItemBuilder: (_, item) => AppListItem(
           title: _nome(item),
-          line1: _tipo(item),
-          line2: _data(item),
+          line1: tipoAtendimento(item),
+          line2: dataAtendimento(item),
           status: status,
           action: _editar(item),
           onTap: () => _openPatientRecord(item),

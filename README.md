@@ -60,7 +60,7 @@ lib/
 ├── services/repositories/   # chamadas HTTP, uma classe por área
 ├── view_models/             # estado das telas (Provider / ChangeNotifier)
 ├── views/                   # telas por perfil: autenticacao, aluno, professor, recepcao, administracao, pacientes, atendimentos, odontograma
-├── widgets/                 # componentes compartilhados entre perfis
+├── ui/                      # components: peças genéricas; shell: menu, cabeçalhos e logo
 └── main.dart                # injeção de dependências; abre a ativação de conta se a URL tiver ?convite=
 test/                        # testes automatizados
 docs/                        # referências do projeto (PDFs) e protótipos das telas

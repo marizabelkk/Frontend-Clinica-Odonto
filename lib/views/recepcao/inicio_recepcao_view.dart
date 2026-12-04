@@ -9,9 +9,9 @@ import '../../ui/components/components.dart';
 import '../../ui/shell/app_destinations.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/paciente_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import '../pacientes/cadastrar_paciente_view.dart';
 
 class InicioRecepcaoView extends StatefulWidget {
@@ -81,15 +81,8 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
           themeButton: const BotaoAlternarTema(),
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.pageExpanded),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSpacing.maxContentWidth,
-              ),
-              child: _desktop(context.watch<PacienteViewModel>()),
-            ),
+          child: AppPageBody(
+            child: _desktop(context.watch<PacienteViewModel>()),
           ),
         ),
       );

@@ -5,8 +5,8 @@ import '../../models/ficha_semiologia_model.dart';
 import '../../models/paciente_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
-import '../../widgets/botao_alternar_tema.dart';
-import 'semiologia/widgets/cartao_paciente_ficha.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
+import 'widgets/cartao_paciente_ficha.dart';
 
 class RevisaoFichaSecao {
   const RevisaoFichaSecao({
@@ -93,28 +93,19 @@ class _RevisaoFichaAlunoViewState extends State<RevisaoFichaAlunoView> {
             children: [
               Expanded(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.all(
-                    expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-                  ),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AppSpacing.maxContentWidth,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: AppSpacing.lg,
-                        children: [
-                          CartaoPacienteFicha(
-                            paciente: widget.paciente,
-                            atendimentoId: widget.atendimentoId,
-                            ficha: widget.ficha,
-                          ),
-                          for (final (i, secao) in widget.sections.indexed)
-                            _Secao(numero: i + 1, secao: secao),
-                        ],
-                      ),
+                  child: AppPageBody(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpacing.lg,
+                      children: [
+                        CartaoPacienteFicha(
+                          paciente: widget.paciente,
+                          atendimentoId: widget.atendimentoId,
+                          ficha: widget.ficha,
+                        ),
+                        for (final (i, secao) in widget.sections.indexed)
+                          _Secao(numero: i + 1, secao: secao),
+                      ],
                     ),
                   ),
                 ),

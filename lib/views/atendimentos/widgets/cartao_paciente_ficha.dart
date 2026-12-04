@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_theme.dart';
-import '../../../../core/utils/paciente_formato.dart';
-import '../../../../models/ficha_semiologia_model.dart';
-import '../../../../models/paciente_model.dart';
-import '../../../../ui/components/components.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/paciente_formato.dart';
+import '../../../core/utils/status_ficha.dart';
+import '../../../models/ficha_semiologia_model.dart';
+import '../../../models/paciente_model.dart';
+import '../../../ui/components/components.dart';
 
 /// Paciente e status da ficha, no formulário e no resumo antes de enviar.
 class CartaoPacienteFicha extends StatelessWidget {
@@ -29,12 +30,7 @@ class CartaoPacienteFicha extends StatelessWidget {
         formatarNascimentoComIdade(paciente.dataNascimento),
       if (paciente.sexo != null) paciente.sexo!,
     ].join(' · ');
-    final status = AppStatusChip(switch (ficha.status) {
-      StatusFicha.rascunho => FichaStatus.rascunho,
-      StatusFicha.aguardandoAprovacao => FichaStatus.aguardando,
-      StatusFicha.correcaoSolicitada => FichaStatus.correcao,
-      StatusFicha.aprovada => FichaStatus.aprovada,
-    });
+    final status = AppStatusChip(ficha.status.visual);
     return AppCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

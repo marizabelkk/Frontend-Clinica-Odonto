@@ -59,13 +59,7 @@ class _LinhaAtendimento extends StatelessWidget {
           : item.especialidade ?? 'Atendimento',
       line1: aluno == null ? null : 'Aluno: $aluno',
       line2: avaliacao ? 'Realizada em $data' : data,
-      status: switch (status) {
-        null => null,
-        StatusFicha.rascunho => FichaStatus.rascunho,
-        StatusFicha.aguardandoAprovacao => FichaStatus.aguardando,
-        StatusFicha.correcaoSolicitada => FichaStatus.correcao,
-        StatusFicha.aprovada => FichaStatus.aprovada,
-      },
+      status: status?.visual,
       action: podeGerenciar && temFicha && editavel
           ? IconButton(
               tooltip: 'Editar ficha',

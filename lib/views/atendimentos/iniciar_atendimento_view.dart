@@ -6,8 +6,8 @@ import '../../core/utils/paciente_formato.dart';
 import '../../models/paciente_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/atendimento_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 import 'semiologia/formulario_semiologia_view.dart';
 

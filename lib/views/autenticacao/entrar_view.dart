@@ -11,6 +11,7 @@ import '../../view_models/autenticacao_view_model.dart';
 import 'direcionador_perfil_view.dart';
 import 'recuperar_senha_view.dart';
 import 'widgets/login_marca.dart';
+import 'widgets/login_medidas.dart';
 
 const _rememberedEmailKey = 'remembered_email';
 

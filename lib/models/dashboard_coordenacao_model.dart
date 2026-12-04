@@ -34,7 +34,6 @@ class DesempenhoAlunoModel {
     required this.nome,
     required this.atendimentosTotal,
     required this.atendimentosEmAndamento,
-    required this.atendimentosFinalizados,
     required this.fichas,
     this.matricula,
     this.ultimoAtendimentoEm,
@@ -45,7 +44,6 @@ class DesempenhoAlunoModel {
   final String? matricula;
   final int atendimentosTotal;
   final int atendimentosEmAndamento;
-  final int atendimentosFinalizados;
   final FichasPorStatusModel fichas;
   final DateTime? ultimoAtendimentoEm;
 
@@ -58,7 +56,6 @@ class DesempenhoAlunoModel {
         matricula: json['matricula'] as String?,
         atendimentosTotal: json['atendimentos_total'] as int? ?? 0,
         atendimentosEmAndamento: json['atendimentos_em_andamento'] as int? ?? 0,
-        atendimentosFinalizados: json['atendimentos_finalizados'] as int? ?? 0,
         fichas: FichasPorStatusModel.fromJson(
           Map<String, dynamic>.from(json['fichas'] as Map? ?? const {}),
         ),

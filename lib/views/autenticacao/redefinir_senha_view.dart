@@ -8,6 +8,8 @@ import '../../core/constants/institutional_email.dart';
 import '../../core/theme/app_theme.dart';
 import '../../ui/components/app_notice.dart';
 import '../../ui/components/app_text_field.dart';
+import '../../ui/components/botao_enviar.dart';
+import '../../ui/components/botao_mostrar_senha.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import 'widgets/estrutura_autenticacao.dart';
 

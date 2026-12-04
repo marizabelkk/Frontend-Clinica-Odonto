@@ -7,8 +7,8 @@ import '../../models/dashboard_coordenacao_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/dashboard_coordenacao_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import 'widgets/fichas_por_status.dart';
 
 part 'widgets/dashboard_coordenacao_widgets.dart';
@@ -86,18 +86,7 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
         onRefresh: _carregar,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.all(
-            expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-          ),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSpacing.maxContentWidth,
-              ),
-              child: _conteudo(),
-            ),
-          ),
+          child: AppPageBody(child: _conteudo()),
         ),
       ),
     );

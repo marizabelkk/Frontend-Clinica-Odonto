@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_confirm.dart';
 import 'app_danger_button.dart';
 
 enum _LogoutStyle { menu, rail, profile }
@@ -22,26 +23,13 @@ class AppLogoutButton extends StatelessWidget {
   final _LogoutStyle _style;
 
   Future<void> _confirm(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sair da conta?'),
-        content: const Text(
-          'Você precisará entrar novamente para acessar o sistema.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          AppDangerButton.filled(
-            label: 'Sair',
-            onPressed: () => Navigator.pop(context, true),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: 'Sair da conta?',
+      message: 'Você precisará entrar novamente para acessar o sistema.',
+      confirmLabel: 'Sair',
     );
-    if (confirmed == true) onLogout();
+    if (confirmed) onLogout();
   }
 
   @override

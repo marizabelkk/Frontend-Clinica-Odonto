@@ -6,8 +6,8 @@ import '../../core/utils/api_date.dart';
 import '../../models/odontograma_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/odontograma_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import 'widgets/grafico_odontograma.dart';
 import 'widgets/mapa_dentes.dart';
 
@@ -76,26 +76,14 @@ class _OdontogramaViewState extends State<OdontogramaView> {
 
   Future<void> _excluir(OdontogramaRegistroModel registro) async {
     final model = context.read<OdontogramaViewModel>();
-    final confirmou = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Excluir condição?'),
-        content: Text(
+    final confirmou = await showAppConfirm(
+      context,
+      title: 'Excluir condição?',
+      message:
           '${model.condicaoNome(registro.condicaoId)} · face ${registro.face.label.toLowerCase()} do dente ${registro.numeroDente}.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          AppDangerButton.filled(
-            label: 'Excluir',
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-          ),
-        ],
-      ),
+      confirmLabel: 'Excluir',
     );
-    if (confirmou != true || !mounted) return;
+    if (!confirmou || !mounted) return;
     final erro = await model.remove(registro);
     if (!mounted) return;
     showAppSnackBar(context, erro ?? 'Condição excluída.');
@@ -122,18 +110,9 @@ class _OdontogramaViewState extends State<OdontogramaView> {
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: EdgeInsets.all(
-            expanded ? AppSpacing.pageExpanded : AppSpacing.pageCompact,
-          ),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSpacing.maxContentWidth,
-              ),
-              child: Consumer<OdontogramaViewModel>(
-                builder: (context, model, _) => _conteudo(model),
-              ),
+          child: AppPageBody(
+            child: Consumer<OdontogramaViewModel>(
+              builder: (context, model, _) => _conteudo(model),
             ),
           ),
         ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/perfil_nome.dart';
 import '../../models/usuario_model.dart';
 import '../../ui/shell/app_destinations.dart';
 import '../../ui/shell/app_shell.dart';

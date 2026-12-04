@@ -5,8 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
+import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/professor_view_model.dart';
-import '../../widgets/botao_alternar_tema.dart';
 import 'lista_revisoes_view.dart';
 
 /// Fichas enviadas para o professor. Rascunhos são só do aluno.

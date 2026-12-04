@@ -5,13 +5,17 @@ DateTime? parseApiDate(Object? value) {
   final hasTime = value.contains('T');
   final hasZone =
       value.endsWith('Z') || RegExp(r'[+-]\d\d:?\d\d$').hasMatch(value);
-  return DateTime.tryParse(hasZone || !hasTime ? value : '${value}Z')
-      ?.toLocal();
+  return DateTime.tryParse(
+    hasZone || !hasTime ? value : '${value}Z',
+  )?.toLocal();
 }
 
+String _dois(int n) => n.toString().padLeft(2, '0');
+
+/// Ex.: `30/11/2026`.
+String formatarData(DateTime data) =>
+    '${_dois(data.day)}/${_dois(data.month)}/${data.year}';
+
 /// Ex.: `30/11/2026 · 20:10`.
-String formatarDataHora(DateTime data) {
-  String dois(int n) => n.toString().padLeft(2, '0');
-  return '${dois(data.day)}/${dois(data.month)}/${data.year} · '
-      '${dois(data.hour)}:${dois(data.minute)}';
-}
+String formatarDataHora(DateTime data) =>
+    '${formatarData(data)} · ${_dois(data.hour)}:${_dois(data.minute)}';

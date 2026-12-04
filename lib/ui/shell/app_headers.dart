@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../components/app_search_field.dart';
 import 'app_logo.dart';
+import 'botao_voltar.dart';
 
 /// Header das telas iniciais no mobile.
 class HeroHeader extends StatelessWidget {
@@ -101,7 +102,7 @@ class PageHeader extends StatelessWidget implements PreferredSizeWidget {
     final canPop = ModalRoute.canPopOf(context) ?? false;
     return AppBar(
       automaticallyImplyLeading: false,
-      leading: canPop ? const _BackArrow(color: Colors.white) : null,
+      leading: canPop ? const BotaoVoltar(color: Colors.white) : null,
       titleSpacing: canPop ? 0 : AppSpacing.lg,
       // Com texto ampliado, o título encolhe em vez de ser cortado.
       title: FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
@@ -163,7 +164,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       child: Row(
         children: [
-          if (canPop) const _BackArrow(),
+          if (canPop) const BotaoVoltar(),
           Expanded(
             child: Text.rich(
               TextSpan(
@@ -190,18 +191,4 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
-}
-
-class _BackArrow extends StatelessWidget {
-  const _BackArrow({this.color});
-
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: 'Voltar',
-    color: color,
-    onPressed: () => Navigator.maybePop(context),
-    icon: const Icon(Icons.arrow_back),
-  );
 }
