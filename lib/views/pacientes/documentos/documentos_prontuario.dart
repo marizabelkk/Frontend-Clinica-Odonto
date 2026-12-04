@@ -48,6 +48,32 @@ bool? _fichaEditavelDe(
   return false;
 }
 
+/// Os atendimentos a que [usuario] pode ligar um anexo. O aluno só liga às
+/// próprias fichas ainda editáveis (a API responde 409 nas outras); os outros
+/// perfis, a qualquer uma.
+List<Map<String, dynamic>> _atendimentosParaAnexar(
+  UsuarioModel? usuario,
+  List<Map<String, dynamic>> atendimentos,
+) {
+  if (usuario?.perfil != PerfilUsuario.aluno) return atendimentos;
+  return [
+    for (final item in atendimentos)
+      if (_fichaEditavel.contains(item['status']) &&
+          _responsavelAtual(item) == usuario!.id)
+        item,
+  ];
+}
+
+/// Quem está com a ficha agora: quem recebeu a correção (seção 4.3 do guia),
+/// se vier, ou o autor do atendimento.
+int? _responsavelAtual(Map<String, dynamic> atendimento) =>
+    switch (atendimento) {
+      {'responsavel_correcao_id': final int id} => id,
+      {'responsavel_correcao': {'id': final int id}} => id,
+      {'aluno_id': final int id} => id,
+      _ => null,
+    };
+
 TextStyle _secundario(BuildContext context) => Theme.of(
   context,
 ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary);

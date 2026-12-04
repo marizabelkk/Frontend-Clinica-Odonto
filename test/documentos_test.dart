@@ -549,6 +549,103 @@ void main() {
       expect(find.text('Documento anexado ao prontuário.'), findsOneWidget);
     });
 
+    group('aba: a que atendimento o anexo pode ser ligado', () {
+      Map<String, Object?> prontuario(List<Map<String, Object?>> lista) => {
+        'id': 111,
+        'paciente_id': 11,
+        'criado_em': '2026-11-30T23:10:00',
+        'paciente': _paciente,
+        'condicoes_medicas': <Object>[],
+        'alergias': <Object>[],
+        'medicamentos': <Object>[],
+        'atendimentos': lista,
+      };
+      final variados = [
+        _atendimento(6, 'Semiologia', 'RASCUNHO'),
+        _atendimento(4, 'Semiologia', 'APROVADA'),
+        // de outro aluno
+        {..._atendimento(12, 'Semiologia', 'RASCUNHO'), 'aluno_id': 9},
+        // de outro aluno, mas a correção foi transferida para a Joana
+        {
+          ..._atendimento(13, 'Semiologia', 'CORRECAO_SOLICITADA'),
+          'aluno_id': 9,
+          'responsavel_correcao_id': 4,
+        },
+        // a Joana é a autora, mas a correção está com outro aluno
+        {
+          ..._atendimento(14, 'Semiologia', 'CORRECAO_SOLICITADA'),
+          'responsavel_correcao': {'id': 9, 'nome': 'Caio'},
+        },
+      ];
+
+      Future<void> abrirLista(WidgetTester tester, _Api api) async {
+        api.respostas['GET pacientes/11/prontuario'] = (
+          200,
+          prontuario(variados),
+        );
+        await abrir(tester, api, _Arquivos());
+        await aba(tester, 'Documentos');
+        await tocar(tester, find.byKey(const Key('documento-anexar')));
+      }
+
+      Finder opcao(int id) => find.descendant(
+        of: find.byWidgetPredicate((w) => w is DropdownMenuItem<int?>),
+        matching: find.textContaining('Atendimento $id ·'),
+      );
+
+      testWidgets('o aluno vê só as próprias fichas editáveis', (tester) async {
+        await abrirLista(tester, _Api());
+        expect(
+          find.text('Só aparecem as suas fichas em rascunho ou em correção.'),
+          findsOneWidget,
+        );
+        await tocar(tester, find.byKey(const Key('documento-atendimento')));
+        expect(opcao(6), findsWidgets);
+        expect(opcao(13), findsWidgets);
+        expect(opcao(4), findsNothing);
+        expect(opcao(12), findsNothing);
+        expect(opcao(14), findsNothing);
+      });
+
+      testWidgets('a Responsável Técnica vê todos os que enxerga', (
+        tester,
+      ) async {
+        await abrirLista(tester, _Api('RESPONSAVEL_TECNICA'));
+        expect(find.textContaining('Só aparecem as suas fichas'), findsNothing);
+        await tocar(tester, find.byKey(const Key('documento-atendimento')));
+        // de qualquer aluno e já aprovados; rascunhos ela não vê no prontuário
+        for (final id in [4, 13, 14]) {
+          expect(opcao(id), findsWidgets, reason: 'Atendimento $id');
+        }
+        expect(opcao(6), findsNothing);
+        expect(opcao(12), findsNothing);
+      });
+
+      testWidgets('sem ficha editável, o aluno anexa só no prontuário', (
+        tester,
+      ) async {
+        final api = _Api()
+          ..respostas['GET pacientes/11/prontuario'] = (
+            200,
+            prontuario([_atendimento(4, 'Semiologia', 'APROVADA')]),
+          );
+        await abrir(tester, api, _Arquivos());
+        await aba(tester, 'Documentos');
+        await tocar(tester, find.byKey(const Key('documento-anexar')));
+        expect(find.byKey(const Key('documento-atendimento')), findsNothing);
+        expect(
+          find.textContaining('Fica só no prontuário. Para ligar'),
+          findsOneWidget,
+        );
+        await tocar(tester, find.byKey(const Key('documento-escolher')));
+        await tocar(tester, find.text('Enviar'));
+        final campos = Map.fromEntries(
+          (api.corpos[_enviar]! as FormData).fields,
+        );
+        expect(campos.containsKey('atendimento_id'), isFalse);
+      });
+    });
+
     testWidgets('remove o próprio só enquanto a ficha não foi enviada', (
       tester,
     ) async {

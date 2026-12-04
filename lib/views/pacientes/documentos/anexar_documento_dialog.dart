@@ -5,11 +5,15 @@ class _AnexarDocumentoDialog extends StatefulWidget {
   const _AnexarDocumentoDialog({
     required this.arquivos,
     required this.atendimentos,
+    this.soFichasEditaveis = false,
     this.atendimentoFixo,
   });
 
   final ArquivosDispositivo arquivos;
   final List<Map<String, dynamic>> atendimentos;
+
+  /// A lista ficou só com as fichas do aluno que ainda aceitam mudanças.
+  final bool soFichasEditaveis;
 
   /// Aberta dentro da ficha: o anexo é deste atendimento.
   final int? atendimentoFixo;
@@ -236,8 +240,13 @@ class _AnexarDocumentoDialogState extends State<_AnexarDocumentoDialog> {
                     key: const Key('documento-atendimento'),
                     initialValue: _atendimentoId,
                     isExpanded: true,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Atendimento (opcional)',
+                      helperText: widget.soFichasEditaveis
+                          ? 'Só aparecem as suas fichas em rascunho ou em '
+                                'correção.'
+                          : null,
+                      helperMaxLines: 2,
                     ),
                     items: [
                       const DropdownMenuItem<int?>(
@@ -256,6 +265,13 @@ class _AnexarDocumentoDialogState extends State<_AnexarDocumentoDialog> {
                     onChanged: enviando
                         ? null
                         : (id) => setState(() => _atendimentoId = id),
+                  )
+                else if (!_termo && widget.soFichasEditaveis)
+                  Text(
+                    'Fica só no prontuário. Para ligar a um atendimento, '
+                    'anexe pela ficha enquanto ela está em rascunho ou em '
+                    'correção.',
+                    style: secundario,
                   ),
                 AppTextField(
                   label: 'Observação (opcional)',

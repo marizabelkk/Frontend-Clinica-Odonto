@@ -24,6 +24,8 @@ class _AcoesDocumento {
 
   Future<void> anexar() async {
     final model = _model;
+    final usuario = context.read<AutenticacaoViewModel>().usuario;
+    final permitidos = _atendimentosParaAnexar(usuario, atendimentos);
     final enviou = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -31,7 +33,8 @@ class _AcoesDocumento {
         value: model,
         child: _AnexarDocumentoDialog(
           arquivos: _arquivos,
-          atendimentos: atendimentos,
+          atendimentos: permitidos,
+          soFichasEditaveis: permitidos.length != atendimentos.length,
           atendimentoFixo: atendimentoFixo,
         ),
       ),
