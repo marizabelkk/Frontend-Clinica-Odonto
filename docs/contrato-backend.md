@@ -28,7 +28,7 @@ O documento é atualizado a cada etapa do front-end. Os endpoints seguem o padr�
 | `status` da ficha | `RASCUNHO`, `AGUARDANDO_APROVACAO`, `CORRECAO_SOLICITADA`, `APROVADA` |
 | `perfil` do usuário | `ALUNO`, `PROFESSOR`, `RECEPCAO`, `ADMIN` |
 
-Os valores previstos para as próximas etapas são `ANULADA` (status) e `RESPONSAVEL_TECNICA` (perfil). As seções de cada um vão detalhar o contrato.
+O valor previsto para a próxima etapa é `ANULADA` (status). O perfil `RESPONSAVEL_TECNICA` já é reconhecido pelo app: veja a seção 7.
 
 ## 2. Cadastro de paciente e comentário ao aprovar
 
@@ -332,3 +332,75 @@ Nada além das seções 5.1 e 5.3. Quando `ate` e o bloco `estatisticas` chegare
 - O PDF usa a fonte padrão (Helvetica), que cobre o português. Caracteres fora do Latin-1, como emoji ou letras de outros alfabetos num nome, saem como `?`.
 - As tabelas listam só as contas ativas, como a tela.
 - **Opcional, no futuro:** um relatório gerado no servidor (por exemplo, `GET /dashboard/coordenacao/relatorio.pdf?desde=&ate=`) só valeria a pena se precisar incluir contas inativas ou ser enviado por e-mail. Hoje não é necessário.
+
+## 7. Perfil Responsável Técnica
+
+**Situação no front-end:** pronto. O app reconhece `perfil = "RESPONSAVEL_TECNICA"` e também aceita `RESPONSAVEL_TECNICO`. O nome mostrado é "Responsável Técnica".
+
+### 7.1 O que o perfil faz no app
+
+| Área | O que a Responsável Técnica vê e faz |
+|---|---|
+| Início | O mesmo do professor (fichas aguardando, em correção e aprovadas), mais o cartão "Gestão da clínica" com atalhos |
+| Revisões | Igual ao professor: aprova, pede correção e reabre fichas |
+| Pacientes | Busca, abre o prontuário, **cadastra, edita e exclui** pacientes |
+| Equipe (tela nova) | Lista os **alunos ativos** e as **contas da Recepção**, e cria contas da Recepção |
+| Perfil | Igual aos outros perfis |
+
+**Mudança na Recepção:** a opção de excluir paciente saiu do app. A Recepção continua cadastrando e editando.
+
+### 7.2 Pedido ao back-end
+
+**1. Banco.** Incluir o valor no ENUM de `usuarios.perfil`, como já foi feito com `RECEPCAO` em `bootstrap.py`:
+
+```sql
+ALTER TABLE usuarios MODIFY COLUMN perfil
+  ENUM('ALUNO','PROFESSOR','ADMIN','RECEPCAO','RESPONSAVEL_TECNICA') NOT NULL;
+```
+
+E `PerfilUsuario.RESPONSAVEL_TECNICA` em `app/models/enums.py`.
+
+**2. Grupos de permissão** (`app/security/permissions.py`):
+
+```python
+RT = (P.RESPONSAVEL_TECNICA,)
+REVIEWERS = (P.PROFESSOR, P.RESPONSAVEL_TECNICA)
+CLINICAL = (P.ALUNO, P.PROFESSOR, P.ADMIN, P.RESPONSAVEL_TECNICA)
+PATIENT_REGISTRY = (P.ALUNO, P.ADMIN, P.RECEPCAO, P.RESPONSAVEL_TECNICA)
+PATIENT_DELETE = (P.ADMIN, P.RESPONSAVEL_TECNICA)   # a RECEPCAO sai
+```
+
+**3. Rotas do professor.** Nas rotas que hoje usam `permissions.PROFESSOR` (decidir a ficha, listar fichas para revisão, reabrir), trocar por `REVIEWERS`. Nos serviços, toda regra escrita como `user.perfil == PerfilUsuario.PROFESSOR` precisa valer também para a RT. Exemplos em `access.py`: o professor não vê rascunhos (`ficha_visible`, `visible_atendimentos`), e a RT também não deve ver. Vale o mesmo para `fichas.py`, `atendimentos.py` e `odontograma.py`. Sugestão: um helper `is_reviewer(user)`.
+
+**4. Histórico e decisões.** Quando a RT decide ou reabre, `professor_perfil`, `reaberta_perfil` e `usuario_perfil` devem vir como `RESPONSAVEL_TECNICA`. O app mostra "Nome (Responsável Técnica)".
+
+**5. Alunos ativos.** O endpoint `GET /alunos?ativo=true` (proposto na seção 4.3) fica aberto a `REVIEWERS` e `ADMIN`:
+
+```json
+[{"id": 2, "nome": "Bruno Lima", "matricula": "20262", "email": "bruno@uninassau.edu.br"}]
+```
+
+`email` é opcional. A lista só traz contas ativas de perfil `ALUNO`.
+
+**6. Contas da Recepção.**
+- `GET /usuarios?perfil=RECEPCAO`: liberar à RT, **só com esse filtro**. Com outro perfil ou sem filtro, responder `403`.
+- `POST /usuarios` com `"perfil": "RECEPCAO"`: liberar à RT. Qualquer outro perfil no corpo responde `403` com mensagem. A conta nasce ativa, com a senha informada (mínimo de 8 caracteres, como hoje).
+- Editar, inativar e redefinir a senha continuam só com a Coordenação.
+
+**7. Exclusão de paciente.** A regra atual continua: com atendimentos, `409` e a mensagem atual. Só muda quem pode excluir.
+
+**8. Painel da Coordenação.** A RT aprova fichas. Sugestão: incluí-la na lista `professores` de `GET /dashboard/coordenacao`, com `"perfil": "RESPONSAVEL_TECNICA"` no item. O app já mostra o nome e os números. Se não vier, as aprovações dela simplesmente não aparecem no painel.
+
+**9. Cadastro da RT.** Quem cria a conta é a Coordenação, pelo mesmo formulário de usuários, com senha. O perfil não entra em `PERFIS_CONVIDAVEIS`, como já acontece com Recepção e Coordenação.
+
+### 7.3 Enquanto não existir
+
+| Situação no servidor | O que o app faz |
+|---|---|
+| Banco ainda sem o valor no ENUM | Não há como criar a conta; nada muda para os outros perfis |
+| Rotas de professor ainda sem a RT (`403`) | A mensagem de permissão da API aparece na ação |
+| `GET /alunos` responde `404`, `405` ou `403` | Tenta `GET /usuarios?perfil=ALUNO&ativo=true` e confere perfil e situação de cada conta |
+| `GET /usuarios` também recusado | O cartão mostra "Ainda não disponível" |
+| `GET /usuarios?perfil=RECEPCAO` recusado | O cartão mostra "Ainda não disponível" e esconde "Criar conta" |
+| `POST /usuarios` responde `403` | "O servidor ainda não permite que a Responsável Técnica crie contas." |
+| `DELETE /pacientes/{id}` responde `403` | A mensagem de permissão aparece, e a lista não muda |
