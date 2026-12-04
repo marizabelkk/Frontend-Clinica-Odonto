@@ -22,6 +22,7 @@ class SecoesSemiologia extends StatelessWidget {
     required this.onMudarClinico,
     required this.prontuarioId,
     required this.onAbrirOdontograma,
+    required this.documentos,
     required this.onEncaminhar,
     required this.onEspecialidade,
     super.key,
@@ -40,6 +41,9 @@ class SecoesSemiologia extends StatelessWidget {
   final int? pacienteId, prontuarioId;
   final VoidCallback onMudarClinico;
   final ValueChanged<int> onAbrirOdontograma;
+
+  /// Seção "Documentos e exames", montada por quem conhece o atendimento.
+  final Widget documentos;
   final ValueChanged<bool> onEncaminhar;
   final ValueChanged<int?> onEspecialidade;
 
@@ -166,6 +170,7 @@ class SecoesSemiologia extends StatelessWidget {
             ),
           ),
       ],
+      [documentos],
       [
         CampoTexto(campos.diagnostico, 'Diagnóstico', editavel: editavel),
         CampoTexto(campos.plano, 'Plano de tratamento', editavel: editavel),

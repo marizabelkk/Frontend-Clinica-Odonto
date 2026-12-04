@@ -36,6 +36,32 @@ class _OdontogramaAba extends StatelessWidget {
   }
 }
 
+/// Exames e documentos anexados no atendimento da ficha, só para leitura.
+class _DocumentosAba extends StatelessWidget {
+  const _DocumentosAba({required this.info});
+
+  final _Info info;
+
+  @override
+  Widget build(BuildContext context) {
+    final prontuarioId = info.paciente['prontuario_id'];
+    final atendimentoId = info.data['atendimento_id'];
+    return AppCard(
+      title: 'Documentos e exames',
+      child: prontuarioId is int && atendimentoId is int
+          ? DocumentosDaFicha(
+              prontuarioId: prontuarioId,
+              atendimentoId: atendimentoId,
+              editavel: false,
+              modeloProprio: true,
+            )
+          : const _TextoApoio(
+              'Esta ficha não informa o prontuário do paciente.',
+            ),
+    );
+  }
+}
+
 /// Mudanças de status da ficha, com as observações de cada decisão.
 class _HistoricoCard extends StatelessWidget {
   const _HistoricoCard({required this.details, this.alunoInativoId});

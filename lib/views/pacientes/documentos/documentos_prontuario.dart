@@ -6,10 +6,8 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/api_date.dart';
 import '../../../models/documento_model.dart';
-import '../../../models/paciente_model.dart';
 import '../../../models/usuario_model.dart';
 import '../../../services/arquivos/arquivos_dispositivo.dart';
-import '../../../services/relatorio/termo_consentimento_pdf.dart';
 import '../../../services/repositories/documento_repository.dart';
 import '../../../ui/components/components.dart';
 import '../../../view_models/autenticacao_view_model.dart';
@@ -18,172 +16,164 @@ import '../../../view_models/documentos_view_model.dart';
 part 'anexar_documento_dialog.dart';
 part 'acoes_documento.dart';
 
-/// Situação do termo de consentimento, no resumo do prontuário.
-class CartaoTermoConsentimento extends StatelessWidget {
-  const CartaoTermoConsentimento({
-    required this.paciente,
+/// Status em que a ficha ainda aceita mudanças do aluno.
+const _fichaEditavel = {'RASCUNHO', 'CORRECAO_SOLICITADA'};
+
+/// Quem pode remover [documento]: a Coordenação e a RT, qualquer um; quem
+/// enviou, o próprio, desde que não seja de uma ficha já enviada.
+/// [fichaEditavel]: null quando o documento não é de um atendimento.
+bool _podeRemover(
+  UsuarioModel? usuario,
+  DocumentoModel documento, {
+  required bool? fichaEditavel,
+}) {
+  final perfil = usuario?.perfil;
+  if (perfil == null || !perfil.anexaDocumentos) return false;
+  if (perfil.removeDocumentosDeOutros) return true;
+  return documento.enviadoPorId == usuario!.id && fichaEditavel != false;
+}
+
+/// Se a ficha do atendimento do documento ainda aceita mudanças; null quando
+/// o documento não é de um atendimento.
+bool? _fichaEditavelDe(
+  DocumentoModel documento,
+  List<Map<String, dynamic>> atendimentos,
+) {
+  final id = documento.atendimentoId;
+  if (id == null) return null;
+  for (final item in atendimentos) {
+    if (item['id'] == id) return _fichaEditavel.contains(item['status']);
+  }
+  // Atendimento que a pessoa não vê: na dúvida, não remove.
+  return false;
+}
+
+TextStyle _secundario(BuildContext context) => Theme.of(
+  context,
+).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary);
+
+/// Atalho no Resumo do prontuário: os mais recentes e "Anexar documento".
+class ResumoDocumentos extends StatelessWidget {
+  const ResumoDocumentos({
     required this.prontuarioId,
+    required this.onVerTodos,
     this.atendimentos = const [],
     super.key,
   });
 
-  final PacienteModel paciente;
   final int prontuarioId;
+  final VoidCallback onVerTodos;
   final List<Map<String, dynamic>> atendimentos;
+
+  static const _quantos = 3;
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<DocumentosViewModel>();
-    final perfil = context.watch<AutenticacaoViewModel>().usuario?.perfil;
-    final anexa = perfil?.anexaDocumentos ?? false;
-    final secundario = Theme.of(
-      context,
-    ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary);
-    final acoes = _AcoesDocumento(
-      context,
-      paciente: paciente,
-      atendimentos: atendimentos,
+    final usuario = context.watch<AutenticacaoViewModel>().usuario;
+    final anexa = usuario?.perfil.anexaDocumentos ?? false;
+    final acoes = _AcoesDocumento(context, atendimentos: atendimentos);
+    final secundario = _secundario(context);
+    final pronto = model.mostra(prontuarioId) && !model.indisponivel;
+    final total = pronto ? model.documentos.length : 0;
+    Widget margem(Widget filho) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: filho,
     );
-    final gerar = OutlinedButton.icon(
-      onPressed: acoes.gerarTermo,
-      icon: const Icon(Icons.print_outlined, size: 20),
-      label: const Text('Gerar termo para assinar'),
-    );
-    final anexar = anexa && !model.indisponivel
-        ? FilledButton.icon(
-            onPressed: model.enviando
-                ? null
-                : () => acoes.anexar(TipoDocumento.termoConsentimento),
-            icon: const Icon(Icons.upload_file, size: 20),
-            label: const Text('Anexar termo assinado'),
-          )
-        : null;
 
     final List<Widget> conteudo;
     if (!model.mostra(prontuarioId)) {
       conteudo = [
         if (model.erro != null && !model.isLoading) ...[
-          Text(model.erro!, style: secundario),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => model.load(prontuarioId),
-              child: const Text('Tentar novamente'),
+          margem(Text(model.erro!, style: secundario)),
+          margem(
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => model.load(prontuarioId),
+                child: const Text('Tentar novamente'),
+              ),
             ),
           ),
         ] else
-          const LinearProgressIndicator(),
+          margem(const LinearProgressIndicator()),
       ];
     } else if (model.indisponivel) {
       conteudo = [
-        Text(
-          'O servidor ainda não guarda documentos. Gere o termo, colha a '
-          'assinatura e guarde a via em papel na pasta do paciente.',
-          style: secundario,
+        margem(
+          Text(
+            'O servidor ainda não guarda documentos e exames do prontuário.',
+            style: secundario,
+          ),
         ),
-        Align(alignment: Alignment.centerLeft, child: gerar),
       ];
     } else {
-      final termo = model.termo!;
-      final documento = model.documento(termo.documentoId);
-      final quem = [
-        if (termo.assinadoEm case final data?)
-          'Assinado em ${formatarData(data)}'
+      conteudo = [
+        if (total == 0)
+          margem(Text('Nenhum documento anexado.', style: secundario))
         else
-          'Assinado',
-        if (termo.assinadoPor case final nome?) 'por $nome',
-      ].join(' ');
-      conteudo = switch (termo.situacao) {
-        SituacaoTermo.assinado => [
-          Row(
-            children: [
-              Icon(
-                Icons.verified_outlined,
-                color: context.status.of(FichaStatus.aprovada).fg,
+          for (final documento in model.documentos.take(_quantos))
+            _LinhaDocumento(
+              documento: documento,
+              podeRemover: _podeRemover(
+                usuario,
+                documento,
+                fichaEditavel: _fichaEditavelDe(documento, atendimentos),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(child: Text(quem)),
-            ],
-          ),
-          if (documento != null)
+              acoes: acoes,
+              resumida: true,
+            ),
+        if (anexa)
+          margem(
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => acoes.abrir(documento),
-                icon: const Icon(Icons.visibility_outlined, size: 20),
-                label: const Text('Ver termo assinado'),
+              child: OutlinedButton.icon(
+                key: const Key('resumo-anexar'),
+                onPressed: model.enviando ? null : () => acoes.anexar(),
+                icon: const Icon(Icons.upload_file, size: 20),
+                label: const Text('Anexar documento'),
               ),
             ),
-        ],
-        SituacaoTermo.pendente => [
-          const AppNotice(
-            title: 'Termo de consentimento pendente',
-            message:
-                'Gere o termo, colha a assinatura do paciente (ou do '
-                'responsável legal) e anexe a via assinada.',
           ),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [gerar, ?anexar],
-          ),
-        ],
-        SituacaoTermo.revogado => [
-          AppNotice.error(
-            title: 'Consentimento revogado',
-            message:
-                'O paciente retirou o consentimento'
-                '${termo.assinadoEm == null ? '' : ' em ${formatarData(termo.assinadoEm!)}'}'
-                '. Para novos atendimentos, colha e anexe um termo novo.',
-          ),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [gerar, ?anexar],
-          ),
-        ],
-      };
+      ];
     }
     return AppCard(
-      title: 'Termo de consentimento',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.md,
-        children: conteudo,
+      title: 'Documentos e exames',
+      actionLabel: total > _quantos ? 'Ver todos ($total)' : 'Ver todos',
+      onAction: total > 0 ? onVerTodos : null,
+      padding: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: conteudo,
+        ),
       ),
     );
   }
 }
 
-/// Aba "Documentos" do prontuário: exames, documentos e termos anexados.
+/// Aba "Documentos" do prontuário: todos os exames e documentos do paciente.
 class DocumentosDoProntuario extends StatelessWidget {
   const DocumentosDoProntuario({
-    required this.paciente,
     required this.prontuarioId,
     this.atendimentos = const [],
     super.key,
   });
 
-  final PacienteModel paciente;
   final int prontuarioId;
 
-  /// Para ligar o exame a um atendimento.
+  /// Para ligar o exame a um atendimento e saber se a ficha dele já saiu
+  /// das mãos do aluno.
   final List<Map<String, dynamic>> atendimentos;
 
   @override
   Widget build(BuildContext context) {
     final model = context.watch<DocumentosViewModel>();
     final usuario = context.watch<AutenticacaoViewModel>().usuario;
-    final perfil = usuario?.perfil;
-    final anexa = perfil?.anexaDocumentos ?? false;
-    final acoes = _AcoesDocumento(
-      context,
-      paciente: paciente,
-      atendimentos: atendimentos,
-    );
-    final secundario = Theme.of(
-      context,
-    ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary);
+    final anexa = usuario?.perfil.anexaDocumentos ?? false;
+    final acoes = _AcoesDocumento(context, atendimentos: atendimentos);
 
     final Widget corpo;
     if (!model.mostra(prontuarioId)) {
@@ -195,7 +185,7 @@ class DocumentosDoProntuario extends StatelessWidget {
             )
           : const AppListSkeleton(itemCount: 3);
     } else if (model.indisponivel) {
-      corpo = AppEmptyState(
+      corpo = const AppEmptyState(
         icon: Icons.cloud_off_outlined,
         title: 'Ainda não disponível',
         message:
@@ -207,51 +197,19 @@ class DocumentosDoProntuario extends StatelessWidget {
         icon: Icons.folder_open_outlined,
         title: 'Nenhum documento anexado',
         message: anexa
-            ? 'Anexe exames, documentos e o termo de consentimento assinado.'
+            ? 'Anexe exames e documentos do paciente. Os anexados dentro de '
+                  'uma ficha também aparecem aqui.'
             : null,
       );
     } else {
-      final grupos = [
-        for (final tipo in [
-          ...TipoDocumento.anexaveis,
-          TipoDocumento.desconhecido,
-        ])
-          (
-            tipo,
-            [
-              for (final d in model.documentos)
-                if (d.tipo == tipo) d,
-            ],
-          ),
-      ];
-      corpo = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (tipo, itens) in grupos)
-            if (itens.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.xs,
-                ),
-                child: Text(
-                  _tituloGrupo(tipo),
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              for (final documento in itens)
-                _LinhaDocumento(
-                  documento: documento,
-                  podeRemover:
-                      anexa &&
-                      ((perfil?.removeDocumentosDeOutros ?? false) ||
-                          documento.enviadoPorId == usuario?.id),
-                  acoes: acoes,
-                ),
-            ],
-        ],
+      corpo = _ListaAgrupada(
+        documentos: model.documentos,
+        podeRemover: (d) => _podeRemover(
+          usuario,
+          d,
+          fichaEditavel: _fichaEditavelDe(d, atendimentos),
+        ),
+        acoes: acoes,
       );
     }
 
@@ -262,16 +220,13 @@ class DocumentosDoProntuario extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: const EdgeInsets.all(
               AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.md,
-            ),
+            ).copyWith(top: AppSpacing.md),
             child: Text(
               'PDF, JPG ou PNG, até '
               '${formatarTamanho(tamanhoMaximoDocumento)} por arquivo.',
-              style: secundario,
+              style: _secundario(context),
             ),
           ),
           if (anexa && !model.indisponivel && model.mostra(prontuarioId))
@@ -281,7 +236,7 @@ class DocumentosDoProntuario extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: FilledButton.icon(
                   key: const Key('documento-anexar'),
-                  onPressed: model.enviando ? null : () => acoes.anexar(null),
+                  onPressed: model.enviando ? null : () => acoes.anexar(),
                   icon: const Icon(Icons.upload_file, size: 20),
                   label: const Text('Anexar documento'),
                 ),
@@ -293,6 +248,172 @@ class DocumentosDoProntuario extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Seção "Documentos e exames" da ficha: o que foi anexado neste
+/// atendimento. [modeloProprio]: na revisão do professor, que pode abrir por
+/// cima de outro prontuário, os dados não se misturam com os da sessão.
+class DocumentosDaFicha extends StatefulWidget {
+  const DocumentosDaFicha({
+    required this.prontuarioId,
+    required this.atendimentoId,
+    required this.editavel,
+    this.modeloProprio = false,
+    super.key,
+  });
+
+  final int prontuarioId, atendimentoId;
+
+  /// O aluno ainda preenche a ficha: pode anexar e remover os seus.
+  final bool editavel;
+  final bool modeloProprio;
+
+  @override
+  State<DocumentosDaFicha> createState() => _DocumentosDaFichaState();
+}
+
+class _DocumentosDaFichaState extends State<DocumentosDaFicha> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.modeloProprio) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final model = context.read<DocumentosViewModel>();
+      if (!model.mostra(widget.prontuarioId)) {
+        model.load(widget.prontuarioId);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final conteudo = _ConteudoDaFicha(widget);
+    if (!widget.modeloProprio) return conteudo;
+    return ChangeNotifierProvider(
+      key: ValueKey((widget.prontuarioId, widget.atendimentoId)),
+      create: (context) => DocumentosViewModel(
+        repository: context.read<DocumentosViewModel>().repository,
+      )..load(widget.prontuarioId),
+      child: conteudo,
+    );
+  }
+}
+
+class _ConteudoDaFicha extends StatelessWidget {
+  const _ConteudoDaFicha(this.dados);
+
+  final DocumentosDaFicha dados;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = context.watch<DocumentosViewModel>();
+    final usuario = context.watch<AutenticacaoViewModel>().usuario;
+    final acoes = _AcoesDocumento(
+      context,
+      atendimentoFixo: dados.atendimentoId,
+    );
+    final secundario = _secundario(context);
+    if (!model.mostra(dados.prontuarioId)) {
+      // Seção opcional: o erro fica discreto, sem competir com o da ficha.
+      return model.erro != null && !model.isLoading
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(model.erro!, style: secundario),
+                TextButton.icon(
+                  onPressed: () => model.load(dados.prontuarioId),
+                  icon: const Icon(Icons.refresh, size: 20),
+                  label: const Text('Carregar os documentos de novo'),
+                ),
+              ],
+            )
+          : const LinearProgressIndicator();
+    }
+    if (model.indisponivel) {
+      return Text(
+        'O servidor ainda não guarda documentos e exames. A ficha funciona '
+        'normalmente sem eles.',
+        style: secundario,
+      );
+    }
+    final daFicha = model.doAtendimento(dados.atendimentoId);
+    final outros = model.documentos.length - daFicha.length;
+    final anexa = dados.editavel && (usuario?.perfil.anexaDocumentos ?? false);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        Text(
+          anexa
+              ? 'Anexe exames e documentos deste atendimento (PDF, JPG ou '
+                    'PNG, até ${formatarTamanho(tamanhoMaximoDocumento)}). '
+                    'O arquivo é enviado na hora e também aparece no '
+                    'prontuário do paciente.'
+              : 'Exames e documentos anexados neste atendimento.',
+          style: secundario,
+        ),
+        if (daFicha.isEmpty)
+          Text('Nenhum documento anexado nesta ficha.', style: secundario)
+        else
+          Card.outlined(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (i, documento) in daFicha.indexed) ...[
+                  if (i > 0) const Divider(height: 1),
+                  _LinhaDocumento(
+                    documento: documento,
+                    podeRemover: _podeRemover(
+                      usuario,
+                      documento,
+                      fichaEditavel: dados.editavel,
+                    ),
+                    acoes: acoes,
+                    resumida: true,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (anexa)
+              FilledButton.tonalIcon(
+                key: const Key('ficha-anexar'),
+                onPressed: model.enviando ? null : () => acoes.anexar(),
+                icon: const Icon(Icons.upload_file, size: 20),
+                label: const Text('Anexar documento'),
+              ),
+            if (outros > 0)
+              TextButton(
+                onPressed: () => acoes.verTodos(),
+                child: Text(
+                  'Ver todos do paciente (${model.documentos.length})',
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Documentos separados por tipo.
+class _ListaAgrupada extends StatelessWidget {
+  const _ListaAgrupada({
+    required this.documentos,
+    required this.podeRemover,
+    required this.acoes,
+  });
+
+  final List<DocumentoModel> documentos;
+  final bool Function(DocumentoModel) podeRemover;
+  final _AcoesDocumento acoes;
 
   static String _tituloGrupo(TipoDocumento tipo) => switch (tipo) {
     TipoDocumento.termoConsentimento => 'Termos de consentimento',
@@ -300,6 +421,40 @@ class DocumentosDoProntuario extends StatelessWidget {
     TipoDocumento.documento => 'Documentos',
     TipoDocumento.desconhecido => 'Outros',
   };
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final tipo in [
+        TipoDocumento.exame,
+        TipoDocumento.documento,
+        TipoDocumento.termoConsentimento,
+        TipoDocumento.desconhecido,
+      ])
+        if (documentos.where((d) => d.tipo == tipo).toList() case final itens
+            when itens.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
+            child: Text(
+              _tituloGrupo(tipo),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          for (final documento in itens)
+            _LinhaDocumento(
+              documento: documento,
+              podeRemover: podeRemover(documento),
+              acoes: acoes,
+            ),
+        ],
+    ],
+  );
 }
 
 IconData _iconeDo(TipoDocumento tipo) => switch (tipo) {
@@ -314,33 +469,39 @@ class _LinhaDocumento extends StatelessWidget {
     required this.documento,
     required this.podeRemover,
     required this.acoes,
+    this.resumida = false,
   });
 
   final DocumentoModel documento;
   final bool podeRemover;
   final _AcoesDocumento acoes;
 
+  /// No Resumo e na ficha: sem o nome do arquivo, o tamanho e a observação.
+  final bool resumida;
+
   @override
   Widget build(BuildContext context) {
     final d = documento;
+    final linha2 = [
+      if (autorEData(d.enviadoPor, d.enviadoEm) case final quem
+          when quem.isNotEmpty)
+        'Enviado: $quem',
+      if (!resumida) ?d.observacao,
+    ].join('\n');
     return AppListItem(
       icon: _iconeDo(d.tipo),
       title: d.titulo,
       line1: [
+        d.tipo.label,
         if (d.dataDocumento case final data?)
-          '${d.tipo == TipoDocumento.termoConsentimento ? 'Assinado em' : 'De'} '
+          '${d.tipo == TipoDocumento.termoConsentimento ? 'assinado em' : 'de'} '
               '${formatarData(data)}',
         if (d.assinadoPor case final nome?) 'por $nome',
         if (d.atendimentoId case final id?) 'Atendimento $id',
-        d.nomeArquivo,
-        if (d.tamanho case final bytes?) formatarTamanho(bytes),
+        if (!resumida) d.nomeArquivo,
+        if (d.tamanho case final bytes? when !resumida) formatarTamanho(bytes),
       ].join(' · '),
-      line2: [
-        if (autorEData(d.enviadoPor, d.enviadoEm) case final quem
-            when quem.isNotEmpty)
-          'Enviado: $quem',
-        ?d.observacao,
-      ].join('\n'),
+      line2: linha2.isEmpty ? null : linha2,
       onTap: () => acoes.abrir(d),
       menu: [
         AppMenuAction('Salvar no dispositivo', () => acoes.salvar(d)),

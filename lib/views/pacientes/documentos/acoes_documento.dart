@@ -1,16 +1,20 @@
 part of 'documentos_prontuario.dart';
 
-/// Gerar o termo, anexar, abrir, salvar e remover documentos.
+/// Anexar, abrir, salvar e remover documentos.
 class _AcoesDocumento {
   _AcoesDocumento(
     this.context, {
-    required this.paciente,
-    required this.atendimentos,
+    this.atendimentos = const [],
+    this.atendimentoFixo,
   });
 
   final BuildContext context;
-  final PacienteModel paciente;
+
+  /// Para escolher a que atendimento ligar o anexo, no prontuário.
   final List<Map<String, dynamic>> atendimentos;
+
+  /// Dentro da ficha: o anexo fica ligado a este atendimento.
+  final int? atendimentoFixo;
 
   ArquivosDispositivo get _arquivos =>
       Provider.of<ArquivosDispositivo?>(context, listen: false) ??
@@ -18,28 +22,7 @@ class _AcoesDocumento {
 
   DocumentosViewModel get _model => context.read<DocumentosViewModel>();
 
-  Future<void> gerarTermo() async {
-    final arquivos = _arquivos;
-    try {
-      final bytes = await gerarTermoConsentimento(
-        paciente,
-        geradoEm: DateTime.now(),
-      );
-      final salvou = await arquivos.salvar(
-        bytes,
-        nomeArquivoTermo(paciente.nomeCompleto),
-      );
-      if (salvou && context.mounted) {
-        showAppSnackBar(context, 'Termo gerado. Imprima e colha a assinatura.');
-      }
-    } catch (_) {
-      if (context.mounted) {
-        showAppSnackBar(context, 'Não foi possível gerar o termo.');
-      }
-    }
-  }
-
-  Future<void> anexar(TipoDocumento? tipo) async {
+  Future<void> anexar() async {
     final model = _model;
     final enviou = await showDialog<bool>(
       context: context,
@@ -48,14 +31,51 @@ class _AcoesDocumento {
         value: model,
         child: _AnexarDocumentoDialog(
           arquivos: _arquivos,
-          tipoInicial: tipo,
           atendimentos: atendimentos,
+          atendimentoFixo: atendimentoFixo,
         ),
       ),
     );
     if (enviou == true && context.mounted) {
       showAppSnackBar(context, 'Documento anexado ao prontuário.');
     }
+  }
+
+  /// Todos os documentos do paciente, só para consulta (na ficha).
+  Future<void> verTodos() {
+    final model = _model;
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (folha) => ChangeNotifierProvider.value(
+        value: model,
+        child: Consumer<DocumentosViewModel>(
+          builder: (folha, model, _) => SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  child: Text(
+                    'Documentos do paciente',
+                    style: Theme.of(folha).textTheme.titleLarge,
+                  ),
+                ),
+                _ListaAgrupada(
+                  documentos: model.documentos,
+                  podeRemover: (_) => false,
+                  acoes: _AcoesDocumento(folha),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<Uint8List?> _baixar(DocumentoModel documento) async {

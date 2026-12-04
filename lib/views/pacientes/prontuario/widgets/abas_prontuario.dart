@@ -18,6 +18,7 @@ class _AbasProntuario extends StatelessWidget {
   static const _abaAvaliacao = 1;
   static const _abaAtendimentos = 2;
   static const _abaOdontogramas = 3;
+  static const _abaDocumentos = 4;
 
   final ProntuarioModel prontuario;
   final TabController abas;
@@ -136,17 +137,17 @@ class _AbasProntuario extends StatelessWidget {
             ),
           ],
           0 => [
-            CartaoTermoConsentimento(
-              paciente: paciente,
-              prontuarioId: prontuario.id,
-              atendimentos: atendimentos,
-            ),
-            const SizedBox(height: AppSpacing.lg),
             _ResumoClinico(
               prontuario: prontuario,
               podeEditar: aluno,
               onAtualizar: onAtualizar,
               onMudar: onMudarClinico,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ResumoDocumentos(
+              prontuarioId: prontuario.id,
+              atendimentos: atendimentos,
+              onVerTodos: () => abas.animateTo(_abaDocumentos),
             ),
             const SizedBox(height: AppSpacing.lg),
             cartao(
@@ -176,7 +177,6 @@ class _AbasProntuario extends StatelessWidget {
           ],
           _ => [
             DocumentosDoProntuario(
-              paciente: paciente,
               prontuarioId: prontuario.id,
               atendimentos: atendimentos,
             ),

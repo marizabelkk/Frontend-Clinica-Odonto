@@ -15,9 +15,11 @@ import '../../../ui/shell/app_shell_scope.dart';
 import '../../../ui/shell/botao_alternar_tema.dart';
 import '../../../view_models/atendimento_view_model.dart';
 import '../../../view_models/autenticacao_view_model.dart';
+import '../../../view_models/documentos_view_model.dart';
 import '../../../view_models/odontograma_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
 import '../../odontograma/odontograma_view.dart';
+import '../../pacientes/documentos/documentos_prontuario.dart';
 import '../revisao_ficha_aluno_view.dart';
 import '../widgets/aviso_aluno_inativo.dart';
 import '../widgets/aviso_anulacao.dart';
@@ -58,10 +60,12 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
     'Hábitos e história odontológica',
     'Exame físico e sinais vitais',
     'Odontograma',
+    'Documentos e exames',
     'Diagnóstico, plano e encaminhamento',
   ];
   static const _secaoVitais = 4;
   static const _secaoOdontograma = 5;
+  static const _secaoDocumentos = 6;
 
   final _campos = CamposSemiologia();
   final _formKey = GlobalKey<FormState>();
@@ -304,6 +308,8 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
   Future<void> _revisar() async {
     if (!await _salvar() || !mounted) return;
     final odontograma = await _resumoOdontograma();
+    if (!mounted) return;
+    final documentos = await _resumoDocumentos();
     // Voltar durante a espera cancela a ida ao resumo.
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
     final enviou = await Navigator.of(context).push<bool>(
@@ -312,7 +318,7 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
           paciente: widget.paciente,
           ficha: widget.ficha,
           atendimentoId: widget.atendimentoId,
-          sections: _resumo(odontograma),
+          sections: _resumo(odontograma, documentos),
           onSubmit: _enviar,
         ),
       ),
@@ -380,12 +386,47 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
     );
   }
 
+  /// Documentos não são obrigatórios: a seção só diz o que foi anexado.
+  Future<({String resumo, bool preenchido})> _resumoDocumentos() async {
+    final prontuarioId = _prontuarioId;
+    if (prontuarioId == null) {
+      return (
+        resumo: 'Documentos indisponíveis para este paciente.',
+        preenchido: false,
+      );
+    }
+    final model = context.read<DocumentosViewModel>();
+    if (!model.mostra(prontuarioId)) await model.load(prontuarioId);
+    if (model.indisponivel) {
+      return (
+        resumo: 'O servidor ainda não guarda documentos.',
+        preenchido: false,
+      );
+    }
+    if (!model.mostra(prontuarioId)) {
+      return (
+        resumo: 'Não foi possível carregar os documentos.',
+        preenchido: false,
+      );
+    }
+    final anexos = model.doAtendimento(widget.atendimentoId);
+    return (
+      resumo: anexos.isEmpty
+          ? 'Nenhum documento anexado.'
+          : '${anexos.length == 1 ? '1 documento anexado' : '${anexos.length} documentos anexados'}: '
+                '${anexos.map((d) => d.titulo).join(' · ')}',
+      preenchido: anexos.isNotEmpty,
+    );
+  }
+
   List<RevisaoFichaSecao> _resumo(
     ({String resumo, bool preenchido}) odontograma,
+    ({String resumo, bool preenchido}) documentos,
   ) {
     final destino = _campos.especialidadeId;
     return _campos.resumo(
       odontograma: odontograma,
+      documentos: documentos,
       vitaisFalharam: _vitaisFalharam,
       destino: destino == null
           ? null
@@ -399,10 +440,17 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
 
   Future<void> _aoVoltar() async {
     if (!mapEquals(_campos.valores(), _salvo)) {
+      final anexou = context
+          .read<DocumentosViewModel>()
+          .doAtendimento(widget.atendimentoId)
+          .isNotEmpty;
       final sair = await showAppConfirm(
         context,
         title: 'Sair sem salvar?',
-        message: 'O que não foi salvo será perdido.',
+        message: anexou
+            ? 'O que não foi salvo será perdido. Os documentos anexados já '
+                  'foram enviados e continuam no prontuário.'
+            : 'O que não foi salvo será perdido.',
         confirmLabel: 'Sair sem salvar',
         cancelLabel: 'Continuar editando',
         destructive: false,
@@ -426,14 +474,17 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
     );
   }
 
-  /// O odontograma fica em outra tela: aqui não se sabe se há dados.
+  /// Odontograma e documentos não são campos da ficha: o menu não marca.
   List<({String title, bool? filled})> _menuSecoes() {
-    final resumo = _resumo((resumo: '', preenchido: false));
+    const vazio = (resumo: '', preenchido: false);
+    final resumo = _resumo(vazio, vazio);
     return [
       for (final (i, titulo) in _secoes.indexed)
         (
           title: titulo,
-          filled: i == _secaoOdontograma ? null : resumo[i].completed,
+          filled: i == _secaoOdontograma || i == _secaoDocumentos
+              ? null
+              : resumo[i].completed,
         ),
     ];
   }
@@ -578,6 +629,17 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                               onMudarClinico: () => _gravou = true,
                               prontuarioId: _prontuarioId,
                               onAbrirOdontograma: _abrirOdontograma,
+                              documentos: switch (_prontuarioId) {
+                                final id? => DocumentosDaFicha(
+                                  prontuarioId: id,
+                                  atendimentoId: widget.atendimentoId,
+                                  editavel: _podeEditar,
+                                ),
+                                null => const Text(
+                                  'Documentos indisponíveis para este '
+                                  'paciente.',
+                                ),
+                              },
                               onEncaminhar: (valor) {
                                 setState(() => _campos.encaminhar = valor);
                                 _aoEditar();

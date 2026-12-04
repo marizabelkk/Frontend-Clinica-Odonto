@@ -111,6 +111,7 @@ class CamposSemiologia {
   /// Seções do resumo antes de enviar.
   List<RevisaoFichaSecao> resumo({
     required ({String resumo, bool preenchido}) odontograma,
+    required ({String resumo, bool preenchido}) documentos,
     required bool vitaisFalharam,
 
     /// Nome da especialidade escolhida.
@@ -176,6 +177,11 @@ class CamposSemiologia {
         title: 'Odontograma',
         summary: odontograma.resumo,
         completed: odontograma.preenchido,
+      ),
+      RevisaoFichaSecao(
+        title: 'Documentos e exames',
+        summary: documentos.resumo,
+        completed: documentos.preenchido,
       ),
       RevisaoFichaSecao(
         title: 'Diagnóstico, plano e encaminhamento',

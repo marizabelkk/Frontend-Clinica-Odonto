@@ -24,6 +24,7 @@ import '../atendimentos/widgets/aviso_anulacao.dart';
 import '../atendimentos/widgets/aviso_reabertura.dart';
 import '../atendimentos/widgets/lista_historico_ficha.dart';
 import '../odontograma/odontograma_view.dart';
+import '../pacientes/documentos/documentos_prontuario.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
 part 'widgets/anular_ficha.dart';
@@ -52,7 +53,7 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
   final _motivoAnulacaoErro = ValueNotifier<String?>(null);
   final List<GlobalKey> _keys = List.generate(12, (_) => GlobalKey());
   final Set<int> _fechadas = {};
-  late final _tabs = TabController(length: 3, vsync: this);
+  late final _tabs = TabController(length: 4, vsync: this);
 
   /// Ficha desta tela: a decisão nunca vale para outra.
   ProfessorFichaModel? _ficha;
@@ -427,13 +428,15 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
           tabs: const [
             AppTab('Ficha preenchida'),
             AppTab('Odontograma'),
+            AppTab('Documentos'),
             AppTab('Histórico da ficha'),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
         switch (_tabs.index) {
           1 => _OdontogramaAba(info: info, details: details),
-          2 => _HistoricoCard(
+          2 => _DocumentosAba(info: info),
+          3 => _HistoricoCard(
             details: details,
             alunoInativoId: ficha.alunoAtivo == false ? ficha.alunoId : null,
           ),

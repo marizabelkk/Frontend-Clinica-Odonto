@@ -5,12 +5,14 @@ class _AnexarDocumentoDialog extends StatefulWidget {
   const _AnexarDocumentoDialog({
     required this.arquivos,
     required this.atendimentos,
-    this.tipoInicial,
+    this.atendimentoFixo,
   });
 
   final ArquivosDispositivo arquivos;
   final List<Map<String, dynamic>> atendimentos;
-  final TipoDocumento? tipoInicial;
+
+  /// Aberta dentro da ficha: o anexo é deste atendimento.
+  final int? atendimentoFixo;
 
   @override
   State<_AnexarDocumentoDialog> createState() => _AnexarDocumentoDialogState();
@@ -21,7 +23,7 @@ class _AnexarDocumentoDialogState extends State<_AnexarDocumentoDialog> {
   final _titulo = TextEditingController();
   final _observacao = TextEditingController();
   final _assinadoPor = TextEditingController();
-  late var _tipo = widget.tipoInicial ?? TipoDocumento.exame;
+  var _tipo = TipoDocumento.exame;
   ArquivoEscolhido? _arquivo;
   DateTime? _data;
   int? _atendimentoId;
@@ -112,7 +114,7 @@ class _AnexarDocumentoDialogState extends State<_AnexarDocumentoDialog> {
         titulo: _titulo.text.trim(),
         observacao: _observacao.text.trim(),
         dataDocumento: _data,
-        atendimentoId: _termo ? null : _atendimentoId,
+        atendimentoId: _termo ? null : widget.atendimentoFixo ?? _atendimentoId,
         assinadoPor: _termo ? _assinadoPor.text.trim() : null,
       ),
     );
@@ -133,7 +135,7 @@ class _AnexarDocumentoDialogState extends State<_AnexarDocumentoDialog> {
     ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary);
     final arquivo = _arquivo;
     return AlertDialog(
-      title: Text(_termo ? 'Anexar termo assinado' : 'Anexar documento'),
+      title: const Text('Anexar documento'),
       content: SizedBox(
         width: 480,
         child: Form(
@@ -172,7 +174,13 @@ class _AnexarDocumentoDialogState extends State<_AnexarDocumentoDialog> {
                   initialValue: _tipo,
                   decoration: const InputDecoration(labelText: 'Tipo'),
                   items: [
-                    for (final tipo in TipoDocumento.anexaveis)
+                    for (final tipo
+                        in widget.atendimentoFixo == null
+                            ? TipoDocumento.anexaveis
+                            : const [
+                                TipoDocumento.exame,
+                                TipoDocumento.documento,
+                              ])
                       DropdownMenuItem(value: tipo, child: Text(tipo.label)),
                   ],
                   onChanged: enviando
@@ -197,16 +205,12 @@ class _AnexarDocumentoDialogState extends State<_AnexarDocumentoDialog> {
                 if (_termo)
                   AppTextField(
                     key: const Key('documento-assinado-por'),
-                    label: 'Quem assinou',
+                    label: 'Quem assinou (opcional)',
                     helper:
                         'O paciente ou o responsável legal (nome e '
                         'parentesco).',
                     controller: _assinadoPor,
-                    required: true,
                     textCapitalization: TextCapitalization.words,
-                    validator: (valor) => (valor ?? '').trim().isEmpty
-                        ? 'Informe quem assinou.'
-                        : null,
                   ),
                 OutlinedButton.icon(
                   onPressed: enviando ? null : _escolherData,
@@ -217,11 +221,17 @@ class _AnexarDocumentoDialogState extends State<_AnexarDocumentoDialog> {
                           '${formatarData(data)}',
                     null =>
                       _termo
-                          ? 'Informar a data da assinatura'
+                          ? 'Informar a data da assinatura (opcional)'
                           : 'Informar a data do documento (opcional)',
                   }),
                 ),
-                if (!_termo && widget.atendimentos.isNotEmpty)
+                if (widget.atendimentoFixo case final id?)
+                  Text(
+                    'Fica ligado a este atendimento (Atendimento $id) e '
+                    'também aparece no prontuário.',
+                    style: secundario,
+                  )
+                else if (!_termo && widget.atendimentos.isNotEmpty)
                   DropdownButtonFormField<int?>(
                     key: const Key('documento-atendimento'),
                     initialValue: _atendimentoId,

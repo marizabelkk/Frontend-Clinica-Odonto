@@ -4,7 +4,7 @@ import '../models/documento_model.dart';
 import '../services/repositories/documento_repository.dart';
 import 'sessao_view_model.dart';
 
-/// Documentos, exames e termo de consentimento de um prontuário.
+/// Documentos e exames de um prontuário.
 class DocumentosViewModel extends SessaoViewModel {
   DocumentosViewModel({required this.repository});
 
@@ -12,19 +12,25 @@ class DocumentosViewModel extends SessaoViewModel {
 
   int? _prontuarioId;
   int _pedido = 0;
-  DocumentosProntuario? _dados;
+  List<DocumentoModel>? _dados;
   String? _erro;
   bool _isLoading = false;
   bool _indisponivel = false;
   double? _progresso;
   bool _ocupado = false;
 
-  List<DocumentoModel> get documentos => _dados?.documentos ?? const [];
-  TermoConsentimentoModel? get termo => _dados?.termo;
+  /// Do mais novo para o mais antigo.
+  List<DocumentoModel> get documentos => _dados ?? const [];
+
+  /// Os anexados dentro da ficha de um atendimento.
+  List<DocumentoModel> doAtendimento(int atendimentoId) => [
+    for (final d in documentos)
+      if (d.atendimentoId == atendimentoId) d,
+  ];
   String? get erro => _erro;
   bool get isLoading => _isLoading;
 
-  /// O servidor ainda não guarda documentos: só o termo em branco funciona.
+  /// O servidor ainda não guarda documentos.
   bool get indisponivel => _indisponivel;
 
   /// De 0 a 1 enquanto um arquivo sobe; null fora do envio.
@@ -34,13 +40,6 @@ class DocumentosViewModel extends SessaoViewModel {
   /// Os dados na tela são deste prontuário.
   bool mostra(int prontuarioId) =>
       _prontuarioId == prontuarioId && (_dados != null || _indisponivel);
-
-  DocumentoModel? documento(int? id) {
-    for (final d in documentos) {
-      if (d.id == id) return d;
-    }
-    return null;
-  }
 
   Future<void> load(int prontuarioId) async {
     final pedido = ++_pedido;

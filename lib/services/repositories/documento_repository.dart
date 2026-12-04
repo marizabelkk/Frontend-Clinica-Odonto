@@ -42,9 +42,9 @@ class DocumentoRepository {
   /// Arquivos grandes em rede lenta: mais tempo que o padrão.
   static const _tempoArquivo = Duration(minutes: 3);
 
-  /// Documentos do prontuário e a situação do termo. Itens fora do formato
-  /// são ignorados.
-  Future<DocumentosProntuario> listar(int prontuarioId) async {
+  /// Documentos do prontuário, do mais novo para o mais antigo. Itens fora
+  /// do formato são ignorados.
+  Future<List<DocumentoModel>> listar(int prontuarioId) async {
     final Object? data;
     try {
       data = (await apiClient.dio.get<Object?>(
@@ -54,17 +54,10 @@ class DocumentoRepository {
       throw rotaInexistente(error) ? const DocumentosIndisponiveis() : error;
     }
     final itens = data is Map ? data['documentos'] : data;
-    final documentos = [
+    return [
       for (final item in itens is List ? itens : const [])
         ?DocumentoModel.tentar(item),
     ]..sort((a, b) => b.id.compareTo(a.id));
-    return DocumentosProntuario(
-      documentos: documentos,
-      termo: TermoConsentimentoModel.deResposta(
-        data is Map ? data['termo_consentimento'] : null,
-        documentos,
-      ),
-    );
   }
 
   Future<DocumentoModel?> enviar(
