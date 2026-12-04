@@ -51,9 +51,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: tema,
-            home: const Scaffold(
-              body: AppStatusChip(FichaStatus.desconhecido),
-            ),
+            home: const Scaffold(body: AppStatusChip(FichaStatus.desconhecido)),
           ),
         );
         expect(find.text('Status não reconhecido'), findsOneWidget);
