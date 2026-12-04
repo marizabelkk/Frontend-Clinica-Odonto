@@ -6,14 +6,21 @@ class _RegistroDialog extends StatefulWidget {
     required this.condicoes,
     required this.onSalvar,
     this.registro,
+    this.aprovada,
   });
 
   final int tooth;
   final List<CondicaoOdontologicaModel> condicoes;
   final OdontogramaRegistroModel? registro;
 
-  /// Devolve a mensagem de erro, ou null se salvou.
-  final Future<String?> Function(OdontogramaRegistroInput input) onSalvar;
+  /// Condição aprovada de outro atendimento que esta mudança altera. Pede o
+  /// motivo, obrigatório.
+  final OdontogramaRegistroModel? aprovada;
+
+  /// Devolve a mensagem de erro, ou null se salvou. [motivo] só com
+  /// [aprovada].
+  final Future<String?> Function(OdontogramaRegistroInput input, String? motivo)
+  onSalvar;
 
   @override
   State<_RegistroDialog> createState() => _RegistroDialogState();
@@ -31,25 +38,28 @@ class _RegistroDialogState extends State<_RegistroDialog> {
   };
 
   final _formKey = GlobalKey<FormState>();
+
+  /// O ponto de partida: a marca editada ou a condição aprovada.
+  late final OdontogramaRegistroModel? _base =
+      widget.registro ?? widget.aprovada;
   late final TextEditingController _observacao = TextEditingController(
-    text: widget.registro?.observacao ?? '',
+    text: _base?.observacao ?? '',
   );
-  late int? _condicaoId = widget.registro?.condicaoId;
-  late FaceDente? _face = widget.registro?.face;
+  final _motivo = TextEditingController();
+  late int? _condicaoId = _base?.condicaoId;
+  late FaceDente? _face = _base?.face;
   bool _salvando = false;
   String? _erro;
 
   /// Só as ativas, e a que já estava escolhida.
-  Iterable<CondicaoOdontologicaModel> get _condicaoOptions =>
-      widget.condicoes.where(
-        (condicao) =>
-            condicao.ativo || condicao.id == widget.registro?.condicaoId,
-      );
+  Iterable<CondicaoOdontologicaModel> get _condicaoOptions => widget.condicoes
+      .where((condicao) => condicao.ativo || condicao.id == _base?.condicaoId);
 
   bool get _mudou =>
-      _condicaoId != widget.registro?.condicaoId ||
-      _face != widget.registro?.face ||
-      _observacao.text.trim() != (widget.registro?.observacao ?? '').trim();
+      _condicaoId != _base?.condicaoId ||
+      _face != _base?.face ||
+      _observacao.text.trim() != (_base?.observacao ?? '').trim() ||
+      _motivo.text.trim().isNotEmpty;
 
   List<FaceDente> get _faceOptions {
     final options = MapaDentes.facesForTooth(widget.tooth);
@@ -80,11 +90,20 @@ class _RegistroDialogState extends State<_RegistroDialog> {
   @override
   void dispose() {
     _observacao.dispose();
+    _motivo.dispose();
     super.dispose();
   }
 
   Future<void> _salvar() async {
     if (_salvando || !_formKey.currentState!.validate()) return;
+    final aprovada = widget.aprovada;
+    if (aprovada != null &&
+        _condicaoId == aprovada.condicaoId &&
+        _face == aprovada.face &&
+        _observacao.text.trim() == (aprovada.observacao ?? '').trim()) {
+      setState(() => _erro = 'Nada mudou em relação à condição aprovada.');
+      return;
+    }
     setState(() {
       _salvando = true;
       _erro = null;
@@ -96,6 +115,7 @@ class _RegistroDialogState extends State<_RegistroDialog> {
         condicaoId: _condicaoId!,
         observacao: _observacao.text.trim(),
       ),
+      widget.aprovada == null ? null : _motivo.text.trim(),
     );
     if (!mounted) return;
     if (erro == null) {
@@ -141,7 +161,9 @@ class _RegistroDialogState extends State<_RegistroDialog> {
     },
     child: AlertDialog(
       title: Text(
-        widget.registro == null
+        widget.aprovada != null
+            ? 'Alterar condição aprovada · dente ${widget.tooth}'
+            : widget.registro == null
             ? 'Nova condição · dente ${widget.tooth}'
             : 'Editar condição · dente ${widget.tooth}',
       ),
@@ -192,6 +214,12 @@ class _RegistroDialogState extends State<_RegistroDialog> {
                         value == null ? 'Selecione a face.' : null,
                   ),
                 ),
+                if (widget.aprovada case final aprovada?)
+                  Text(
+                    'Aprovada: ${_descreverEstado(context.read<OdontogramaViewModel>(), aprovada.estado)}. '
+                    'A mudança só vale quando o professor aprovar a ficha '
+                    'deste atendimento.',
+                  ),
                 AppTextField(
                   label: 'Observação (opcional)',
                   controller: _observacao,
@@ -199,6 +227,21 @@ class _RegistroDialogState extends State<_RegistroDialog> {
                   maxLines: 3,
                   textCapitalization: TextCapitalization.sentences,
                 ),
+                if (widget.aprovada != null)
+                  AppTextField(
+                    key: const Key('odontograma-motivo'),
+                    label: 'Motivo da alteração',
+                    helper:
+                        'Obrigatório, com pelo menos $_motivoMinimo caracteres.',
+                    controller: _motivo,
+                    minLines: 2,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    validator: (valor) =>
+                        (valor ?? '').trim().length < _motivoMinimo
+                        ? _erroMotivo
+                        : null,
+                  ),
                 if (_erro != null)
                   Semantics(
                     liveRegion: true,

@@ -60,6 +60,8 @@ class _PainelDente extends StatelessWidget {
     required this.onAdd,
     required this.onEdit,
     required this.onDelete,
+    required this.onAlterarAprovada,
+    required this.onRemoverAprovada,
   });
 
   final OdontogramaViewModel model;
@@ -67,7 +69,10 @@ class _PainelDente extends StatelessWidget {
   /// Nulo: só consulta.
   final int? atendimentoId;
   final VoidCallback onAdd;
-  final ValueChanged<OdontogramaRegistroModel> onEdit, onDelete;
+  final ValueChanged<OdontogramaRegistroModel> onEdit,
+      onDelete,
+      onAlterarAprovada,
+      onRemoverAprovada;
 
   @override
   Widget build(BuildContext context) {
@@ -141,9 +146,15 @@ class _PainelDente extends StatelessWidget {
                   registro: registro,
                   model: model,
                   podeAlterar: grupo.minhas,
+                  podeMudarAprovada: model.podeMudarAprovada(
+                    registro,
+                    atendimentoId,
+                  ),
                   travado: travado || model.listaDesatualizada,
                   onEdit: () => onEdit(registro),
                   onDelete: () => onDelete(registro),
+                  onAlterarAprovada: () => onAlterarAprovada(registro),
+                  onRemoverAprovada: () => onRemoverAprovada(registro),
                 ),
               ],
             ],
@@ -156,6 +167,7 @@ class _PainelDente extends StatelessWidget {
               label: const Text('Adicionar condição'),
             ),
           ],
+          if (dente != null) _historicoDoDente(context, dente),
           if (comCondicao.isNotEmpty) ...[
             const Divider(height: AppSpacing.xxl),
             Text('Dentes com condições registradas', style: text.titleMedium),
@@ -176,6 +188,37 @@ class _PainelDente extends StatelessWidget {
       ),
     );
   }
+
+  /// O que aconteceu com as marcas deste dente, inclusive as apagadas.
+  Widget _historicoDoDente(BuildContext context, int dente) {
+    final text = Theme.of(context).textTheme;
+    final secundario = text.bodyMedium!.copyWith(
+      color: context.brand.textSecondary,
+    );
+    final disponivel = model.historicoDisponivel;
+    if (disponivel == null) return const SizedBox.shrink();
+    final eventos = model.eventosDoDente(dente);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: AppSpacing.xxl),
+        Text('Histórico deste dente', style: text.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+        if (!disponivel)
+          Text(
+            'O histórico de versões ainda não está disponível no servidor.',
+            style: secundario,
+          )
+        else if (eventos.isEmpty)
+          Text('Nenhuma alteração registrada.', style: secundario)
+        else
+          for (final (i, evento) in eventos.indexed) ...[
+            if (i > 0) const Divider(height: AppSpacing.lg),
+            _EventoLinha(evento: evento, model: model),
+          ],
+      ],
+    );
+  }
 }
 
 class _Registro extends StatelessWidget {
@@ -184,15 +227,21 @@ class _Registro extends StatelessWidget {
     required this.model,
     required this.podeAlterar,
     required this.travado,
+    this.podeMudarAprovada = false,
     this.onEdit,
     this.onDelete,
+    this.onAlterarAprovada,
+    this.onRemoverAprovada,
     this.daFicha = false,
   });
 
   final OdontogramaRegistroModel registro;
   final OdontogramaViewModel model;
   final bool podeAlterar, travado;
-  final VoidCallback? onEdit, onDelete;
+
+  /// Condição aprovada que o aluno pode alterar ou remover neste atendimento.
+  final bool podeMudarAprovada;
+  final VoidCallback? onEdit, onDelete, onAlterarAprovada, onRemoverAprovada;
 
   /// Marca da ficha que está sendo revisada.
   final bool daFicha;
@@ -206,6 +255,14 @@ class _Registro extends StatelessWidget {
     final id = registro.condicaoId;
     final observacao = registro.observacao?.trim() ?? '';
     final data = registro.registradoEm;
+    final remocao = registro.tipo == TipoRegistro.remocao;
+    final substituida = switch (registro.substituiId) {
+      final id? => model.registro(id),
+      null => null,
+    };
+    final pendente = model.mudancaPendente(registro);
+    final original = model.estadoOriginal(registro);
+    final versoes = model.eventosDe(registro.id);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -219,10 +276,36 @@ class _Registro extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpacing.xs,
             children: [
-              Text(model.condicaoNome(id), style: text.titleMedium),
+              Text(
+                remocao
+                    ? 'Remover: ${model.condicaoNome(id)}'
+                    : model.condicaoNome(id),
+                style: text.titleMedium,
+              ),
               Text('Face: ${registro.face.label}', style: text.bodyMedium),
               if (observacao.isNotEmpty)
                 Text(observacao, style: text.bodyMedium),
+              if (registro.mudaAprovada && !remocao)
+                Text(
+                  substituida == null
+                      ? 'Altera uma condição aprovada.'
+                      : 'Altera a condição aprovada: '
+                            '${_descreverMudanca(model, substituida.estado, registro.estado)}',
+                  style: text.bodyMedium,
+                ),
+              if (registro.motivo case final motivo?)
+                Text('Motivo: $motivo', style: text.bodyMedium),
+              if (original != null)
+                Text(
+                  'Editada: ${_descreverMudanca(model, original, registro.estado)}',
+                  style: secundario,
+                ),
+              if (pendente != null)
+                AppIdChip(
+                  pendente.tipo == TipoRegistro.remocao
+                      ? 'Remoção pedida, aguardando revisão'
+                      : 'Alteração pedida, aguardando revisão',
+                ),
               if (data != null) Text(formatarDataHora(data), style: secundario),
               Text(
                 [
@@ -234,17 +317,42 @@ class _Registro extends StatelessWidget {
             ],
           ),
         ),
-        if (podeAlterar) ...[
+        if (versoes.length > 1)
           IconButton(
-            tooltip: 'Editar condição',
-            onPressed: travado ? null : onEdit,
-            icon: const Icon(Icons.edit_outlined, size: 20),
+            tooltip: 'Ver versões',
+            onPressed: () => _mostrarVersoes(context, model, registro),
+            icon: const Icon(Icons.history, size: 20),
           ),
+        if (podeAlterar) ...[
+          if (!remocao)
+            IconButton(
+              tooltip: 'Editar condição',
+              onPressed: travado ? null : onEdit,
+              icon: const Icon(Icons.edit_outlined, size: 20),
+            ),
           IconButton(
-            tooltip: 'Excluir condição',
+            tooltip: registro.mudaAprovada
+                ? 'Desfazer mudança'
+                : 'Excluir condição',
             color: Theme.of(context).colorScheme.error,
             onPressed: travado ? null : onDelete,
-            icon: const Icon(Icons.delete_outline, size: 20),
+            icon: Icon(
+              registro.mudaAprovada ? Icons.undo : Icons.delete_outline,
+              size: 20,
+            ),
+          ),
+        ],
+        if (podeMudarAprovada) ...[
+          IconButton(
+            tooltip: 'Alterar condição aprovada',
+            onPressed: travado ? null : onAlterarAprovada,
+            icon: const Icon(Icons.swap_horiz, size: 20),
+          ),
+          IconButton(
+            tooltip: 'Remover condição aprovada',
+            color: Theme.of(context).colorScheme.error,
+            onPressed: travado ? null : onRemoverAprovada,
+            icon: const Icon(Icons.remove_circle_outline, size: 20),
           ),
         ],
       ],

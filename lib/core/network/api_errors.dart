@@ -11,6 +11,20 @@ String? serverDetail(Object error) {
   return null;
 }
 
+/// Mensagem do servidor para uma rota que ele não conhece.
+const _rotaDesconhecida = 'Recurso não encontrado.';
+
+/// O servidor ainda não tem esta rota: `405`, ou `404` sem mensagem própria.
+/// O `404` de um registro que não existe traz a mensagem do registro
+/// (ex.: "Ficha não encontrada.") e não conta como rota inexistente.
+bool rotaInexistente(Object error) {
+  if (error is! DioException) return false;
+  final code = error.response?.statusCode;
+  if (code == 405) return true;
+  final detail = serverDetail(error);
+  return code == 404 && (detail == null || detail == _rotaDesconhecida);
+}
+
 /// A chamada não chegou ao servidor, ou a resposta não chegou a tempo.
 bool semConexao(DioException error) =>
     error.type == DioExceptionType.connectionError ||

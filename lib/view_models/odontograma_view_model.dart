@@ -24,6 +24,21 @@ class OdontogramaViewModel extends SessaoViewModel {
   /// Só a resposta do último pedido vale.
   int _pedido = 0;
 
+  List<EventoOdontogramaModel> _historico = const [];
+
+  /// Null enquanto não se sabe; falso quando o servidor não tem o histórico
+  /// ou ele falhou ao carregar (o mapa continua funcionando).
+  bool? get historicoDisponivel => _historicoDisponivel;
+  bool? _historicoDisponivel;
+
+  /// Versões de todas as marcas, da mais antiga para a mais nova.
+  List<EventoOdontogramaModel> get historico => _historico;
+
+  /// Mudanças de condições aprovadas: falso depois que o servidor mostrou
+  /// não ter a rota.
+  bool get mudancaAprovadaDisponivel => _mudancaAprovadaDisponivel;
+  bool _mudancaAprovadaDisponivel = true;
+
   int? get selectedTooth => _selectedTooth;
   List<OdontogramaRegistroModel> get registros => _registros;
   List<CondicaoOdontologicaModel> get condicoes => _condicoes;
@@ -38,12 +53,103 @@ class OdontogramaViewModel extends SessaoViewModel {
   bool mostra(int prontuarioId) => _carregado && _prontuarioId == prontuarioId;
 
   /// Registros do dente selecionado, do mais recente para o mais antigo.
+  /// Ficam de fora as marcas já substituídas e as remoções já aprovadas:
+  /// essas estão no histórico.
   List<OdontogramaRegistroModel> get selectedToothRegistros =>
-      _registros.where((r) => r.numeroDente == _selectedTooth).toList()
+      _atuais.where((r) => r.numeroDente == _selectedTooth).toList()
         ..sort((a, b) => b.id.compareTo(a.id));
 
+  /// O que o mapa desenha: as condições valendo agora e as novas ainda em
+  /// revisão. Uma mudança de condição aprovada só vale quando aprovada.
   Map<int, List<OdontogramaRegistroModel>> get registrosPorDente =>
-      agrupar(_registros);
+      agrupar(vigentes);
+
+  List<OdontogramaRegistroModel> get vigentes => [
+    for (final r in _atuais)
+      if (r.tipo == TipoRegistro.marca) r,
+  ];
+
+  Iterable<OdontogramaRegistroModel> get _atuais => _registros.where(
+    (r) =>
+        _substituidaPorAprovada(r) == null &&
+        !(r.tipo == TipoRegistro.remocao &&
+            r.situacao == SituacaoMarca.aprovada),
+  );
+
+  /// A mudança aprovada que tirou [registro] do mapa, se houver.
+  OdontogramaRegistroModel? _substituidaPorAprovada(
+    OdontogramaRegistroModel registro,
+  ) {
+    for (final r in _registros) {
+      if (r.substituiId == registro.id &&
+          r.situacao == SituacaoMarca.aprovada) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  /// A mudança ainda não aprovada de [registro], se houver.
+  OdontogramaRegistroModel? mudancaPendente(OdontogramaRegistroModel registro) {
+    for (final r in _registros) {
+      if (r.substituiId == registro.id &&
+          r.situacao != SituacaoMarca.aprovada) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  /// O registro com este id, se ainda existir.
+  OdontogramaRegistroModel? registro(int id) {
+    for (final r in _registros) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
+
+  /// Pode ser alterada ou removida dentro de [atendimentoId]: aprovada, de
+  /// outro atendimento e sem outra mudança esperando revisão.
+  bool podeMudarAprovada(
+    OdontogramaRegistroModel registro,
+    int? atendimentoId,
+  ) =>
+      _mudancaAprovadaDisponivel &&
+      atendimentoId != null &&
+      registro.atendimentoId != atendimentoId &&
+      registro.tipo == TipoRegistro.marca &&
+      registro.situacao == SituacaoMarca.aprovada &&
+      mudancaPendente(registro) == null;
+
+  /// Versões de uma marca, da mais antiga para a mais nova.
+  List<EventoOdontogramaModel> eventosDe(int registroId) => [
+    for (final e in _historico)
+      if (e.registroId == registroId) e,
+  ];
+
+  /// Versões das marcas de um dente, da mais nova para a mais antiga.
+  List<EventoOdontogramaModel> eventosDoDente(int dente) => [
+    for (final e in _historico.reversed)
+      if (e.numeroDente == dente) e,
+  ];
+
+  /// O que o atendimento fez nas marcas, da mais antiga para a mais nova.
+  List<EventoOdontogramaModel> eventosDoAtendimento(int atendimentoId) => [
+    for (final e in _historico)
+      if (e.atendimentoId == atendimentoId) e,
+  ];
+
+  /// Como a marca estava quando foi criada, se ela mudou depois.
+  /// Null quando não houve edição (ou sem histórico).
+  EstadoMarca? estadoOriginal(OdontogramaRegistroModel registro) {
+    final eventos = eventosDe(registro.id);
+    if (!eventos.any((e) => e.acao == AcaoOdontograma.editada)) return null;
+    final criada = eventos
+        .where((e) => e.acao == AcaoOdontograma.criada)
+        .firstOrNull;
+    return criada?.depois ??
+        eventos.firstWhere((e) => e.acao == AcaoOdontograma.editada).antes;
+  }
 
   static Map<int, List<OdontogramaRegistroModel>> agrupar(
     Iterable<OdontogramaRegistroModel> registros,
@@ -109,6 +215,10 @@ class OdontogramaViewModel extends SessaoViewModel {
     // Ao abrir, nunca sobra o odontograma anterior.
     if (!manterDente || !mostra(prontuarioId)) {
       _registros = const [];
+      _historico = const [];
+      _historicoDisponivel = null;
+      // Ao abrir de novo, tenta outra vez: o servidor pode ter ganhado a rota.
+      _mudancaAprovadaDisponivel = true;
       _selectedTooth = null;
       _carregado = false;
       _listaDesatualizada = false;
@@ -119,13 +229,16 @@ class OdontogramaViewModel extends SessaoViewModel {
     _errorMessage = null;
     notifyListeners();
     try {
+      final historico = _buscarHistorico(prontuarioId);
       final (registros, condicoes) = await (
         repository.listByProntuario(prontuarioId),
         repository.listCondicoes(),
       ).wait;
+      final eventos = await historico;
       if (pedido != _pedido) return;
       _registros = registros;
       _condicoes = condicoes;
+      _aplicarHistorico(eventos);
       _carregado = true;
       _listaDesatualizada = false;
     } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (error) {
@@ -163,6 +276,51 @@ class OdontogramaViewModel extends SessaoViewModel {
     });
   }
 
+  /// Altera uma condição aprovada no atendimento aberto. A mudança vai para
+  /// a revisão com a ficha.
+  Future<String?> alterarAprovada(
+    OdontogramaRegistroModel aprovada,
+    OdontogramaRegistroInput input, {
+    required String motivo,
+  }) => _mudarAprovada(
+    (atendimentoId) => repository.alterarAprovada(
+      atendimentoId: atendimentoId,
+      registroId: aprovada.id,
+      input: input,
+      motivo: motivo,
+    ),
+  );
+
+  /// Pede a remoção de uma condição aprovada no atendimento aberto.
+  Future<String?> removerAprovada(
+    OdontogramaRegistroModel aprovada, {
+    required String motivo,
+  }) => _mudarAprovada(
+    (atendimentoId) => repository.removerAprovada(
+      atendimentoId: atendimentoId,
+      registroId: aprovada.id,
+      motivo: motivo,
+    ),
+  );
+
+  Future<String?> _mudarAprovada(
+    Future<void> Function(int atendimentoId) mudar,
+  ) async {
+    final atendimentoId = _atendimentoId;
+    if (atendimentoId == null) {
+      return 'Nenhum atendimento ativo para registrar.';
+    }
+    final erro = await _run(() async {
+      try {
+        await mudar(atendimentoId);
+      } on OdontogramaRecursoIndisponivel {
+        _mudancaAprovadaDisponivel = false;
+        rethrow;
+      }
+    });
+    return erro;
+  }
+
   Future<String?> remove(OdontogramaRegistroModel registro) async {
     return _run(
       () => repository.delete(
@@ -180,6 +338,10 @@ class OdontogramaViewModel extends SessaoViewModel {
     notifyListeners();
     try {
       await action();
+    } on OdontogramaRecursoIndisponivel {
+      _isSaving = false;
+      notifyListeners();
+      return _semMudancaAprovada;
     } catch (error) {
       _isSaving = false;
       notifyListeners();
@@ -189,9 +351,12 @@ class OdontogramaViewModel extends SessaoViewModel {
     if (_prontuarioId == prontuarioId) {
       final pedido = ++_pedido;
       try {
+        final historico = _buscarHistorico(prontuarioId);
         final registros = await repository.listByProntuario(prontuarioId);
+        final eventos = await historico;
         if (pedido == _pedido) {
           _registros = registros;
+          _aplicarHistorico(eventos);
           _listaDesatualizada = false;
         }
       } catch (_) {
@@ -203,6 +368,27 @@ class OdontogramaViewModel extends SessaoViewModel {
     notifyListeners();
     return null;
   }
+
+  /// Null quando não veio (rota inexistente ou falha): o resto continua.
+  Future<List<EventoOdontogramaModel>?> _buscarHistorico(
+    int prontuarioId,
+  ) async {
+    try {
+      return await repository.listHistorico(prontuarioId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _aplicarHistorico(List<EventoOdontogramaModel>? eventos) {
+    _historicoDisponivel = eventos != null;
+    _historico = eventos ?? const [];
+  }
+
+  static const _semMudancaAprovada =
+      'O servidor ainda não permite alterar ou remover condições aprovadas. '
+      'Se a condição mudou, registre a condição atual como uma marca nova '
+      'neste atendimento: o professor verá o antes e o agora.';
 
   static const _loadFailed = 'Não foi possível carregar o odontograma.';
   static const _saveFailed = 'Não foi possível salvar a alteração.';

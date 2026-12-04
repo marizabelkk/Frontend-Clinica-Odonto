@@ -104,13 +104,6 @@ class ProfessorRepository {
         data: {'motivo': motivo},
       );
 
-  /// `404` sem a mensagem da API, ou `405`: a rota ainda não existe.
-  static bool rotaInexistente(Object error) {
-    if (error is! DioException) return false;
-    final code = error.response?.statusCode;
-    return code == 405 || (code == 404 && serverDetail(error) == null);
-  }
-
   /// O filtro `status=ANULADA` recusado: o servidor ainda não conhece o status.
   static bool statusRecusado(Object error) =>
       error is DioException &&

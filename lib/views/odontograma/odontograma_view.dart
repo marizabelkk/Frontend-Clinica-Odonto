@@ -11,6 +11,7 @@ import '../../view_models/odontograma_view_model.dart';
 import 'widgets/grafico_odontograma.dart';
 import 'widgets/mapa_dentes.dart';
 
+part 'widgets/historico_odontograma.dart';
 part 'widgets/odontograma_da_ficha.dart';
 part 'widgets/odontograma_detalhes_widgets.dart';
 part 'widgets/registro_odontograma_dialog.dart';
@@ -65,7 +66,7 @@ class _OdontogramaViewState extends State<OdontogramaView> {
         tooth: dente,
         condicoes: model.condicoes,
         registro: registro,
-        onSalvar: (input) => model.save(input, registro: registro),
+        onSalvar: (input, _) => model.save(input, registro: registro),
       ),
     );
     if (salvou != true || !mounted) return;
@@ -77,17 +78,61 @@ class _OdontogramaViewState extends State<OdontogramaView> {
 
   Future<void> _excluir(OdontogramaRegistroModel registro) async {
     final model = context.read<OdontogramaViewModel>();
+    // Desfazer o pedido de mudança devolve a condição aprovada como estava.
+    final desfaz = registro.mudaAprovada;
     final confirmou = await showAppConfirm(
       context,
-      title: 'Excluir condição?',
-      message:
-          '${model.condicaoNome(registro.condicaoId)} · face ${registro.face.label.toLowerCase()} do dente ${registro.numeroDente}.',
-      confirmLabel: 'Excluir',
+      title: desfaz ? 'Desfazer a mudança?' : 'Excluir condição?',
+      message: desfaz
+          ? 'A condição aprovada continua como estava.'
+          : '${model.condicaoNome(registro.condicaoId)} · face ${registro.face.label.toLowerCase()} do dente ${registro.numeroDente}.',
+      confirmLabel: desfaz ? 'Desfazer' : 'Excluir',
     );
     if (!confirmou || !mounted) return;
     final erro = await model.remove(registro);
     if (!mounted) return;
-    showAppSnackBar(context, erro ?? 'Condição excluída.');
+    showAppSnackBar(
+      context,
+      erro ?? (desfaz ? 'Mudança desfeita.' : 'Condição excluída.'),
+    );
+  }
+
+  Future<void> _alterarAprovada(OdontogramaRegistroModel aprovada) async {
+    final model = context.read<OdontogramaViewModel>();
+    final salvou = await showDialog<bool>(
+      context: context,
+      builder: (_) => ChangeNotifierProvider.value(
+        value: model,
+        child: _RegistroDialog(
+          tooth: aprovada.numeroDente,
+          condicoes: model.condicoes,
+          aprovada: aprovada,
+          onSalvar: (input, motivo) =>
+              model.alterarAprovada(aprovada, input, motivo: motivo!),
+        ),
+      ),
+    );
+    if (salvou == true && mounted) {
+      showAppSnackBar(context, 'Alteração enviada com a ficha para revisão.');
+    }
+  }
+
+  Future<void> _removerAprovada(OdontogramaRegistroModel aprovada) async {
+    final model = context.read<OdontogramaViewModel>();
+    final pediu = await showDialog<bool>(
+      context: context,
+      builder: (_) => ChangeNotifierProvider.value(
+        value: model,
+        child: _MotivoDialog(
+          aprovada: aprovada,
+          onConfirmar: (motivo) =>
+              model.removerAprovada(aprovada, motivo: motivo),
+        ),
+      ),
+    );
+    if (pediu == true && mounted) {
+      showAppSnackBar(context, 'Remoção enviada com a ficha para revisão.');
+    }
   }
 
   @override
@@ -185,6 +230,8 @@ class _OdontogramaViewState extends State<OdontogramaView> {
       onAdd: _salvar,
       onEdit: (registro) => _salvar(registro: registro),
       onDelete: _excluir,
+      onAlterarAprovada: _alterarAprovada,
+      onRemoverAprovada: _removerAprovada,
     );
 
     return Column(

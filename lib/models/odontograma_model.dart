@@ -67,6 +67,22 @@ enum SituacaoMarca {
   }
 }
 
+/// O que o registro representa. Sem o campo na API, é uma marca comum.
+enum TipoRegistro {
+  /// Condição no dente.
+  marca('MARCA'),
+
+  /// Pedido de remover uma condição já aprovada ([substituiId]).
+  remocao('REMOCAO');
+
+  const TipoRegistro(this.apiValue);
+
+  final String apiValue;
+
+  static TipoRegistro tentar(Object? value) =>
+      value == remocao.apiValue ? remocao : marca;
+}
+
 /// Uma condição registrada em um dente/face durante um atendimento.
 class OdontogramaRegistroModel {
   const OdontogramaRegistroModel({
@@ -78,7 +94,29 @@ class OdontogramaRegistroModel {
     this.observacao,
     this.registradoEm,
     this.situacao,
+    this.tipo = TipoRegistro.marca,
+    this.substituiId,
+    this.motivo,
   });
+
+  /// Marca de um atendimento anterior, já aprovada, que este registro altera
+  /// (tipo marca) ou remove (tipo remoção). Null numa marca nova.
+  final int? substituiId;
+
+  final TipoRegistro tipo;
+
+  /// Por que a condição aprovada muda. Só com [substituiId].
+  final String? motivo;
+
+  /// Altera ou remove uma condição já aprovada.
+  bool get mudaAprovada => substituiId != null;
+
+  EstadoMarca get estado => EstadoMarca(
+    numeroDente: numeroDente,
+    face: face,
+    condicaoId: condicaoId,
+    observacao: observacao,
+  );
 
   final int id;
   final int atendimentoId;
@@ -99,7 +137,119 @@ class OdontogramaRegistroModel {
         observacao: json['observacao'] as String?,
         registradoEm: parseApiDate(json['registrado_em']),
         situacao: SituacaoMarca.tentar(json['situacao']),
+        tipo: TipoRegistro.tentar(json['tipo']),
+        substituiId: json['substitui_id'] is int
+            ? json['substitui_id'] as int
+            : null,
+        motivo: switch (json['motivo']) {
+          final String texto when texto.trim().isNotEmpty => texto.trim(),
+          _ => null,
+        },
       );
+}
+
+/// Como a marca estava num momento: antes ou depois de uma mudança.
+class EstadoMarca {
+  const EstadoMarca({
+    required this.numeroDente,
+    required this.face,
+    required this.condicaoId,
+    this.observacao,
+  });
+
+  final int numeroDente;
+  final FaceDente face;
+  final int condicaoId;
+  final String? observacao;
+
+  /// Null se faltar algum dado ou a face for desconhecida.
+  static EstadoMarca? tentar(Object? json) {
+    if (json is! Map) return null;
+    final dente = json['numero_dente'], condicao = json['condicao_id'];
+    if (dente is! int || condicao is! int) return null;
+    final face = FaceDente.values
+        .where((f) => f.apiValue == json['face'])
+        .firstOrNull;
+    if (face == null) return null;
+    final observacao = json['observacao'];
+    return EstadoMarca(
+      numeroDente: dente,
+      face: face,
+      condicaoId: condicao,
+      observacao: observacao is String && observacao.trim().isNotEmpty
+          ? observacao.trim()
+          : null,
+    );
+  }
+}
+
+/// O que aconteceu com uma marca.
+enum AcaoOdontograma {
+  criada('CRIADA', 'Marca criada'),
+  editada('EDITADA', 'Marca editada'),
+  excluida('EXCLUIDA', 'Marca apagada'),
+
+  /// Ação que o app ainda não conhece.
+  desconhecida('', 'Alteração');
+
+  const AcaoOdontograma(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static AcaoOdontograma tentar(Object? value) => values.firstWhere(
+    (acao) => acao != desconhecida && acao.apiValue == value,
+    orElse: () => desconhecida,
+  );
+}
+
+/// Uma versão de uma marca (`GET prontuarios/{id}/odontograma/historico`).
+class EventoOdontogramaModel {
+  const EventoOdontogramaModel({
+    required this.registroId,
+    required this.atendimentoId,
+    required this.acao,
+    this.antes,
+    this.depois,
+    this.autor,
+    this.em,
+  });
+
+  final int registroId;
+  final int atendimentoId;
+  final AcaoOdontograma acao;
+
+  /// Null na criação.
+  final EstadoMarca? antes;
+
+  /// Null quando a marca foi apagada.
+  final EstadoMarca? depois;
+  final String? autor;
+  final DateTime? em;
+
+  /// O dente da marca, antes ou depois.
+  int? get numeroDente => (depois ?? antes)?.numeroDente;
+
+  /// Null se o item não tiver o mínimo para ser mostrado.
+  static EventoOdontogramaModel? tentar(Object? json) {
+    if (json is! Map) return null;
+    final registro = json['registro_id'], atendimento = json['atendimento_id'];
+    if (registro is! int || atendimento is! int) return null;
+    final antes = EstadoMarca.tentar(json['antes']);
+    final depois = EstadoMarca.tentar(json['depois']);
+    if (antes == null && depois == null) return null;
+    return EventoOdontogramaModel(
+      registroId: registro,
+      atendimentoId: atendimento,
+      acao: AcaoOdontograma.tentar(json['acao']),
+      antes: antes,
+      depois: depois,
+      autor: json['usuario_nome'] is String
+          ? json['usuario_nome'] as String
+          : null,
+      em: parseApiDate(json['criado_em']),
+    );
+  }
 }
 
 /// Dados enviados ao criar/editar um registro.

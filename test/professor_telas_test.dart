@@ -534,7 +534,7 @@ void main() {
         expect(adapter.pedidos, isNot(contains(chamada)));
 
         // rota ainda inexistente no servidor
-        adapter.anularResposta = (404, const <String, Object>{});
+        adapter.anularResposta = (404, {'detail': 'Recurso não encontrado.'});
         await tocar(tester, confirmar);
         await tocar(tester, find.widgetWithText(FilledButton, 'Anular'));
         expect(
