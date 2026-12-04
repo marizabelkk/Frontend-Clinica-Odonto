@@ -59,10 +59,8 @@ void main() {
       for (var i = 0; i < 2; i++) {
         expect(tester.takeException(), isNull);
         expect(find.text('Olá, Rita!'), findsOneWidget);
-        expect(
-          find.text('Cadastrados recentemente'),
-          largura >= 1024 ? findsOneWidget : findsNothing,
-        );
+        expect(find.text('Resumo'), findsOneWidget);
+        expect(find.text('Cadastrados recentemente'), findsOneWidget);
         tema.toggle();
         await tester.pumpAndSettle();
       }
@@ -99,6 +97,40 @@ void main() {
     expect(
       tester.getTopLeft(find.text('Paciente 2')).dy,
       lessThan(tester.getTopLeft(find.text('Paciente 3')).dy),
+    );
+  });
+
+  testWidgets('no celular, o Início também mostra números e cadastros', (
+    tester,
+  ) async {
+    await _entrar(tester, 390);
+    AppKpiCard kpi(String nome) =>
+        tester.widget(find.widgetWithText(AppKpiCard, nome));
+    expect(kpi('Pacientes cadastrados').value, '7');
+    expect(kpi('Cadastros hoje').value, '1');
+    // números antes dos atalhos, um embaixo do outro
+    expect(
+      tester.getTopLeft(find.text('Resumo')).dy,
+      lessThan(tester.getTopLeft(find.text('Acesso rápido')).dy),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Maria Antonieta de Albuquerque'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Prontuário 000012'), findsOneWidget);
+  });
+
+  testWidgets('no computador, números e atalhos dividem a mesma linha', (
+    tester,
+  ) async {
+    await _entrar(tester, 1440);
+    final numero = tester.getTopLeft(find.byType(AppKpiCard).first);
+    final atalho = tester.getTopLeft(find.byType(AppQuickAction).last);
+    expect(atalho.dy, numero.dy);
+    expect(
+      tester.getTopLeft(find.text('Acesso rápido')).dx,
+      tester.getTopLeft(find.byType(AppQuickAction).first).dx,
     );
   });
 

@@ -31,8 +31,7 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Números e tabela só existem no computador.
-    if (!context.isExpanded || _pediuDados) return;
+    if (_pediuDados) return;
     _pediuDados = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _recarregar();
@@ -67,6 +66,7 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
         context.watch<AutenticacaoViewModel>().usuario?.nome ?? 'Recepção';
     final primeiroNome = nome.split(' ').first;
     const linhaPerfil = 'Recepção · Gestão de pacientes';
+    final model = context.watch<PacienteViewModel>();
     AppSearchField busca({bool floating = false}) => AppSearchField(
       readOnly: true,
       floating: floating,
@@ -80,11 +80,7 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
           search: busca(),
           themeButton: const BotaoAlternarTema(),
         ),
-        body: SingleChildScrollView(
-          child: AppPageBody(
-            child: _desktop(context.watch<PacienteViewModel>()),
-          ),
-        ),
+        body: SingleChildScrollView(child: AppPageBody(child: _painel(model))),
       );
     }
     final compact = context.isCompact;
@@ -96,31 +92,31 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
               subtitle: linhaPerfil,
               actions: const [BotaoAlternarTema(color: Colors.white)],
             ),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          if (compact)
-            HeroHeader(
-              firstName: primeiroNome,
-              profileLine: linhaPerfil,
-              overlap: busca(floating: true),
-            ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.pageCompact),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!compact) ...[
-                  busca(),
-                  const SizedBox(height: AppSpacing.xl),
+      body: RefreshIndicator(
+        onRefresh: _recarregar,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            if (compact)
+              HeroHeader(
+                firstName: primeiroNome,
+                profileLine: linhaPerfil,
+                overlap: busca(floating: true),
+              ),
+            AppPageBody(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!compact) ...[
+                    busca(),
+                    const SizedBox(height: AppSpacing.xl),
+                  ],
+                  _painel(model),
                 ],
-                _acessoRapido(),
-                const SizedBox(height: AppSpacing.xl),
-                _aviso,
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -131,71 +127,101 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
         'A recepção pode manter os dados cadastrais. O acesso às informações clínicas permanece restrito aos perfis autorizados.',
   );
 
-  Widget _acessoRapido() => Column(
+  Widget _titulo(String texto) =>
+      Text(texto, style: Theme.of(context).textTheme.titleLarge);
+
+  /// Números, atalhos, últimos cadastros e o aviso, em qualquer largura.
+  Widget _painel(PacienteViewModel model) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text('Acesso rápido', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: AppSpacing.md),
-      AppCardGrid(
-        children: [
-          AppQuickAction(
-            icon: Icons.person_search_outlined,
-            title: 'Buscar pacientes',
-            description: 'Por nome, CPF ou código.',
-            onTap: _abrirPacientes,
-          ),
-          AppQuickAction(
-            icon: Icons.person_add_alt_1_outlined,
-            title: 'Cadastrar paciente',
-            description: 'Crie cadastro e prontuário.',
-            onTap: _cadastrar,
-          ),
-        ],
-      ),
+      _resumoEAtalhos(model),
+      const SizedBox(height: AppSpacing.xl),
+      _recentes(model),
+      const SizedBox(height: AppSpacing.xl),
+      _aviso,
     ],
   );
 
-  Widget _desktop(PacienteViewModel model) {
-    final pacientes = model.pacientes;
-    final carregando = model.isLoading && pacientes.isEmpty;
-    final erro = model.errorMessage;
-    final semDados = carregando || erro != null;
-    final agora = DateTime.now();
-    final hoje = pacientes
-        .where((p) => DateUtils.isSameDay(p.criadoEm, agora))
+  /// No computador, números e atalhos dividem uma linha de quatro cartões,
+  /// cada metade com o seu título. Nas telas menores, ficam um embaixo do
+  /// outro, dois cartões por linha.
+  Widget _resumoEAtalhos(PacienteViewModel model) {
+    final semDados =
+        (model.isLoading && model.pacientes.isEmpty) ||
+        model.errorMessage != null;
+    final hoje = model.pacientes
+        .where((p) => DateUtils.isSameDay(p.criadoEm, DateTime.now()))
         .length;
-    final recentes = pacientes.where((p) => p.criadoEm != null).toList()
-      ..sort((a, b) => b.criadoEm!.compareTo(a.criadoEm!));
-
+    final numeros = [
+      AppKpiCard(
+        icon: Icons.people_outline,
+        value: semDados ? '—' : '${model.pacientes.length}',
+        label: 'Pacientes cadastrados',
+        onTap: _abrirPacientes,
+      ),
+      AppKpiCard(
+        icon: Icons.today_outlined,
+        value: semDados ? '—' : '$hoje',
+        label: 'Cadastros hoje',
+      ),
+    ];
+    final atalhos = [
+      AppQuickAction(
+        icon: Icons.person_search_outlined,
+        title: 'Buscar pacientes',
+        description: 'Por nome, CPF ou código.',
+        onTap: _abrirPacientes,
+      ),
+      AppQuickAction(
+        icon: Icons.person_add_alt_1_outlined,
+        title: 'Cadastrar paciente',
+        description: 'Crie cadastro e prontuário.',
+        onTap: _cadastrar,
+      ),
+    ];
+    if (context.isExpanded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Mesmo espaço entre colunas da grade: cada título fica sobre os
+          // seus dois cartões.
+          Row(
+            spacing: AppSpacing.lg,
+            children: [
+              Expanded(child: _titulo('Resumo')),
+              Expanded(child: _titulo('Acesso rápido')),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppCardGrid(children: [...numeros, ...atalhos]),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppCardGrid(
-          children: [
-            AppKpiCard(
-              icon: Icons.people_outline,
-              value: semDados ? '—' : '${pacientes.length}',
-              label: 'Pacientes cadastrados',
-              onTap: _abrirPacientes,
-            ),
-            AppKpiCard(
-              icon: Icons.today_outlined,
-              value: semDados ? '—' : '$hoje',
-              label: 'Cadastros hoje',
-            ),
-          ],
-        ),
+        _titulo('Resumo'),
+        const SizedBox(height: AppSpacing.md),
+        AppCardGrid(children: numeros),
         const SizedBox(height: AppSpacing.xl),
-        _acessoRapido(),
-        const SizedBox(height: AppSpacing.xl),
+        _titulo('Acesso rápido'),
+        const SizedBox(height: AppSpacing.md),
+        AppCardGrid(children: atalhos),
+      ],
+    );
+  }
+
+  Widget _recentes(PacienteViewModel model) {
+    final pacientes = model.pacientes;
+    final erro = model.errorMessage;
+    final recentes = pacientes.where((p) => p.criadoEm != null).toList()
+      ..sort((a, b) => b.criadoEm!.compareTo(a.criadoEm!));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Row(
           children: [
-            Expanded(
-              child: Text(
-                'Cadastrados recentemente',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
+            Expanded(child: _titulo('Cadastrados recentemente')),
             TextButton.icon(
               onPressed: _abrirPacientes,
               iconAlignment: IconAlignment.end,
@@ -205,7 +231,7 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        if (carregando)
+        if (model.isLoading && pacientes.isEmpty)
           const AppListSkeleton()
         else if (erro != null)
           AppErrorState(
@@ -240,11 +266,12 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
                 cell: (_, p) => Text(formatarDataHora(p.criadoEm!)),
               ),
             ],
-            listItemBuilder: (_, p) =>
-                AppListItem(title: p.nomeCompleto ?? 'Paciente'),
+            listItemBuilder: (_, p) => AppListItem(
+              title: p.nomeCompleto ?? 'Paciente',
+              line1: 'Prontuário ${formatarProntuario(p.prontuarioId)}',
+              line2: 'Cadastrado em ${formatarDataHora(p.criadoEm!)}',
+            ),
           ),
-        const SizedBox(height: AppSpacing.xl),
-        _aviso,
       ],
     );
   }
