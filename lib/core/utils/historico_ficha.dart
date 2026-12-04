@@ -82,8 +82,15 @@ DecisaoRegistradaModel? _retirarDecisao(
   HistoricoFichaModel mudanca,
   List<DecisaoRegistradaModel> restantes,
 ) {
-  // Cancelar o envio volta a "correção", mas não é decisão de professor.
-  if (mudanca.evento == 'ENVIO_CANCELADO') return null;
+  // Cancelar o envio volta a "correção", mas não é decisão de professor;
+  // transferir a correção também não.
+  if (const {
+    'ENVIO_CANCELADO',
+    'CORRECAO_TRANSFERIDA',
+    'CORRECAO_REASSUMIDA',
+  }.contains(mudanca.evento)) {
+    return null;
+  }
   DecisaoRegistradaModel? melhor;
   Duration? menor;
   for (final decisao in restantes) {
@@ -125,6 +132,9 @@ String _titulo(
 }) {
   if (_reaberta(mudanca)) return 'Reaberta para correção';
   if (mudanca.evento == 'ENVIO_CANCELADO') return 'Envio cancelado';
+  // A correção passou para outro aluno (ex.: o autor ficou inativo).
+  if (mudanca.evento == 'CORRECAO_TRANSFERIDA') return 'Correção transferida';
+  if (mudanca.evento == 'CORRECAO_REASSUMIDA') return 'Correção reassumida';
   final anterior = mudanca.statusAnterior;
   final reenvio = anterior == null
       ? houveCorrecao

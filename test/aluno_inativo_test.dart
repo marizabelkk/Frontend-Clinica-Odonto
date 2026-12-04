@@ -97,4 +97,31 @@ void main() {
     final semMarca = montarHistorico(historico, const []);
     expect(semMarca.any((i) => i.autorInativo), isFalse);
   });
+
+  test('transferência da correção tem título próprio e não pega decisão', () {
+    final itens = montarHistorico(
+      [
+        HistoricoFichaModel(
+          statusNovo: 'CORRECAO_SOLICITADA',
+          statusAnterior: 'CORRECAO_SOLICITADA',
+          evento: 'CORRECAO_TRANSFERIDA',
+          usuarioId: 7,
+          usuarioNome: 'Carla',
+          criadoEm: DateTime(2026, 12, 3),
+        ),
+      ],
+      [
+        DecisaoRegistradaModel(
+          decisao: 'CORRECAO_SOLICITADA',
+          professorId: 7,
+          professorNome: 'Carla',
+          observacao: 'Refaça a anamnese.',
+          criadoEm: DateTime(2026, 12, 3),
+        ),
+      ],
+    );
+    expect(itens.first.titulo, 'Correção transferida');
+    expect(itens.first.observacao, isNull);
+    expect(itens.last.observacao, 'Refaça a anamnese.');
+  });
 }
