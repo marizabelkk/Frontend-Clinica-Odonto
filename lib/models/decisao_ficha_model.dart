@@ -10,11 +10,53 @@ String statusFichaLabel(String? status) => switch (status) {
   _ => status,
 };
 
+/// Ex.: "Ana Souza (Coordenação)". Professor e aluno ficam só com o nome.
+String? _comPerfil(Object? nome, Object? perfil) =>
+    nome is String && perfil == 'ADMIN'
+    ? '$nome (Coordenação)'
+    : nome as String?;
+
+/// Ficha reaberta depois de aprovada: quem aprovou primeiro, quem reabriu por
+/// último e, se já houve, o reenvio do aluno.
+class ReaberturaModel {
+  const ReaberturaModel({
+    required this.atual,
+    this.aprovadaPor,
+    this.aprovadaEm,
+    this.reabertaPor,
+    this.reabertaEm,
+    this.reenviadaPor,
+    this.reenviadaEm,
+  });
+
+  /// A ficha está em correção por causa desta reabertura.
+  final bool atual;
+  final String? aprovadaPor, reabertaPor, reenviadaPor;
+  final DateTime? aprovadaEm, reabertaEm, reenviadaEm;
+
+  /// Null quando a ficha nunca foi reaberta.
+  static ReaberturaModel? tentar(Object? json) => json is Map
+      ? ReaberturaModel(
+          atual: json['atual'] == true,
+          aprovadaPor: json['aprovada_por'] as String?,
+          aprovadaEm: parseApiDate(json['aprovada_em']),
+          reabertaPor: _comPerfil(
+            json['reaberta_por'],
+            json['reaberta_perfil'],
+          ),
+          reabertaEm: parseApiDate(json['reaberta_em']),
+          reenviadaPor: json['reenviada_por'] as String?,
+          reenviadaEm: parseApiDate(json['reenviada_em']),
+        )
+      : null;
+}
+
 /// Decisão de um professor: em `GET fichas/{id}/aprovacoes` ou, sem a
 /// observação, no campo `ultima_decisao` da ficha e do atendimento.
 class DecisaoRegistradaModel {
   const DecisaoRegistradaModel({
     required this.decisao,
+    this.reabertura = false,
     this.professorId,
     this.professorNome,
     this.observacao,
@@ -22,6 +64,9 @@ class DecisaoRegistradaModel {
   });
 
   final String decisao;
+
+  /// Correção pedida depois de aprovada.
+  final bool reabertura;
   final int? professorId;
   final String? professorNome;
   final String? observacao;
@@ -30,8 +75,12 @@ class DecisaoRegistradaModel {
   factory DecisaoRegistradaModel.fromJson(Map<String, dynamic> json) =>
       DecisaoRegistradaModel(
         decisao: json['decisao'] as String,
+        reabertura: json['reabertura'] == true,
         professorId: json['professor_id'] as int?,
-        professorNome: json['professor_nome'] as String?,
+        professorNome: _comPerfil(
+          json['professor_nome'],
+          json['professor_perfil'],
+        ),
         observacao: json['observacao'] as String?,
         criadoEm: parseApiDate(json['criado_em']),
       );
@@ -41,13 +90,32 @@ class DecisaoRegistradaModel {
       ? DecisaoRegistradaModel.fromJson(Map<String, dynamic>.from(json))
       : null;
 
+  /// A última decisão de uma ficha ou atendimento da API.
+  static DecisaoRegistradaModel? daFicha(Map<String, dynamic> json) {
+    final decisao = tentar(json['ultima_decisao']);
+    final reabertura = ReaberturaModel.tentar(json['reabertura']);
+    if (decisao == null || reabertura?.atual != true) return decisao;
+    return DecisaoRegistradaModel(
+      decisao: decisao.decisao,
+      reabertura: true,
+      professorNome: reabertura!.reabertaPor,
+      criadoEm: decisao.criadoEm,
+    );
+  }
+
+  String get titulo =>
+      reabertura ? 'Reaberta para correção' : statusFichaLabel(decisao);
+
   /// Abaixo do chip de status, que já diz a decisão. Ex.: "Por Ana Souza".
-  String? get porQuem => professorNome == null ? null : 'Por $professorNome';
+  String? get porQuem => professorNome == null
+      ? null
+      : '${reabertura ? 'Reaberta por' : 'Por'} $professorNome';
 
   /// Ex.: "Aprovada por Ana Souza".
   String get resumo {
-    final status = statusFichaLabel(decisao);
-    return professorNome == null ? status : '$status por $professorNome';
+    if (professorNome == null) return titulo;
+    final acao = reabertura ? 'Reaberta' : titulo;
+    return '$acao por $professorNome';
   }
 }
 
@@ -56,6 +124,7 @@ class HistoricoFichaModel {
   const HistoricoFichaModel({
     required this.statusNovo,
     this.statusAnterior,
+    this.evento,
     this.usuarioId,
     this.usuarioNome,
     this.criadoEm,
@@ -63,6 +132,9 @@ class HistoricoFichaModel {
 
   final String statusNovo;
   final String? statusAnterior;
+
+  /// O que aconteceu, dito pela API (ex.: `REABERTA`).
+  final String? evento;
   final int? usuarioId;
   final String? usuarioNome;
   final DateTime? criadoEm;
@@ -71,8 +143,9 @@ class HistoricoFichaModel {
       HistoricoFichaModel(
         statusNovo: json['status_novo'] as String,
         statusAnterior: json['status_anterior'] as String?,
+        evento: json['evento'] as String?,
         usuarioId: json['usuario_id'] as int?,
-        usuarioNome: json['usuario_nome'] as String?,
+        usuarioNome: _comPerfil(json['usuario_nome'], json['usuario_perfil']),
         criadoEm: parseApiDate(json['criado_em']),
       );
 }

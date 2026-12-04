@@ -163,6 +163,86 @@ void main() {
     expect(itens.map((i) => i.observacao), ['a', 'b', 'c']);
   });
 
+  test('histórico conta cancelamento, reabertura e nova aprovação', () {
+    var minuto = 0;
+    HistoricoFichaModel h(
+      String? anterior,
+      String novo,
+      String evento,
+      String nome, [
+      String perfil = 'PROFESSOR',
+    ]) => HistoricoFichaModel.fromJson({
+      'status_anterior': anterior,
+      'status_novo': novo,
+      'evento': evento,
+      'usuario_nome': nome,
+      'usuario_perfil': perfil,
+      'criado_em': '2026-11-30T10:${(minuto++).toString().padLeft(2, '0')}:00',
+    });
+    const r = 'RASCUNHO', ag = 'AGUARDANDO_APROVACAO';
+    const c = 'CORRECAO_SOLICITADA', ap = 'APROVADA';
+    final itens = montarHistorico(
+      [
+        h(null, r, 'CRIADA', 'Joana', 'ALUNO'),
+        h(r, ag, 'ENVIADA', 'Joana', 'ALUNO'),
+        h(ag, r, 'ENVIO_CANCELADO', 'Joana', 'ALUNO'),
+        h(r, ag, 'ENVIADA', 'Joana', 'ALUNO'),
+        h(ag, ap, 'APROVADA', _carla),
+        h(ap, c, 'REABERTA', 'Fernanda', 'ADMIN'),
+        h(c, ag, 'REENVIADA', 'Joana', 'ALUNO'),
+        h(ag, c, 'ENVIO_CANCELADO', 'Joana', 'ALUNO'),
+        h(c, ag, 'REENVIADA', 'Joana', 'ALUNO'),
+        h(ag, ap, 'APROVADA', _bento),
+      ],
+      [
+        DecisaoRegistradaModel.fromJson({
+          'decisao': c,
+          'reabertura': true,
+          'professor_nome': 'Fernanda',
+          'professor_perfil': 'ADMIN',
+          'observacao': 'motivo',
+          'criado_em': '2026-11-30T10:05:00',
+        }),
+      ],
+    );
+    expect(
+      [for (final i in itens) (i.titulo, i.autor, i.observacao)],
+      [
+        ('Ficha criada', 'Joana', null),
+        ('Enviada para aprovação', 'Joana', null),
+        ('Envio cancelado', 'Joana', null),
+        ('Enviada para aprovação', 'Joana', null),
+        ('Ficha aprovada', _carla, null),
+        ('Reaberta para correção', 'Fernanda (Coordenação)', 'motivo'),
+        ('Reenviada após correção', 'Joana', null),
+        ('Envio cancelado', 'Joana', null),
+        ('Reenviada após correção', 'Joana', null),
+        ('Ficha aprovada novamente', _bento, null),
+      ],
+    );
+  });
+
+  test('ficha reaberta diz quem reabriu', () {
+    final decisao = DecisaoRegistradaModel.daFicha({
+      'ultima_decisao': {
+        'decisao': 'CORRECAO_SOLICITADA',
+        'professor_nome': 'Fernanda',
+      },
+      'reabertura': {
+        'atual': true,
+        'reaberta_por': 'Fernanda',
+        'reaberta_perfil': 'ADMIN',
+      },
+    })!;
+    expect(decisao.resumo, 'Reaberta por Fernanda (Coordenação)');
+    expect(decisao.porQuem, 'Reaberta por Fernanda (Coordenação)');
+    expect(
+      tituloObservacao(decisao),
+      'Ficha reaberta por Fernanda (Coordenação)',
+    );
+    expect(ReaberturaModel.tentar(null), isNull);
+  });
+
   test('muitos passos na mesma hora mantêm a ordem do servidor', () {
     final hora = DateTime(2026, 11, 12, 10, 33);
     final itens = montarHistorico([

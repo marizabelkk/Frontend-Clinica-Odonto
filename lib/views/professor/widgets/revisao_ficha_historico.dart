@@ -84,7 +84,7 @@ class _ResumoDecisao extends StatelessWidget {
       child: ultima == null
           ? const _TextoApoio('Nenhuma decisão para exibir.')
           : AppHistoryItem(
-              title: statusFichaLabel(ultima.decisao),
+              title: ultima.titulo,
               meta: autorEData(ultima.professorNome, ultima.criadoEm),
               comment: ultima.observacao,
             ),

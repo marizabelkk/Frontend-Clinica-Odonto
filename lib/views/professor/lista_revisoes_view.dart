@@ -11,9 +11,16 @@ import 'abrir_ficha.dart';
 
 /// Lista de uma aba da tela Revisões.
 class ListaRevisoesView extends StatefulWidget {
-  const ListaRevisoesView({required this.status, super.key});
+  const ListaRevisoesView({
+    required this.status,
+    this.coordenacao = false,
+    super.key,
+  });
 
   final FichaStatus status;
+
+  /// Só as aprovadas, com busca.
+  final bool coordenacao;
 
   @override
   State<ListaRevisoesView> createState() => _ListaRevisoesViewState();
@@ -22,9 +29,40 @@ class ListaRevisoesView extends StatefulWidget {
 class _ListaRevisoesViewState extends State<ListaRevisoesView> {
   static const _porVez = 50;
 
+  final _busca = TextEditingController();
   String? _tipo;
   bool _antigasPrimeiro = true;
   int _limite = _porVez;
+
+  @override
+  void dispose() {
+    _busca.dispose();
+    super.dispose();
+  }
+
+  void _abrir(ProfessorFichaModel f) => abrirFicha(
+    context,
+    f,
+    aoVoltar: widget.coordenacao
+        ? context.read<ProfessorViewModel>().loadApproved
+        : null,
+  );
+
+  bool _encontrada(ProfessorFichaModel f) {
+    final busca = _busca.text.trim().toLowerCase();
+    if (busca.isEmpty) return true;
+    final numeros = busca.replaceAll(RegExp(r'[.\-]'), '');
+    return [
+          f.pacienteNome,
+          f.alunoNome,
+          f.alunoMatricula,
+          f.ultimaDecisao?.professorNome,
+        ].any((c) => c?.toLowerCase().contains(busca) ?? false) ||
+        (numeros.isNotEmpty &&
+            (f.pacienteCpf ?? '')
+                .replaceAll(RegExp(r'\D'), '')
+                .contains(numeros));
+  }
 
   bool get _pendentes => widget.status == FichaStatus.aguardando;
   bool get _aprovadas => widget.status == FichaStatus.aprovada;
@@ -44,7 +82,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
       _pendentes ? tempoPendente(f.enviadaEm, DateTime.now()) : null;
 
   Widget _botao(ProfessorFichaModel f) => FilledButton.tonal(
-    onPressed: () => abrirFicha(context, f),
+    onPressed: () => _abrir(f),
     style: FilledButton.styleFrom(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
     ),
@@ -55,7 +93,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
     List<ProfessorFichaModel> todas,
     String? tipo,
   ) {
-    if (!_pendentes) return todas;
+    if (!_pendentes) return todas.where(_encontrada).toList();
     return todas.where((f) => tipo == null || f.tipoLabel == tipo).toList()
       ..sort((a, b) {
         final da = a.enviadaEm, db = b.enviadaEm;
@@ -115,7 +153,11 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
         ? model.errorMessage
         : model.overviewError ??
               (dados == null ? 'Não foi possível carregar os dados.' : null);
-    final recarregar = _pendentes ? model.loadPending : model.loadOverview;
+    final recarregar = widget.coordenacao
+        ? model.loadApproved
+        : _pendentes
+        ? model.loadPending
+        : model.loadOverview;
 
     return RefreshIndicator(
       onRefresh: recarregar,
@@ -136,9 +178,16 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
                 ],
                 if (carregando)
                   const AppListSkeleton()
-                else if (fichas.isNotEmpty)
-                  _tabela(fichas, _filtros(todas, tipo))
-                else if (erro == null)
+                else if (fichas.isNotEmpty ||
+                    (widget.coordenacao && todas.isNotEmpty)) ...[
+                  _tabela(fichas, _filtros(todas, tipo)),
+                  if (fichas.isEmpty)
+                    const AppEmptyState(
+                      icon: Icons.search_off,
+                      title: 'Nenhuma ficha encontrada.',
+                      message: 'Confira a busca.',
+                    ),
+                ] else if (erro == null)
                   AppEmptyState(icon: Icons.task_alt, title: _vazio),
                 if (fichas.length > _limite)
                   Padding(
@@ -174,7 +223,14 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
       items: fichas.take(_limite).toList(),
       filters: filtros,
       minTableWidth: 900,
-      onRowTap: (f) => abrirFicha(context, f),
+      search: widget.coordenacao
+          ? AppSearchField(
+              controller: _busca,
+              hint: 'Buscar por paciente, CPF, aluno, matrícula ou professor',
+              onChanged: (_) => setState(() => _limite = _porVez),
+            )
+          : null,
+      onRowTap: _abrir,
       columns: [
         AppDataColumn(
           label: 'Paciente',
@@ -223,7 +279,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
         status: widget.status,
         // No celular a linha inteira já abre a ficha.
         action: context.isCompact ? null : _botao(f),
-        onTap: () => abrirFicha(context, f),
+        onTap: () => _abrir(f),
         asCard: true,
       ),
     );

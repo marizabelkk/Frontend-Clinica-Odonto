@@ -9,18 +9,22 @@ import '../../models/atendimento_model.dart';
 import '../../models/decisao_ficha_model.dart';
 import '../../models/ficha_revisao_model.dart';
 import '../../models/professor_ficha_model.dart';
+import '../../models/usuario_model.dart';
 import '../../ui/components/components.dart';
 import '../../ui/shell/app_destinations.dart';
 import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../ui/shell/botao_alternar_tema.dart';
+import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/professor_view_model.dart';
+import '../atendimentos/widgets/aviso_reabertura.dart';
 import '../atendimentos/widgets/lista_historico_ficha.dart';
 import '../odontograma/odontograma_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
 part 'widgets/dados_ficha.dart';
 part 'widgets/painel_decisao_ficha.dart';
+part 'widgets/reabrir_ficha.dart';
 part 'widgets/revisao_ficha_content.dart';
 part 'widgets/revisao_ficha_historico.dart';
 
@@ -141,6 +145,44 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
       ..pop();
   }
 
+  Future<void> _reabrir() async {
+    final model = context.read<ProfessorViewModel>();
+    if (model.selected?.id != _ficha?.id) return;
+    final motivo = _obs.text.trim();
+    if (motivo.isEmpty) {
+      _obsErro.value = 'Escreva o motivo da reabertura.';
+      return;
+    }
+    _obsErro.value = null;
+    final confirmou = await showAppConfirm(
+      context,
+      title: 'Reabrir ficha?',
+      message:
+          'A ficha deixa de estar aprovada e volta para o aluno corrigir. '
+          'A aprovação anterior, o seu nome e o motivo ficam no histórico.',
+      confirmLabel: 'Reabrir',
+      destructive: false,
+    );
+    if (!confirmou || !mounted) return;
+    if (!await model.reabrir(motivo) || !mounted) return;
+    showAppSnackBar(context, 'Ficha reaberta para correção.');
+    final tela = ModalRoute.of(context);
+    Navigator.of(context)
+      ..popUntil((rota) => rota == tela)
+      ..pop();
+  }
+
+  void _abrirReabertura() {
+    context.read<ProfessorViewModel>().clearError();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) =>
+          _ReabrirSheet(motivo: _obs, erro: _obsErro, onConfirmar: _reabrir),
+    );
+  }
+
   void _abrirDecisao(DecisaoProfessor decisao) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -153,15 +195,19 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
     ),
   );
 
+  bool get _coordenacao =>
+      context.read<AutenticacaoViewModel>().usuario?.perfil ==
+      PerfilUsuario.admin;
+
   @override
   Widget build(BuildContext context) => AppOpenForm(
     enabled: _ficha?.status == 'AGUARDANDO_APROVACAO',
     child: Scaffold(
       appBar: context.isExpanded
-          ? const AppTopBar(
+          ? AppTopBar(
               title: 'Revisar ficha',
-              parentTitle: 'Revisões',
-              themeButton: BotaoAlternarTema(),
+              parentTitle: _coordenacao ? 'Fichas aprovadas' : 'Revisões',
+              themeButton: const BotaoAlternarTema(),
             )
           : PageHeader(
               title: 'Revisar ficha',
@@ -190,14 +236,27 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
         ),
       );
     }
-    final pendente = ficha.status == 'AGUARDANDO_APROVACAO';
+    // A Coordenação consulta e reabre; quem decide é o professor.
+    final pendente = ficha.status == 'AGUARDANDO_APROVACAO' && !_coordenacao;
+    final aprovada = ficha.status == 'APROVADA';
     return LayoutBuilder(
       builder: (context, box) {
         final comPainel = box.maxWidth >= _larguraComPainel;
         final margem = context.isExpanded
             ? AppSpacing.pageExpanded
             : AppSpacing.pageCompact;
-        final resumo = _ResumoDecisao(decisoes: model.details?.decisoes);
+        final resumo = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.lg,
+          children: [
+            _ResumoDecisao(decisoes: model.details?.decisoes),
+            if (aprovada)
+              _ReabrirCard(
+                ocupado: model.isSubmittingDecision,
+                onReabrir: _abrirReabertura,
+              ),
+          ],
+        );
         final rolagem = SingleChildScrollView(
           child: AppPageBody(
             child: Padding(
@@ -277,6 +336,10 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
           onProntuario: () => _abrirProntuario(info.paciente['id']),
         ),
         const SizedBox(height: AppSpacing.lg),
+        if (ficha.reabertura case final r?) ...[
+          AvisoReabertura(r),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         if (topo != null) ...[topo, const SizedBox(height: AppSpacing.lg)],
         AppTabBar(
           controller: _tabs,

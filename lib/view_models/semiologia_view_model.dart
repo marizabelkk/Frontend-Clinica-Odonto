@@ -38,6 +38,20 @@ class SemiologiaViewModel extends SessaoViewModel {
     }
   }
 
+  /// Status para onde a ficha voltou, ou null se não deu certo.
+  Future<StatusFicha?> cancelarEnvio(int fichaId) async {
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      return await repository.cancelarEnvio(fichaId);
+    } catch (error) {
+      _errorMessage = SemiologiaRepository.userMessageFor(error);
+      return null;
+    } finally {
+      notifyListeners();
+    }
+  }
+
   Future<bool> deleteDraft({
     required int fichaId,
     required StatusFicha status,

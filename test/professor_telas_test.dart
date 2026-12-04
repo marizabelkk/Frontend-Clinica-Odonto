@@ -256,6 +256,97 @@ void main() {
     });
   }
 
+  for (final (perfil, largura) in [
+    ('PROFESSOR', 1440.0),
+    ('PROFESSOR', 390.0),
+    ('ADMIN', 1440.0),
+    ('ADMIN', 360.0),
+  ]) {
+    testWidgets('$perfil reabre ficha aprovada em $largura', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final id = (api['ficha'] as Map)['id'];
+      final aprovada = {
+        ...api['ficha'] as Map<String, dynamic>,
+        'status': 'APROVADA',
+        'reabertura': {
+          'atual': false,
+          'aprovada_por': 'Carla Souza',
+          'aprovada_em': '2026-12-01T10:00:00',
+          'reaberta_por': 'Fernanda Teste',
+          'reaberta_perfil': 'ADMIN',
+          'reaberta_em': '2026-12-02T10:00:00',
+          'reenviada_por': 'Aluno Teste',
+          'reenviada_em': '2026-12-03T10:00:00',
+        },
+      };
+      final adapter = _FakeApi({
+        ...api,
+        'ficha': aprovada,
+        'fichas_aprovadas': [aprovada],
+      })..perfil = perfil;
+      await entrar(tester, adapter);
+      Future<void> tocar(Finder alvo) async {
+        await tester.ensureVisible(alvo);
+        await tester.pumpAndSettle();
+        await tester.tap(alvo);
+        await tester.pumpAndSettle();
+      }
+
+      final admin = perfil == 'ADMIN';
+      await menu(tester, admin ? 'Fichas' : 'Revisões');
+      if (admin) {
+        final busca = find.byType(TextField).first;
+        await tester.enterText(busca, 'ninguém com este nome');
+        await tester.pumpAndSettle();
+        expect(find.text('Nenhuma ficha encontrada.'), findsOneWidget);
+        await tester.enterText(busca, 'aluno teste');
+        await tester.pumpAndSettle();
+      } else {
+        await tocar(find.widgetWithText(Tab, 'Aprovadas'));
+      }
+      await tocar(find.text('Visualizar').first);
+      tester.view.physicalSize = Size(largura, 900);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Aprovar'), findsNothing);
+      expect(
+        find.textContaining('Aprovada originalmente por: Carla Souza · '),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Reaberta por: Fernanda Teste (Coordenação) · '),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Reenviada por: Aluno Teste'), findsOneWidget);
+
+      final chamada = 'PATCH fichas/$id/reabrir';
+      await tocar(find.text('Reabrir para correção'));
+      expect(tester.takeException(), isNull);
+      await tocar(find.text('Reabrir ficha'));
+      expect(find.text('Escreva o motivo da reabertura.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, ' Trocou o dente ');
+      await tocar(find.text('Reabrir ficha'));
+      await tocar(find.text('Cancelar'));
+      expect(adapter.pedidos, isNot(contains(chamada)));
+
+      adapter.reabrirConflita = true;
+      await tocar(find.text('Reabrir ficha'));
+      await tocar(find.widgetWithText(FilledButton, 'Reabrir'));
+      expect(find.text('Ela já foi reaberta.'), findsOneWidget);
+
+      adapter.reabrirConflita = false;
+      await tocar(find.text('Reabrir ficha'));
+      await tocar(find.widgetWithText(FilledButton, 'Reabrir'));
+      expect(adapter.corpos[chamada], {'motivo': 'Trocou o dente'});
+      expect(find.text('Ficha reaberta para correção.'), findsOneWidget);
+      expect(find.text('Revisar ficha'), findsNothing);
+      expect(tester.takeException(), isNull);
+      expect(adapter.statusPedidos.last, isNotNull);
+      if (admin) expect(adapter.statusPedidos.toSet(), {'APROVADA'});
+    });
+  }
+
   testWidgets('no celular, aprovar fecha o painel e volta à lista', (
     tester,
   ) async {
@@ -617,7 +708,8 @@ class _FakeApi implements HttpClientAdapter {
 
   final Map<String, dynamic> api;
   bool falhar;
-  bool fichaFalha = false;
+  bool fichaFalha = false, reabrirConflita = false;
+  String perfil = 'PROFESSOR';
   List<Object?>? pendentes;
   final List<String?> statusPedidos = [];
   final List<String> pedidos = [];
@@ -650,10 +742,10 @@ class _FakeApi implements HttpClientAdapter {
         'access_token': 'jwt',
         'token_type': 'bearer',
         'expires_in': 3600,
-        'usuario': _professor,
+        'usuario': {..._professor, 'perfil': perfil},
       };
     } else if (chave == 'GET usuarios/me') {
-      corpo = _professor;
+      corpo = {..._professor, 'perfil': perfil};
     } else if (falhar || (fichaFalha && chave.startsWith('GET fichas/'))) {
       codigo = 500;
       corpo = {'detail': 'erro'};
@@ -667,6 +759,13 @@ class _FakeApi implements HttpClientAdapter {
       };
     } else if (chave == 'GET fichas/${ficha['id']}') {
       corpo = ficha;
+    } else if (chave == 'GET usuarios') {
+      corpo = <Object>[];
+    } else if (chave.endsWith('/reabrir')) {
+      codigo = reabrirConflita ? 409 : 200;
+      corpo = reabrirConflita
+          ? {'detail': 'Ela já foi reaberta.'}
+          : {'id': ficha['id'], 'status': 'CORRECAO_SOLICITADA'};
     } else if (chave.endsWith('/historico')) {
       corpo = api['historico'];
     } else if (chave.endsWith('/aprovacoes') && options.method == 'GET') {

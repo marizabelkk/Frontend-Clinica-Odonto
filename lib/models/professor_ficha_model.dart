@@ -40,7 +40,9 @@ class ProfessorFichaModel {
 
   /// Quem aprovou ou pediu correção.
   DecisaoRegistradaModel? get ultimaDecisao =>
-      DecisaoRegistradaModel.tentar(data['ultima_decisao']);
+      DecisaoRegistradaModel.daFicha(data);
+
+  ReaberturaModel? get reabertura => ReaberturaModel.tentar(data['reabertura']);
 
   String? _nome(String objeto, String campo) {
     final value = data[objeto];

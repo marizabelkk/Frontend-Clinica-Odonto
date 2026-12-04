@@ -18,6 +18,7 @@ import '../../../view_models/atendimento_view_model.dart';
 import '../../../view_models/autenticacao_view_model.dart';
 import '../../../view_models/paciente_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
+import '../../atendimentos/cancelar_envio.dart';
 import '../../atendimentos/iniciar_atendimento_view.dart';
 import '../../atendimentos/semiologia/formulario_semiologia_view.dart';
 import '../../odontograma/odontograma_view.dart';
@@ -143,14 +144,18 @@ class _ProntuarioViewState extends State<ProntuarioView>
         confirmLabel: 'Excluir',
       );
 
+  Future<void> _cancelarEnvio(Map<String, dynamic> item) async {
+    final fichaId = item.fichaId;
+    if (fichaId == null) return;
+    if (await cancelarEnvio(context, fichaId) && mounted) await _recarregar();
+  }
+
   Future<void> _excluir(Map<String, dynamic> item) async {
     final status = item.statusFicha;
     final fichaId = item.fichaId;
     final atendimentoId = item.atendimentoId;
     if (status == StatusFicha.rascunho && fichaId != null) {
-      final confirmou = await _confirmarExclusao(
-        'Se for a única ficha, o atendimento e os registros vinculados também serão removidos permanentemente.',
-      );
+      final confirmou = await _confirmarExclusao(avisoExclusaoRascunho);
       if (!confirmou || !mounted) return;
       final semiologia = context.read<SemiologiaViewModel>();
       final excluiu = await semiologia.deleteDraft(
@@ -323,6 +328,7 @@ class _ProntuarioViewState extends State<ProntuarioView>
       onAbrirFicha: (item, {required editar}) =>
           _abrirFicha(paciente, item, editar: editar),
       onExcluir: _excluir,
+      onCancelarEnvio: _cancelarEnvio,
     );
   }
 }

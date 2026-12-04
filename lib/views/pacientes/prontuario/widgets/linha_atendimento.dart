@@ -25,6 +25,7 @@ class _LinhaAtendimento extends StatelessWidget {
     required this.podeVer,
     required this.onAbrir,
     required this.onExcluir,
+    required this.onCancelarEnvio,
   });
 
   final Map<String, dynamic> item;
@@ -36,7 +37,7 @@ class _LinhaAtendimento extends StatelessWidget {
   final bool podeGerenciar;
   final bool podeVer;
   final void Function({required bool editar}) onAbrir;
-  final VoidCallback onExcluir;
+  final VoidCallback onExcluir, onCancelarEnvio;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +47,7 @@ class _LinhaAtendimento extends StatelessWidget {
         : formatarDataHora(inicio);
     final aluno = item['aluno_nome'] as String?;
     final observacao = (item['observacao_correcao'] as String?)?.trim() ?? '';
-    final decisao = DecisaoRegistradaModel.tentar(item['ultima_decisao']);
+    final decisao = DecisaoRegistradaModel.daFicha(item);
     final status = item.statusFicha;
     final temFicha = item.fichaId != null;
     final rascunho = status == StatusFicha.rascunho;
@@ -73,6 +74,8 @@ class _LinhaAtendimento extends StatelessWidget {
             )
           : null,
       menu: [
+        if (podeGerenciar && status == StatusFicha.aguardandoAprovacao)
+          AppMenuAction('Cancelar envio', onCancelarEnvio),
         if (podeGerenciar && (rascunho || !temFicha))
           AppMenuAction(
             rascunho ? 'Excluir rascunho' : 'Excluir atendimento',

@@ -77,6 +77,20 @@ class SemiologiaRepository {
     return StatusFicha.fromApi(status);
   }
 
+  /// Devolve o status para onde a ficha voltou.
+  Future<StatusFicha> cancelarEnvio(int fichaId) async {
+    final response = await apiClient.dio.patch<Map<String, dynamic>>(
+      'fichas/$fichaId/cancelar-envio',
+    );
+    final status = response.data?['status'];
+    if (status is! String) {
+      throw const FormatException(
+        'A API não retornou o status após cancelar o envio.',
+      );
+    }
+    return StatusFicha.fromApi(status);
+  }
+
   static String userMessageFor(Object error) {
     if (error is FormatException) {
       return 'O sistema respondeu de um jeito inesperado. Tente novamente.';
@@ -90,7 +104,8 @@ class SemiologiaRepository {
         return 'O sistema não aceitou os dados enviados. Revise a ficha.';
       }
       if (code == 409) {
-        return 'A ficha não pode ser alterada no estado atual.';
+        return serverDetail(error) ??
+            'A ficha não pode ser alterada no estado atual.';
       }
       if (code != null && code >= 500) {
         return 'O serviço está indisponível no momento. Tente novamente mais tarde.';

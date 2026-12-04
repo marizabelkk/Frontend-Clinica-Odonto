@@ -53,7 +53,7 @@ class AtendimentoModel {
       status: status,
       especialidadeNome: json['especialidade_nome'] as String?,
       observacaoCorrecao: json['observacao_correcao'] as String?,
-      ultimaDecisao: DecisaoRegistradaModel.tentar(json['ultima_decisao']),
+      ultimaDecisao: DecisaoRegistradaModel.daFicha(json),
       alunoNome: json['aluno_nome'] as String?,
       pacienteId: json['paciente_id'] as int?,
       pacienteNome: json['paciente_nome'] as String?,

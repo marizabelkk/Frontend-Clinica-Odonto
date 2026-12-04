@@ -19,6 +19,7 @@ import '../../../view_models/odontograma_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../revisao_ficha_aluno_view.dart';
+import '../widgets/aviso_reabertura.dart';
 import '../widgets/cartao_historico_ficha.dart';
 import '../widgets/cartao_paciente_ficha.dart';
 import 'campos_semiologia.dart';
@@ -428,6 +429,10 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                               atendimentoId: widget.atendimentoId,
                               ficha: widget.ficha,
                             ),
+                            if (widget.ficha.reabertura case final r?) ...[
+                              const SizedBox(height: AppSpacing.lg),
+                              AvisoReabertura(r),
+                            ],
                             if (observacao.isNotEmpty) ...[
                               const SizedBox(height: AppSpacing.lg),
                               AppNotice(

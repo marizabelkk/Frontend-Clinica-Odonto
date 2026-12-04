@@ -27,6 +27,7 @@ List<ItemHistorico> montarHistorico(
           (
             mudanca: HistoricoFichaModel(
               statusNovo: decisao.decisao,
+              evento: decisao.reabertura ? 'REABERTA' : null,
               usuarioNome: decisao.professorNome,
               criadoEm: decisao.criadoEm,
             ),
@@ -47,16 +48,21 @@ List<ItemHistorico> montarHistorico(
   });
 
   final itens = <ItemHistorico>[];
-  var houveCorrecao = false;
+  var houveCorrecao = false, houveReabertura = false;
   for (final (_, _, passo) in ordem) {
     final mudanca = passo.mudanca;
     itens.add((
-      titulo: _titulo(mudanca, houveCorrecao: houveCorrecao),
+      titulo: _titulo(
+        mudanca,
+        houveCorrecao: houveCorrecao,
+        houveReabertura: houveReabertura,
+      ),
       autor: mudanca.usuarioNome,
       data: mudanca.criadoEm,
       observacao: passo.decisao?.observacao,
     ));
     houveCorrecao |= mudanca.statusNovo == 'CORRECAO_SOLICITADA';
+    houveReabertura |= _reaberta(mudanca);
   }
   return itens;
 }
@@ -67,6 +73,8 @@ DecisaoRegistradaModel? _retirarDecisao(
   HistoricoFichaModel mudanca,
   List<DecisaoRegistradaModel> restantes,
 ) {
+  // Cancelar o envio volta a "correção", mas não é decisão de professor.
+  if (mudanca.evento == 'ENVIO_CANCELADO') return null;
   DecisaoRegistradaModel? melhor;
   Duration? menor;
   for (final decisao in restantes) {
@@ -96,7 +104,18 @@ bool _mesmoAutor(HistoricoFichaModel mudanca, DecisaoRegistradaModel decisao) {
       mudanca.usuarioNome == decisao.professorNome;
 }
 
-String _titulo(HistoricoFichaModel mudanca, {required bool houveCorrecao}) {
+bool _reaberta(HistoricoFichaModel mudanca) =>
+    mudanca.evento == 'REABERTA' ||
+    (mudanca.statusAnterior == 'APROVADA' &&
+        mudanca.statusNovo == 'CORRECAO_SOLICITADA');
+
+String _titulo(
+  HistoricoFichaModel mudanca, {
+  required bool houveCorrecao,
+  required bool houveReabertura,
+}) {
+  if (_reaberta(mudanca)) return 'Reaberta para correção';
+  if (mudanca.evento == 'ENVIO_CANCELADO') return 'Envio cancelado';
   final anterior = mudanca.statusAnterior;
   final reenvio = anterior == null
       ? houveCorrecao
@@ -105,13 +124,19 @@ String _titulo(HistoricoFichaModel mudanca, {required bool houveCorrecao}) {
     'RASCUNHO' => 'Ficha criada',
     'AGUARDANDO_APROVACAO' =>
       reenvio ? 'Reenviada após correção' : 'Enviada para aprovação',
-    'APROVADA' => 'Ficha aprovada',
+    'APROVADA' =>
+      houveReabertura ? 'Ficha aprovada novamente' : 'Ficha aprovada',
     final status => statusFichaLabel(status),
   };
 }
 
 /// Título do aviso com a observação do professor.
-String tituloObservacao(DecisaoRegistradaModel? decisao) =>
-    decisao?.professorNome == null
-    ? 'Observação do professor'
-    : 'Observação de ${decisao!.professorNome}';
+String tituloObservacao(DecisaoRegistradaModel? decisao) {
+  final nome = decisao?.professorNome;
+  if (decisao?.reabertura == true) {
+    return nome == null
+        ? 'Ficha reaberta para correção'
+        : 'Ficha reaberta por $nome';
+  }
+  return nome == null ? 'Observação do professor' : 'Observação de $nome';
+}

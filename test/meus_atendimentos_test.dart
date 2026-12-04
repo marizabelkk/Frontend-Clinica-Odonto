@@ -124,7 +124,7 @@ void main() {
     expect(acao('Rita'), 'Editar ficha');
     expect(menus('Rita'), ['Visualizar ficha', 'Excluir rascunho']);
     expect(acao('Ana'), 'Visualizar ficha');
-    expect(menus('Ana'), isEmpty);
+    expect(menus('Ana'), ['Cancelar envio']);
     expect(acao('Caio'), 'Editar ficha');
     expect(menus('Caio'), ['Visualizar ficha']);
     expect(acao('Paula'), 'Visualizar ficha');
@@ -252,6 +252,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.chamadas.where((c) => c == 'GET fichas/101'), hasLength(1));
     expect(find.byType(FormularioSemiologiaView), findsOneWidget);
+  });
+
+  for (final (status, conflita, aviso) in [
+    ('RASCUNHO', false, 'Envio cancelado. A ficha voltou para Rascunho.'),
+    (
+      'CORRECAO_SOLICITADA',
+      false,
+      'Envio cancelado. A ficha voltou para Correção solicitada.',
+    ),
+    ('RASCUNHO', true, 'Um professor já decidiu sobre este envio.'),
+  ]) {
+    testWidgets('cancelar envio confirma e atualiza: $aviso', (tester) async {
+      final api = _Api()
+        ..voltaPara = status
+        ..cancelarConflita = conflita;
+      await abrir(tester, api, 390);
+      const chamada = 'PATCH fichas/102/cancelar-envio';
+      await acaoDoMenu(tester, 'Ana', 'Cancelar envio');
+      await tester.tap(find.text('Voltar'));
+      await tester.pumpAndSettle();
+      expect(api.chamadas, isNot(contains(chamada)));
+      final antes = api.listas;
+      await acaoDoMenu(tester, 'Ana', 'Cancelar envio');
+      await tester.tap(find.widgetWithText(FilledButton, 'Cancelar envio'));
+      await tester.pumpAndSettle();
+      expect(api.chamadas, contains(chamada));
+      expect(api.listas, antes + 1);
+      expect(find.text(aviso), findsOneWidget);
+    });
+  }
+
+  testWidgets('excluir avisa que apaga o histórico', (tester) async {
+    await abrir(tester, _Api(), 390);
+    await acaoDoMenu(tester, 'Rita', 'Excluir rascunho');
+    expect(
+      find.textContaining('todo o seu histórico serão apagados'),
+      findsOneWidget,
+    );
   });
 
   for (final falha in [false, true]) {
@@ -388,6 +426,8 @@ Widget _app(_Api api) {
 
 class _Api implements HttpClientAdapter {
   bool falhar = false, falharPacientes = false, falharExclusao = false;
+  bool cancelarConflita = false;
+  String voltaPara = 'RASCUNHO';
   Future<void>? espera;
   final List<String> chamadas = [];
   List<Map<String, Object?>> atendimentos = [
@@ -445,6 +485,10 @@ class _Api implements HttpClientAdapter {
       'GET atendimentos/meus' => (200, atendimentos),
       'GET fichas/101' => (200, ficha(101, 'RASCUNHO')),
       'GET fichas/103' => (200, ficha(103, 'CORRECAO_SOLICITADA')),
+      'PATCH fichas/102/cancelar-envio' =>
+        cancelarConflita
+            ? (409, {'detail': 'Um professor já decidiu sobre este envio.'})
+            : (200, {'id': 102, 'status': voltaPara}),
       'DELETE fichas/101' ||
       'DELETE atendimentos/5' when !falharExclusao => (204, null),
       final outra => (404, {'detail': 'não mapeado: $outra'}),

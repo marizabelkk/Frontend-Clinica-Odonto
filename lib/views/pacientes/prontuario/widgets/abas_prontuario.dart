@@ -11,6 +11,7 @@ class _AbasProntuario extends StatelessWidget {
     required this.onNovaAvaliacao,
     required this.onAbrirFicha,
     required this.onExcluir,
+    required this.onCancelarEnvio,
   });
 
   static const _abaAvaliacao = 1;
@@ -23,7 +24,7 @@ class _AbasProntuario extends StatelessWidget {
   /// Null enquanto a avaliação é criada.
   final VoidCallback? onNovaAvaliacao;
   final _AbrirFicha onAbrirFicha;
-  final ValueChanged<Map<String, dynamic>> onExcluir;
+  final ValueChanged<Map<String, dynamic>> onExcluir, onCancelarEnvio;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +59,7 @@ class _AbasProntuario extends StatelessWidget {
       botao: botao,
       onAbrirFicha: onAbrirFicha,
       onExcluir: onExcluir,
+      onCancelarEnvio: onCancelarEnvio,
     );
 
     final novoAtendimento = aluno

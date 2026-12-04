@@ -31,8 +31,7 @@ class ProfessorViewModel extends SessaoViewModel {
   bool get isLoadingOverview => _isLoadingOverview;
 
   /// Tudo o que a tela inicial do professor mostra.
-  Future<void> loadDashboard() =>
-      Future.wait([loadPending(), loadOverview()]);
+  Future<void> loadDashboard() => Future.wait([loadPending(), loadOverview()]);
 
   /// Fichas aprovadas, devolvidas e pacientes cadastrados.
   Future<void> loadOverview() => _loadOverviewData(() async {
@@ -46,6 +45,12 @@ class ProfessorViewModel extends SessaoViewModel {
       ..sort((a, b) => _recentFirst(a.enviadaEm, b.enviadaEm));
     _patients = await patients;
   }, onError: () => _approved = _returned = _patients = null);
+
+  /// Só as aprovadas: é o que a Coordenação acompanha.
+  Future<void> loadApproved() => _loadOverviewData(() async {
+    _approved = [...await repository.listByStatus(StatusFicha.aprovada)]
+      ..sort((a, b) => _recentFirst(a.aprovadaEm, b.aprovadaEm));
+  }, onError: () => _approved = null);
 
   /// Decisões, histórico e sinais vitais da ficha selecionada.
   Future<void> loadDetails() async {
@@ -151,6 +156,25 @@ class ProfessorViewModel extends SessaoViewModel {
       );
       _selected = null;
       await loadPending();
+      return true;
+    } catch (error) {
+      _errorMessage = ProfessorRepository.userMessageFor(error);
+      return false;
+    } finally {
+      _isSubmittingDecision = false;
+      notifyListeners();
+    }
+  }
+
+  /// A ficha aprovada volta para o aluno corrigir.
+  Future<bool> reabrir(String motivo) async {
+    final ficha = _selected;
+    if (ficha == null) return false;
+    _isSubmittingDecision = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      await repository.reabrir(fichaId: ficha.id, motivo: motivo);
       return true;
     } catch (error) {
       _errorMessage = ProfessorRepository.userMessageFor(error);

@@ -11,6 +11,7 @@ import '../../view_models/odontograma_view_model.dart';
 import '../../view_models/paciente_view_model.dart';
 import '../../view_models/professor_view_model.dart';
 import '../administracao/dashboard_coordenacao_view.dart';
+import '../administracao/fichas_aprovadas_view.dart';
 import '../administracao/inicio_administrador_view.dart';
 import '../aluno/inicio_aluno_view.dart';
 import '../atendimentos/meus_atendimentos_view.dart';
@@ -85,6 +86,7 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
           : BuscarPacienteView(pedidoBusca: _pedidoBusca),
     AppDestination.atendimentos => const MeusAtendimentosView(),
     AppDestination.painel => const DashboardCoordenacaoView(),
+    AppDestination.fichas => const FichasAprovadasView(),
     AppDestination.perfil => PerfilView(
       usuario: usuario,
       onLogout: () => sairDaConta(context),

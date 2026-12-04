@@ -15,6 +15,7 @@ class _CartaoAtendimentos extends StatelessWidget {
     required this.botao,
     required this.onAbrirFicha,
     required this.onExcluir,
+    required this.onCancelarEnvio,
   });
 
   final String titulo, verMais;
@@ -24,7 +25,7 @@ class _CartaoAtendimentos extends StatelessWidget {
   final VoidCallback? onVerMais;
   final Widget? botao;
   final _AbrirFicha onAbrirFicha;
-  final ValueChanged<Map<String, dynamic>> onExcluir;
+  final ValueChanged<Map<String, dynamic>> onExcluir, onCancelarEnvio;
 
   @override
   Widget build(BuildContext context) => AppCard(
@@ -77,6 +78,7 @@ class _CartaoAtendimentos extends StatelessWidget {
                 onAbrir: ({required editar}) =>
                     onAbrirFicha(item, editar: editar),
                 onExcluir: () => onExcluir(item),
+                onCancelarEnvio: () => onCancelarEnvio(item),
               );
             },
           ),

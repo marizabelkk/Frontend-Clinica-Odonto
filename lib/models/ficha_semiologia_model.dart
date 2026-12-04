@@ -24,6 +24,7 @@ class FichaSemiologiaModel {
     required this.versao,
     this.alunoId,
     this.ultimaDecisao,
+    this.reabertura,
     this.semiologia,
   });
 
@@ -35,6 +36,7 @@ class FichaSemiologiaModel {
 
   /// Quem aprovou ou pediu correção.
   final DecisaoRegistradaModel? ultimaDecisao;
+  final ReaberturaModel? reabertura;
   final SemiologiaDraftModel? semiologia;
 
   factory FichaSemiologiaModel.fromJson(Map<String, dynamic> json) {
@@ -46,7 +48,8 @@ class FichaSemiologiaModel {
       status: StatusFicha.fromApi(json['status'] as String),
       versao: json['versao'] as int,
       alunoId: aluno is Map ? aluno['id'] as int? : null,
-      ultimaDecisao: DecisaoRegistradaModel.tentar(json['ultima_decisao']),
+      ultimaDecisao: DecisaoRegistradaModel.daFicha(json),
+      reabertura: ReaberturaModel.tentar(json['reabertura']),
       semiologia: data is Map
           ? SemiologiaDraftModel.fromJson(Map<String, dynamic>.from(data))
           : null,

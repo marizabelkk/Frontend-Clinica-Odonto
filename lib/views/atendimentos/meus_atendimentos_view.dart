@@ -17,6 +17,7 @@ import '../../view_models/atendimento_view_model.dart';
 import '../../view_models/semiologia_view_model.dart';
 import '../pacientes/buscar_paciente_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
+import 'cancelar_envio.dart';
 import 'semiologia/formulario_semiologia_view.dart';
 
 part 'widgets/tabela_atendimentos.dart';
@@ -152,9 +153,7 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
   Future<void> _excluirRascunho(MeuAtendimentoModel item) async {
     final fichaId = item.atendimento.fichaId;
     if (fichaId == null) return;
-    final confirmou = await _confirmarExclusao(
-      'Se for a única ficha, o atendimento e os registros vinculados também serão removidos permanentemente.',
-    );
+    final confirmou = await _confirmarExclusao(avisoExclusaoRascunho);
     if (!confirmou || !mounted) return;
     final model = context.read<SemiologiaViewModel>();
     final excluiu = await model.deleteDraft(
@@ -170,6 +169,12 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
         model.errorMessage ?? 'Não foi possível excluir o rascunho.',
       );
     }
+  }
+
+  Future<void> _cancelarEnvio(MeuAtendimentoModel item) async {
+    final fichaId = item.atendimento.fichaId;
+    if (fichaId == null) return;
+    if (await cancelarEnvio(context, fichaId) && mounted) await _recarregar();
   }
 
   Future<void> _excluirAtendimento(MeuAtendimentoModel item) async {
@@ -381,6 +386,9 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
   List<AppMenuAction> _menu(MeuAtendimentoModel item) => [
     if (_editavel(item) && item.atendimento.fichaId != null)
       AppMenuAction('Visualizar ficha', () => _abrirFicha(item, editar: false)),
+    if (item.status == StatusFicha.aguardandoAprovacao &&
+        item.atendimento.fichaId != null)
+      AppMenuAction('Cancelar envio', () => _cancelarEnvio(item)),
     if (item.status == StatusFicha.rascunho)
       AppMenuAction(
         'Excluir rascunho',

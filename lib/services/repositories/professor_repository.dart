@@ -88,6 +88,13 @@ class ProfessorRepository {
     );
   }
 
+  /// Ficha aprovada com erro: volta para o aluno corrigir.
+  Future<void> reabrir({required int fichaId, required String motivo}) =>
+      apiClient.dio.patch<void>(
+        'fichas/$fichaId/reabrir',
+        data: {'motivo': motivo},
+      );
+
   static String userMessageFor(Object error) {
     if (error is ArgumentError) {
       return error.message.toString();
@@ -102,6 +109,11 @@ class ProfessorRepository {
         return 'Seu perfil não tem permissão para revisar fichas.';
       }
       if (code == 404) return 'A ficha não foi encontrada.';
+      if (code == 400 || code == 409) {
+        // Ex.: outra pessoa decidiu ou reabriu antes.
+        return serverDetail(error) ??
+            'A ficha mudou de situação. Atualize a tela.';
+      }
       if (code == 422) return 'A API rejeitou a decisão ou os dados da ficha.';
       if (code != null && code >= 500) {
         return 'O serviço está indisponível no momento. Tente novamente.';

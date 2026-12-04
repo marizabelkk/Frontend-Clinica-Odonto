@@ -268,7 +268,7 @@ void main() {
     ('ALUNO', ['Início', 'Pacientes', 'Atendimentos', 'Perfil']),
     ('PROFESSOR', ['Início', 'Revisões', 'Pacientes', 'Perfil']),
     ('RECEPCAO', ['Início', 'Pacientes', 'Perfil']),
-    ('ADMIN', ['Início', 'Painel', 'Perfil']),
+    ('ADMIN', ['Início', 'Painel', 'Fichas', 'Perfil']),
   ]) {
     for (final largura in [360.0, 768.0, 1440.0]) {
       testWidgets('$perfil navega por todo o menu em $largura', (tester) async {

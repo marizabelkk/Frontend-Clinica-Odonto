@@ -7,7 +7,11 @@ import '../../view_models/professor_view_model.dart';
 import 'revisar_fichas_view.dart';
 
 /// Abre a ficha e, na volta, atualiza as listas. Se falhar, avisa.
-Future<void> abrirFicha(BuildContext context, ProfessorFichaModel ficha) async {
+Future<void> abrirFicha(
+  BuildContext context,
+  ProfessorFichaModel ficha, {
+  Future<void> Function()? aoVoltar,
+}) async {
   final model = context.read<ProfessorViewModel>();
   final carregada = await model.loadFicha(ficha.id);
   if (!context.mounted) return;
@@ -23,5 +27,5 @@ Future<void> abrirFicha(BuildContext context, ProfessorFichaModel ficha) async {
   await Navigator.of(context).push<void>(
     MaterialPageRoute<void>(builder: (_) => const RevisarFichasView()),
   );
-  if (context.mounted) await model.loadDashboard();
+  if (context.mounted) await (aoVoltar ?? model.loadDashboard)();
 }
