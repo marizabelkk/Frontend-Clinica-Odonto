@@ -76,6 +76,7 @@ void main() {
     expect(desde(PeriodoPainel.semestre, 12), DateTime(2026, 7));
     expect(desde(PeriodoPainel.semestre, 7), DateTime(2026, 7));
     expect(desde(PeriodoPainel.semestre, 6), DateTime(2026));
+    expect(desde(PeriodoPainel.ano, 12), DateTime(2026));
     expect(desde(PeriodoPainel.tudo, 6), isNull);
   });
 
@@ -100,7 +101,11 @@ void main() {
       DateTime(agora.year, agora.month).toUtc().toIso8601String(),
     );
     expect(find.text('15 fichas no período'), findsOneWidget);
-    expect(find.textContaining(' de ${agora.year}'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('^Período: [a-zç]+ de ${agora.year}\$')),
+      findsOneWidget,
+    );
+    expect(find.text('Alunos ativos'), findsOneWidget);
     for (final nome in [
       'Rascunho',
       'Aguardando aprovação',
@@ -135,6 +140,41 @@ void main() {
     await tocar(tester, find.text('Ver as 7 contas'));
     expect(find.byType(Switch), findsNWidgets(7));
     expect(find.textContaining('Ver as'), findsNothing);
+  });
+
+  testWidgets('o resumo troca entre mensal, anual e todos os anos', (
+    tester,
+  ) async {
+    final api = await entrar(tester);
+    final agora = DateTime.now();
+    final ano = DateTime(agora.year).toUtc().toIso8601String();
+    await tocar(tester, find.text('Anual'));
+    expect(api.desdes.last, ano);
+    expect(find.text('Período: ano de ${agora.year}'), findsOneWidget);
+
+    // a escolha vale ao atualizar e ao voltar; o Painel tem a sua
+    await abrirPainel(tester);
+    expect(find.text('Semestre'), findsOneWidget);
+    expect(find.text('Este ano'), findsNothing);
+    expect(
+      api.desdes.last,
+      DateTime(agora.year, agora.month).toUtc().toIso8601String(),
+    );
+    await tocar(tester, find.text('Início'));
+    expect(api.desdes.last, ano);
+    expect(find.text('Período: ano de ${agora.year}'), findsOneWidget);
+    await tocar(tester, find.byTooltip('Atualizar'));
+    expect(api.desdes.last, ano);
+
+    api.numerosFalham = true;
+    await tocar(tester, find.text('Todos os anos'));
+    expect(api.desdes.last, isNull);
+    expect(find.text('Período: todos os anos'), findsOneWidget);
+    expect(find.text('Tentar novamente'), findsOneWidget);
+    api.numerosFalham = false;
+    await tocar(tester, find.text('Mensal'));
+    expect(find.textContaining(' de ${agora.year}'), findsOneWidget);
+    expect(find.text('15 fichas no período'), findsOneWidget);
   });
 
   testWidgets('erro no resumo não esconde os usuários', (tester) async {
@@ -226,7 +266,9 @@ void main() {
     tester,
   ) async {
     await entrar(tester, api: _Api()..comFiltro = false);
-    expect(find.text('Todo o período'), findsOneWidget);
+    expect(find.text('Período: todos os anos'), findsOneWidget);
+    expect(find.byType(ChoiceChip).evaluate().length, 5); // só os perfis
+    expect(find.text('Mensal'), findsNothing);
     await abrirPainel(tester);
     expect(find.text('Este mês'), findsNothing);
     expect(find.text('Todo o período'), findsOneWidget);

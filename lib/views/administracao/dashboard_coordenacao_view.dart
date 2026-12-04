@@ -106,7 +106,7 @@ class _DashboardCoordenacaoViewState extends State<DashboardCoordenacaoView>
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
             children: [
-              for (final periodo in PeriodoPainel.values)
+              for (final periodo in PeriodoPainel.doPainel)
                 ChoiceChip(
                   label: Text(periodo.label),
                   selected: _periodo == periodo,

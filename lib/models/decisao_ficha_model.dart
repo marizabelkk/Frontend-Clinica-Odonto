@@ -15,12 +15,14 @@ String statusFichaLabel(String? status) => switch (status) {
 class DecisaoRegistradaModel {
   const DecisaoRegistradaModel({
     required this.decisao,
+    this.professorId,
     this.professorNome,
     this.observacao,
     this.criadoEm,
   });
 
   final String decisao;
+  final int? professorId;
   final String? professorNome;
   final String? observacao;
   final DateTime? criadoEm;
@@ -28,6 +30,7 @@ class DecisaoRegistradaModel {
   factory DecisaoRegistradaModel.fromJson(Map<String, dynamic> json) =>
       DecisaoRegistradaModel(
         decisao: json['decisao'] as String,
+        professorId: json['professor_id'] as int?,
         professorNome: json['professor_nome'] as String?,
         observacao: json['observacao'] as String?,
         criadoEm: parseApiDate(json['criado_em']),
@@ -52,17 +55,23 @@ class DecisaoRegistradaModel {
 class HistoricoFichaModel {
   const HistoricoFichaModel({
     required this.statusNovo,
+    this.statusAnterior,
+    this.usuarioId,
     this.usuarioNome,
     this.criadoEm,
   });
 
   final String statusNovo;
+  final String? statusAnterior;
+  final int? usuarioId;
   final String? usuarioNome;
   final DateTime? criadoEm;
 
   factory HistoricoFichaModel.fromJson(Map<String, dynamic> json) =>
       HistoricoFichaModel(
         statusNovo: json['status_novo'] as String,
+        statusAnterior: json['status_anterior'] as String?,
+        usuarioId: json['usuario_id'] as int?,
         usuarioNome: json['usuario_nome'] as String?,
         criadoEm: parseApiDate(json['criado_em']),
       );

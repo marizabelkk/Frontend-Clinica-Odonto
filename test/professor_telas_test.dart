@@ -210,7 +210,7 @@ void main() {
       expect(find.text('Cancelar'), findsNothing);
       for (final aba in [
         'Odontograma',
-        'Histórico de versões',
+        'Histórico da ficha',
         'Ficha preenchida',
       ]) {
         final alvo = find.widgetWithText(Tab, aba);

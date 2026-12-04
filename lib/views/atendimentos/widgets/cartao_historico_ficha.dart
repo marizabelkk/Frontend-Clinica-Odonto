@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/api_date.dart';
 import '../../../core/utils/historico_ficha.dart';
 import '../../../ui/components/components.dart';
 import '../../../view_models/semiologia_view_model.dart';
+import 'lista_historico_ficha.dart';
 
 /// Envios e decisões da ficha, carregados quando a pessoa pede.
 class CartaoHistoricoFicha extends StatefulWidget {
@@ -51,18 +50,7 @@ class _CartaoHistoricoFichaState extends State<CartaoHistoricoFicha> {
               if (itens.isEmpty) {
                 return const Text('Nenhuma movimentação registrada.');
               }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpacing.lg,
-                children: [
-                  for (final item in itens)
-                    AppHistoryItem(
-                      title: item.titulo,
-                      meta: autorEData(item.autor, item.data),
-                      comment: item.observacao,
-                    ),
-                ],
-              );
+              return ListaHistoricoFicha(itens);
             },
           ),
   );

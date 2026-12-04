@@ -34,6 +34,7 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
   final _busca = TextEditingController();
   PerfilUsuario? _perfilSelecionado;
   bool _mostrarTodas = false;
+  PeriodoPainel _periodo = PeriodoPainel.mes;
 
   static const _limite = 5;
 
@@ -60,7 +61,12 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
   }
 
   Future<void> _carregarResumo() =>
-      context.read<DashboardCoordenacaoViewModel>().load(PeriodoPainel.mes);
+      context.read<DashboardCoordenacaoViewModel>().load(_periodo);
+
+  void _escolherPeriodo(PeriodoPainel periodo) {
+    setState(() => _periodo = periodo);
+    _carregarResumo();
+  }
 
   Future<void> _carregarUsuarios() =>
       context.read<AdministracaoUsuariosViewModel>().loadUsers();
@@ -237,7 +243,11 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
         'Coordenação';
     const linhaPerfil = 'Coordenação · Clínica-escola de Odontologia';
     final expanded = context.isExpanded, compact = context.isCompact;
-    final resumo = _ResumoClinica(onTentarNovamente: _carregarResumo);
+    final resumo = _ResumoClinica(
+      periodo: _periodo,
+      onPeriodo: _escolherPeriodo,
+      onTentarNovamente: _carregarResumo,
+    );
 
     return Scaffold(
       appBar: expanded

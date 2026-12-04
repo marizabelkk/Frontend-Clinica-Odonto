@@ -4,6 +4,7 @@ part of '../dashboard_coordenacao_view.dart';
 String _noPeriodo(PeriodoPainel periodo) => switch (periodo) {
   PeriodoPainel.mes => ' neste mês',
   PeriodoPainel.semestre => ' neste semestre',
+  PeriodoPainel.ano => ' neste ano',
   PeriodoPainel.tudo => '',
 };
 

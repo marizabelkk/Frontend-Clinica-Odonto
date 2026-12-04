@@ -81,31 +81,99 @@ void main() {
     expect(find.byType(FormularioSemiologiaView), findsOneWidget);
   }
 
-  test('cada observação fica junto da sua decisão, da mais nova à antiga', () {
-    final itens = montarHistorico(
-      _historico.map(HistoricoFichaModel.fromJson).toList(),
-      _decisoes.map(DecisaoRegistradaModel.fromJson).toList(),
-    );
-    expect(
-      [for (final i in itens) (i.titulo, i.autor, i.observacao)],
-      [
-        ('Aprovada', _carla, null),
-        ('Aguardando aprovação', 'Joana Silva', null),
-        ('Correção solicitada', _bento, 'Rever a HDA'),
-        ('Aguardando aprovação', 'Joana Silva', null),
-        ('Correção solicitada', _bento, 'Detalhar a queixa'),
-        ('Aguardando aprovação', 'Joana Silva', null),
-        ('Rascunho', 'Joana Silva', null),
-      ],
-    );
-  });
+  test(
+    'cada observação fica junto da sua decisão, da mais antiga à mais nova',
+    () {
+      final itens = montarHistorico(
+        _historico.map(HistoricoFichaModel.fromJson).toList(),
+        _decisoes.map(DecisaoRegistradaModel.fromJson).toList(),
+      );
+      expect(
+        [for (final i in itens) (i.titulo, i.autor, i.observacao)],
+        [
+          ('Ficha criada', 'Joana Silva', null),
+          ('Enviada para aprovação', 'Joana Silva', null),
+          ('Correção solicitada', _bento, 'Detalhar a queixa'),
+          ('Reenviada após correção', 'Joana Silva', null),
+          ('Correção solicitada', _bento, 'Rever a HDA'),
+          ('Reenviada após correção', 'Joana Silva', null),
+          ('Ficha aprovada', _carla, null),
+        ],
+      );
+    },
+  );
 
   test('sem o histórico, as decisões continuam visíveis', () {
     final itens = montarHistorico(
       const [],
       _decisoes.map(DecisaoRegistradaModel.fromJson).toList(),
     );
-    expect(itens.map((i) => i.autor), [_carla, _bento, _bento]);
+    expect(itens.map((i) => i.autor), [_bento, _bento, _carla]);
+  });
+
+  test('a data manda na ordem e decisão solta fica no seu dia', () {
+    DateTime dia(int d) => DateTime(2026, 11, d);
+    final itens = montarHistorico(
+      [
+        HistoricoFichaModel(statusNovo: 'APROVADA', criadoEm: dia(9)),
+        HistoricoFichaModel(
+          statusNovo: 'AGUARDANDO_APROVACAO',
+          statusAnterior: 'CORRECAO_SOLICITADA',
+          criadoEm: dia(5),
+        ),
+        HistoricoFichaModel(statusNovo: 'RASCUNHO', criadoEm: dia(1)),
+      ],
+      [
+        DecisaoRegistradaModel(
+          decisao: 'CORRECAO_SOLICITADA',
+          observacao: 'solta',
+          criadoEm: dia(3),
+        ),
+      ],
+    );
+    expect(
+      [for (final i in itens) (i.titulo, i.observacao)],
+      [
+        ('Ficha criada', null),
+        ('Correção solicitada', 'solta'),
+        ('Reenviada após correção', null),
+        ('Ficha aprovada', null),
+      ],
+    );
+  });
+
+  test('observação vai para o professor e o horário certos', () {
+    final hora = DateTime(2026, 11, 30, 20);
+    HistoricoFichaModel mudanca(int id, int minutos) => HistoricoFichaModel(
+      statusNovo: 'CORRECAO_SOLICITADA',
+      usuarioId: id,
+      criadoEm: hora.add(Duration(minutes: minutos)),
+    );
+    DecisaoRegistradaModel decisao(int id, int minutos, String obs) =>
+        DecisaoRegistradaModel(
+          decisao: 'CORRECAO_SOLICITADA',
+          professorId: id,
+          observacao: obs,
+          criadoEm: hora.add(Duration(minutes: minutos, seconds: 1)),
+        );
+    final itens = montarHistorico(
+      [mudanca(1, 0), mudanca(2, 0), mudanca(1, 30)],
+      [decisao(1, 30, 'c'), decisao(2, 0, 'b'), decisao(1, 0, 'a')],
+    );
+    expect(itens.map((i) => i.observacao), ['a', 'b', 'c']);
+  });
+
+  test('muitos passos na mesma hora mantêm a ordem do servidor', () {
+    final hora = DateTime(2026, 11, 12, 10, 33);
+    final itens = montarHistorico([
+      for (var i = 0; i < 50; i++)
+        HistoricoFichaModel(
+          statusNovo: 'RASCUNHO',
+          usuarioNome: '$i',
+          criadoEm: hora,
+        ),
+    ], const []);
+    expect(itens.map((i) => i.autor), [for (var i = 0; i < 50; i++) '$i']);
   });
 
   test('API sem o nome do professor: só o status', () {
@@ -136,6 +204,10 @@ void main() {
       await tocar(tester, find.text('Ver histórico'));
       expect(find.text('Rever a HDA'), findsOneWidget);
       expect(find.textContaining('$_bento · '), findsNWidgets(2));
+      expect(find.text('Do mais antigo ao mais recente'), findsOneWidget);
+      double y(String t) => tester.getTopLeft(find.text(t)).dy;
+      expect(y('1. Ficha criada'), lessThan(y('7. Ficha aprovada')));
+      expect(y('7. Ficha aprovada'), lessThan(y('Situação atual')));
       await semErros(tester);
     });
   }

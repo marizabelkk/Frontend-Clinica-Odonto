@@ -15,6 +15,7 @@ import '../../ui/shell/app_headers.dart';
 import '../../ui/shell/app_shell_scope.dart';
 import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/professor_view_model.dart';
+import '../atendimentos/widgets/lista_historico_ficha.dart';
 import '../odontograma/odontograma_view.dart';
 import '../pacientes/prontuario/prontuario_view.dart';
 
@@ -282,7 +283,7 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
           tabs: const [
             AppTab('Ficha preenchida'),
             AppTab('Odontograma'),
-            AppTab('Histórico de versões'),
+            AppTab('Histórico da ficha'),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),

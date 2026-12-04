@@ -5,16 +5,22 @@ import 'sessao_view_model.dart';
 enum PeriodoPainel {
   mes('Este mês'),
   semestre('Semestre'),
+  ano('Este ano'),
   tudo('Tudo');
 
   const PeriodoPainel(this.label);
 
   final String label;
 
+  /// Opções de cada tela.
+  static const doPainel = [mes, semestre, tudo];
+  static const doResumo = [mes, ano, tudo];
+
   /// Início do período no horário local. Null = sem filtro.
   DateTime? desde(DateTime agora) => switch (this) {
     mes => DateTime(agora.year, agora.month),
     semestre => DateTime(agora.year, agora.month <= 6 ? 1 : 7),
+    ano => DateTime(agora.year),
     tudo => null,
   };
 }

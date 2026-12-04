@@ -6,12 +6,16 @@ import '../../core/theme/app_theme.dart';
 class AppHistoryItem extends StatelessWidget {
   const AppHistoryItem({
     required this.title,
+    this.tag,
     this.meta,
     this.comment,
     super.key,
   });
 
   final String title;
+
+  /// Destaque abaixo do título. Ex.: "Situação atual".
+  final String? tag;
 
   /// Ex.: "Ana Souza · 30/11/2026 · 20:10".
   final String? meta;
@@ -25,6 +29,13 @@ class AppHistoryItem extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: text.titleMedium),
+        if (tag != null)
+          Text(
+            tag!,
+            style: text.labelLarge!.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
         if (meta?.isNotEmpty == true)
           Text(
             meta!,

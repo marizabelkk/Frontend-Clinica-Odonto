@@ -49,6 +49,7 @@ class _HistoricoCard extends StatelessWidget {
     final historico = details?.historico;
     final decisoes = details?.decisoes;
     if (details == null) return const AppListSkeleton(itemCount: 2);
+    final itens = montarHistorico(historico ?? const [], decisoes ?? const []);
     return AppCard(
       title: 'Histórico da ficha',
       child: Column(
@@ -59,15 +60,8 @@ class _HistoricoCard extends StatelessWidget {
             const _TextoApoio('Histórico indisponível no momento.')
           else if (historico.isEmpty)
             const _TextoApoio('Nenhuma movimentação registrada.'),
-          for (final item in montarHistorico(
-            historico ?? const [],
-            decisoes ?? const [],
-          ))
-            AppHistoryItem(
-              title: item.titulo,
-              meta: autorEData(item.autor, item.data),
-              comment: item.observacao,
-            ),
+          if (itens.isNotEmpty)
+            ListaHistoricoFicha(itens, completo: historico?.isNotEmpty == true),
           if (decisoes == null)
             const _TextoApoio('Observações indisponíveis no momento.'),
         ],
