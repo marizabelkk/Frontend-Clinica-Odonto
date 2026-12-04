@@ -238,3 +238,76 @@ O autor original perde a edição enquanto a transferência valer.
 - **Decisão pendente com a Coordenação:** nas estatísticas, a ficha aprovada conta para o autor original ou para quem fez a última correção. Sugestão: o atendimento conta para o autor, e a aprovação para quem enviou a versão aprovada.
 
 **No app (próxima etapa, quando o endpoint existir).** Ação "Transferir correção" na ficha em revisão, só quando ela estiver em correção e com o aluno inativo, com escolha de um aluno ativo e o motivo. Hoje `GET /usuarios` é só da Coordenação. Para o professor também escolher, é preciso liberar a ele uma listagem de alunos ativos com apenas `id`, `nome` e `matricula` (por exemplo `GET /alunos?ativo=true`). Se o endpoint responder `404` ou `405`, a ação some.
+
+## 5. Painel da Coordenação: período personalizado e estatísticas gerais
+
+### 5.1 Data final do período (`ate`)
+
+**Situação no app.** Além dos atalhos (Este mês, Semestre, Tudo), a Coordenação escolhe um período **por meses** (ex.: janeiro a outubro de 2026) ou **por datas** (ex.: 01/10/2026 a 15/11/2026). O app envia:
+
+```http
+GET /api/v1/dashboard/coordenacao?desde=2026-01-01T03:00:00.000Z&ate=2026-11-01T03:00:00.000Z
+```
+
+- `desde` (já existe): primeiro instante **dentro** do período.
+- `ate` (novo): primeiro instante **fora** do período, ou seja, o dia seguinte ao último dia escolhido, à meia-noite no horário local, convertido para UTC.
+- O app só manda `ate` quando o período termina **antes de hoje**. Se o período vai até hoje ou depois, a data final não muda nada.
+
+**Pedido ao back-end.**
+- Aceitar `ate` em `DashboardQuery`, com a mesma conversão para UTC de `desde`.
+- Aplicar `< ate` em todas as contagens, nos mesmos campos de data usados por `desde`:
+  - `atendimentos.iniciado_em`;
+  - `fichas.criada_em`;
+  - `aprovacoes.criado_em`;
+  - e, com a regra do item 5.2, `fichas.aprovada_em`.
+- **Devolver `ate` na resposta**, como já acontece com `desde` (omitido quando não houver filtro). É assim que o app sabe que a data final foi aplicada.
+- Responder `422` quando `ate <= desde`, com a mensagem "A data final deve ser depois da inicial."
+
+**Enquanto não existir.** O app manda `ate`, mas a API ignora o parâmetro e não o devolve. O app mostra o aviso "Data final ainda não aplicada: os números vão de 01/01/2026 até hoje". Os números são os de `desde` até agora, e nada é escondido.
+
+### 5.2 Regras de contagem (decididas)
+
+- **Atendimento:** conta para o **autor original** (`atendimentos.aluno_id`), pela data `iniciado_em`. Uma transferência da correção (seção 4.3) não muda isso.
+- **Ficha aprovada:** conta para **quem enviou a versão aprovada**, ou seja, o responsável pela ficha no momento da aprovação. Esse é o `responsavel_correcao_id` da seção 4.3, se estiver preenchido; senão, `atendimentos.aluno_id`. A data usada é `fichas.aprovada_em`, e só contam as fichas **ainda aprovadas**: uma ficha reaberta sai da contagem até ser aprovada de novo.
+  - **Banco:** gravar quem era esse aluno no momento da aprovação, para que uma transferência posterior não mude o passado. Sugestão: coluna `aprovacoes.aluno_responsavel_id` (FK `usuarios.id`), preenchida em `decide` quando a decisão é `APROVADA`.
+- **Professor que mais aprovou:** número de **atos de aprovação** (`aprovacoes` com decisão `APROVADA`) do professor no período, como `fichas_aprovadas` já faz. Uma reabertura posterior não apaga o ato.
+
+### 5.3 Estatísticas gerais
+
+**Situação no app.** O Painel mostra o card "Estatísticas gerais". Enquanto a API não manda os totais, o app calcula o que consegue:
+
+| Número | Hoje, sem a API | Limitação |
+|---|---|---|
+| Aluno com mais fichas aprovadas | maior `fichas.aprovada` da lista `alunos` | só contas ativas; a API atual conta pelo autor, não por quem enviou |
+| Aluno com mais atendimentos | maior `atendimentos_total` da lista `alunos` | só contas ativas |
+| Professor que mais aprovou | maior `fichas_aprovadas` da lista `professores` | só contas ativas |
+| Usuários cadastrados | tamanho de `GET /usuarios` | baixa a lista inteira |
+| Pacientes cadastrados | tamanho de `GET /pacientes` | baixa a lista inteira |
+| Atendimentos no período | soma de `atendimentos_total` dos alunos | só alunos ativos |
+
+Empates aparecem juntos (ex.: "Ana e Bruno"). Um valor zero aparece como "—", com o texto "Nenhum(a) … no período".
+
+**Pedido ao back-end.** Incluir o bloco opcional `estatisticas` na resposta de `GET /dashboard/coordenacao`. Ele leva em conta **todas as contas, inclusive as inativas**, e as regras do item 5.2:
+
+```json
+"estatisticas": {
+  "usuarios_total": 57,
+  "pacientes_total": 310,
+  "atendimentos_total": 140,
+  "destaques": {
+    "aluno_mais_fichas_aprovadas": [
+      {"id": 7, "nome": "Eva Souza", "total": 9},
+      {"id": 2, "nome": "Bruno Lima", "total": 9}
+    ],
+    "aluno_mais_atendimentos": [{"id": 2, "nome": "Bruno Lima", "total": 8}],
+    "professor_mais_aprovacoes": [{"id": 9, "nome": "Rita Souza", "total": 5}]
+  }
+}
+```
+
+- `usuarios_total` e `pacientes_total` são **gerais**: todos os cadastros existentes, sem filtro de período. Contas inativas contam.
+- `atendimentos_total` e os `destaques` seguem o período (`desde` e `ate`).
+- Cada destaque é uma lista com **todos os empatados** no maior valor. Se o maior valor for zero, a lista vem vazia ou o campo é omitido.
+- **Qualquer campo pode faltar.** O app usa o campo que vier e calcula os outros como na tabela acima.
+
+**Por que pedir isso.** O cálculo do app ignora contas inativas e precisa baixar as listas inteiras de usuários e pacientes a cada atualização. Com o bloco `estatisticas`, essas duas chamadas deixam de ser feitas.
