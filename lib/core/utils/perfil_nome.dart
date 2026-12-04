@@ -5,5 +5,6 @@ String nomePerfil(PerfilUsuario perfil) => switch (perfil) {
   PerfilUsuario.professor => 'Professor',
   PerfilUsuario.recepcao => 'Recepção',
   PerfilUsuario.admin => 'Coordenação',
+  PerfilUsuario.responsavelTecnica => 'Responsável Técnica',
   PerfilUsuario.desconhecido => 'Não informado',
 };

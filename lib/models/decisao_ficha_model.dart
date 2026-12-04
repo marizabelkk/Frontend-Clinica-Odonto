@@ -11,10 +11,15 @@ String statusFichaLabel(String? status) => switch (status) {
 };
 
 /// Ex.: "Ana Souza (Coordenação)". Professor e aluno ficam só com o nome.
-String? _comPerfil(Object? nome, Object? perfil) =>
-    nome is String && perfil == 'ADMIN'
-    ? '$nome (Coordenação)'
-    : nome as String?;
+/// O nome de quem decidiu, com o perfil quando não é professor.
+String? _comPerfil(Object? nome, Object? perfil) => nome is! String
+    ? null
+    : switch (perfil) {
+        'ADMIN' => '$nome (Coordenação)',
+        'RESPONSAVEL_TECNICA' ||
+        'RESPONSAVEL_TECNICO' => '$nome (Responsável Técnica)',
+        _ => nome,
+      };
 
 /// Ficha reaberta depois de aprovada: quem aprovou primeiro, quem reabriu por
 /// último e, se já houve, o reenvio do aluno.

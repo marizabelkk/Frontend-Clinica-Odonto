@@ -32,7 +32,7 @@ class _AbasProntuario extends StatelessWidget {
   Widget build(BuildContext context) {
     final usuario = context.watch<AutenticacaoViewModel>().usuario;
     final perfil = usuario?.perfil;
-    final professor = perfil == PerfilUsuario.professor;
+    final professor = perfil?.revisaFichas ?? false;
     final aluno = perfil == PerfilUsuario.aluno;
     final revisor = professor || perfil == PerfilUsuario.admin;
     final paciente = prontuario.paciente;

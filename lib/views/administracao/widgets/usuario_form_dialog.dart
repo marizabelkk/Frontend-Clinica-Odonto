@@ -170,6 +170,7 @@ class _UsuarioFormState extends State<_UsuarioForm> {
               PerfilUsuario.aluno,
               PerfilUsuario.professor,
               PerfilUsuario.recepcao,
+              PerfilUsuario.responsavelTecnica,
               PerfilUsuario.admin,
             ])
               DropdownMenuItem(value: perfil, child: Text(nomePerfil(perfil))),

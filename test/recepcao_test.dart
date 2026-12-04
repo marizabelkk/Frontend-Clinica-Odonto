@@ -192,26 +192,18 @@ void main() {
     }
   });
 
-  testWidgets('exclusão recusada avisa e mantém a lista', (tester) async {
-    final adapter = await _entrar(tester, 1440);
-    await _pacientes(tester);
-    await _excluir(tester);
-    await tester.tap(find.text('Cancelar'));
-    await tester.pumpAndSettle();
-    expect(adapter.requests.where((r) => r.method == 'DELETE'), isEmpty);
-
-    await _excluir(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Excluir'));
-    await tester.pumpAndSettle();
-    expect(find.text('Tem atendimentos.'), findsOneWidget);
-    expect(find.text('Maria Antonieta de Albuquerque'), findsOneWidget);
-    expect(find.text('Não foi possível carregar os pacientes'), findsNothing);
-
-    adapter.recusarExclusao = false;
-    await _excluir(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Excluir'));
-    await tester.pumpAndSettle();
-    expect(find.text('Maria Antonieta de Albuquerque'), findsNothing);
+  // A exclusão passou para a Responsável Técnica.
+  testWidgets('a Recepção não exclui pacientes', (tester) async {
+    for (final largura in [1440.0, 360.0]) {
+      final adapter = await _entrar(tester, largura);
+      await _pacientes(tester);
+      expect(find.byTooltip('Editar paciente'), findsWidgets);
+      expect(find.byTooltip('Mais ações'), findsNothing);
+      expect(find.text('Excluir'), findsNothing);
+      expect(adapter.requests.where((r) => r.method == 'DELETE'), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      tester.view.reset();
+    }
   });
 
   testWidgets('lista longa aparece aos poucos', (tester) async {
@@ -406,13 +398,6 @@ Future<void> _menu(WidgetTester tester, String nome) async {
 }
 
 Future<void> _pacientes(WidgetTester tester) => _menu(tester, 'Pacientes');
-
-Future<void> _excluir(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Mais ações').first);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Excluir'));
-  await tester.pumpAndSettle();
-}
 
 Future<_Adapter> _entrar(
   WidgetTester tester,

@@ -276,7 +276,7 @@ void main() {
   ) async {
     await entrar(tester, api: _Api()..comFiltro = false);
     expect(find.text('Período: todos os anos'), findsOneWidget);
-    expect(find.byType(ChoiceChip).evaluate().length, 5); // só os perfis
+    expect(find.byType(ChoiceChip).evaluate().length, 6); // só os perfis
     expect(find.text('Mensal'), findsNothing);
     await abrirPainel(tester);
     expect(find.text('Este mês'), findsNothing);

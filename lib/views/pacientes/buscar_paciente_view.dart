@@ -14,6 +14,7 @@ import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/paciente_view_model.dart';
 import '../atendimentos/iniciar_atendimento_view.dart';
 import 'cadastrar_paciente_view.dart';
+import 'excluir_paciente.dart';
 import 'prontuario/prontuario_view.dart';
 import 'widgets/lista_pacientes.dart';
 
@@ -140,9 +141,8 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView>
   Widget build(BuildContext context) {
     final expanded = context.isExpanded;
     final escolher = widget.openAttendanceSelectorAfterSelection;
-    final somenteConsulta =
-        context.watch<AutenticacaoViewModel>().usuario?.perfil ==
-        PerfilUsuario.professor;
+    final perfil = context.watch<AutenticacaoViewModel>().usuario?.perfil;
+    final somenteConsulta = !(perfil?.editaCadastroPaciente ?? false);
     final titulo = escolher ? 'Escolher paciente' : 'Pacientes';
     return Scaffold(
       appBar: expanded
@@ -170,6 +170,7 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView>
                   child: _conteudo(
                     context.watch<PacienteViewModel>(),
                     podeEditar: !somenteConsulta,
+                    podeExcluir: perfil?.excluiPaciente ?? false,
                   ),
                 ),
               ),
@@ -195,27 +196,41 @@ class _BuscarPacienteViewState extends State<BuscarPacienteView>
     icon: const Icon(Icons.edit_outlined, size: 20),
   );
 
-  Widget _conteudo(PacienteViewModel model, {required bool podeEditar}) =>
-      ListaPacientes(
-        model: model,
-        busca: _searchController,
-        foco: _foco,
-        onBuscar: _onSearchChanged,
-        porNome: _porNome,
-        onOrdenar: (valor) => setState(() => _porNome = valor),
-        limite: _limite,
-        onMostrarMais: () => setState(() => _limite += _porVez),
-        onAbrir: _openRecord,
-        onRecarregar: _recarregar,
-        onCadastrar: podeEditar ? _createPatient : null,
-        colunaAcoes: podeEditar
-            ? AppDataColumn(
-                label: 'Ação',
-                flex: 2,
-                alignEnd: true,
-                cell: (_, p) => _editar(p),
-              )
-            : null,
-        acao: podeEditar ? _editar : null,
-      );
+  List<AppMenuAction> _menu(PacienteModel paciente) => [
+    AppMenuAction('Editar', () => _editPatient(paciente)),
+    AppMenuAction(
+      'Excluir',
+      () =>
+          excluirPaciente(context, context.read<PacienteViewModel>(), paciente),
+      destructive: true,
+    ),
+  ];
+
+  Widget _conteudo(
+    PacienteViewModel model, {
+    required bool podeEditar,
+    required bool podeExcluir,
+  }) => ListaPacientes(
+    model: model,
+    busca: _searchController,
+    foco: _foco,
+    onBuscar: _onSearchChanged,
+    porNome: _porNome,
+    onOrdenar: (valor) => setState(() => _porNome = valor),
+    limite: _limite,
+    onMostrarMais: () => setState(() => _limite += _porVez),
+    onAbrir: _openRecord,
+    onRecarregar: _recarregar,
+    onCadastrar: podeEditar ? _createPatient : null,
+    colunaAcoes: podeEditar
+        ? AppDataColumn(
+            label: podeExcluir ? 'Ações' : 'Ação',
+            flex: 2,
+            alignEnd: true,
+            cell: (_, p) => podeExcluir ? AppMoreMenu(_menu(p)) : _editar(p),
+          )
+        : null,
+    acao: podeEditar ? _editar : null,
+    menu: podeExcluir ? _menu : null,
+  );
 }

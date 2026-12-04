@@ -15,6 +15,7 @@ import '../administracao/fichas_aprovadas_view.dart';
 import '../administracao/inicio_administrador_view.dart';
 import '../aluno/inicio_aluno_view.dart';
 import '../atendimentos/meus_atendimentos_view.dart';
+import '../equipe/equipe_view.dart';
 import '../pacientes/buscar_paciente_view.dart';
 import '../perfil/perfil_view.dart';
 import '../professor/inicio_professor_view.dart';
@@ -57,8 +58,10 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
 
   Widget _pagina(AppDestination destino) => switch (destino) {
     AppDestination.inicio => switch (usuario.perfil) {
-      PerfilUsuario.professor => Builder(
+      PerfilUsuario.professor || PerfilUsuario.responsavelTecnica => Builder(
         builder: (context) => InicioProfessorView(
+          responsavelTecnica:
+              usuario.perfil == PerfilUsuario.responsavelTecnica,
           onAbrirRevisoes: (status) {
             _abaRevisoes.value = status;
             AppShellScope.of(context).select(AppDestination.revisoes);
@@ -87,6 +90,7 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
     AppDestination.atendimentos => const MeusAtendimentosView(),
     AppDestination.painel => const DashboardCoordenacaoView(),
     AppDestination.fichas => const FichasAprovadasView(),
+    AppDestination.equipe => const EquipeView(),
     AppDestination.perfil => PerfilView(
       usuario: usuario,
       onLogout: () => sairDaConta(context),
@@ -128,7 +132,7 @@ class _DirecionadorPerfilViewState extends State<DirecionadorPerfilView> {
       profileLabel: nomePerfil(perfil),
       onLogout: () => sairDaConta(context),
       badges: {
-        if (perfil == PerfilUsuario.professor)
+        if (perfil.revisaFichas)
           AppDestination.revisoes: context
               .watch<ProfessorViewModel>()
               .pending

@@ -3,6 +3,7 @@ enum PerfilUsuario {
   professor('PROFESSOR'),
   recepcao('RECEPCAO'),
   admin('ADMIN'),
+  responsavelTecnica('RESPONSAVEL_TECNICA'),
   desconhecido('');
 
   const PerfilUsuario(this.apiValue);
@@ -14,8 +15,32 @@ enum PerfilUsuario {
     'PROFESSOR' => professor,
     'RECEPCAO' => recepcao,
     'ADMIN' => admin,
+    // A grafia no masculino também é aceita, caso a API a use.
+    'RESPONSAVEL_TECNICA' || 'RESPONSAVEL_TECNICO' => responsavelTecnica,
     _ => desconhecido,
   };
+}
+
+/// O que cada perfil pode fazer no app. A API é quem bloqueia de fato:
+/// aqui só se escolhe o que mostrar.
+extension PermissoesPerfil on PerfilUsuario {
+  /// Revisa, aprova e pede correção de fichas, como o professor.
+  bool get revisaFichas =>
+      this == PerfilUsuario.professor ||
+      this == PerfilUsuario.responsavelTecnica;
+
+  /// Cadastra e edita os dados cadastrais do paciente.
+  bool get editaCadastroPaciente =>
+      this == PerfilUsuario.aluno ||
+      this == PerfilUsuario.recepcao ||
+      this == PerfilUsuario.admin ||
+      this == PerfilUsuario.responsavelTecnica;
+
+  /// Exclui o cadastro do paciente (só sem atendimentos; a API confere).
+  bool get excluiPaciente => this == PerfilUsuario.responsavelTecnica;
+
+  /// Consulta os alunos ativos e cria contas da Recepção.
+  bool get gerenciaEquipe => this == PerfilUsuario.responsavelTecnica;
 }
 
 class UsuarioModel {

@@ -197,6 +197,7 @@ class _InicioAdministradorViewState extends State<InicioAdministradorView>
     (PerfilUsuario.aluno, 'Alunos'),
     (PerfilUsuario.professor, 'Professores'),
     (PerfilUsuario.recepcao, 'Recepção'),
+    (PerfilUsuario.responsavelTecnica, 'Responsável Técnica'),
     (PerfilUsuario.admin, 'Coordenação'),
   ];
 

@@ -60,7 +60,7 @@ class _CartaoAtendimentos extends StatelessWidget {
     final perfil = usuario?.perfil;
     final aluno = perfil == PerfilUsuario.aluno;
     final revisor =
-        perfil == PerfilUsuario.professor || perfil == PerfilUsuario.admin;
+        (perfil?.revisaFichas ?? false) || perfil == PerfilUsuario.admin;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

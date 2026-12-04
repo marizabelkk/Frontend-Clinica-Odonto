@@ -98,34 +98,11 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
     );
   }
 
-  Future<void> _excluir(PacienteModel paciente) async {
-    final id = paciente.pacienteId;
-    if (id == null || _model.isDeleting) return;
-    final confirmado = await showAppConfirm(
-      context,
-      title: 'Excluir paciente',
-      message:
-          'Tem certeza que deseja excluir ${paciente.nomeCompleto ?? 'este paciente'}? Esta ação não pode ser desfeita.',
-      confirmLabel: 'Excluir',
-    );
-    if (!confirmado || !mounted) return;
-    final model = _model;
-    final excluido = await model.deletePatient(id);
-    if (!mounted) return;
-    showAppSnackBar(
-      context,
-      excluido
-          ? 'Paciente excluído.'
-          : model.errorMessage ?? 'Não foi possível excluir o paciente.',
-    );
-    // A exclusão recusada não é erro da lista.
-    if (!excluido) model.clearError();
-  }
-
-  List<AppMenuAction> _menu(PacienteModel paciente, {bool editar = false}) => [
-    if (editar) AppMenuAction('Editar', () => _abrirFormulario(paciente)),
-    AppMenuAction('Excluir', () => _excluir(paciente), destructive: true),
-  ];
+  Widget _editar(PacienteModel paciente) => IconButton(
+    tooltip: 'Editar paciente',
+    onPressed: () => _abrirFormulario(paciente),
+    icon: const Icon(Icons.edit_outlined, size: 20),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -177,7 +154,8 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
         const AppNotice(
           title: 'Permissões da Recepção',
           message:
-              'A recepção pode cadastrar e editar pacientes. A exclusão fica disponível para cadastros sem atendimentos vinculados.',
+              'A recepção pode cadastrar e editar pacientes. Para excluir um '
+              'cadastro, procure a Responsável Técnica.',
         ),
         const SizedBox(height: AppSpacing.lg),
         ListaPacientes(
@@ -193,17 +171,12 @@ class _PacientesRecepcaoViewState extends State<PacientesRecepcaoView>
           onRecarregar: _recarregar,
           onCadastrar: _abrirFormulario,
           colunaAcoes: AppDataColumn(
-            label: 'Ações',
+            label: 'Ação',
             flex: 2,
             alignEnd: true,
-            cell: (_, p) => AppMoreMenu(_menu(p, editar: true)),
+            cell: (_, p) => _editar(p),
           ),
-          acao: (p) => IconButton(
-            tooltip: 'Editar paciente',
-            onPressed: () => _abrirFormulario(p),
-            icon: const Icon(Icons.edit_outlined, size: 20),
-          ),
-          menu: _menu,
+          acao: _editar,
         ),
       ],
     );

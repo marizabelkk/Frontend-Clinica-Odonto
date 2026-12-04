@@ -352,7 +352,8 @@ void main() {
     expect(find.text('Permissões da Recepção'), findsOneWidget);
     expect(
       find.text(
-        'A recepção pode cadastrar e editar pacientes. A exclusão fica disponível para cadastros sem atendimentos vinculados.',
+        'A recepção pode cadastrar e editar pacientes. Para excluir um '
+        'cadastro, procure a Responsável Técnica.',
       ),
       findsOneWidget,
     );

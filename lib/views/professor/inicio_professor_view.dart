@@ -17,8 +17,12 @@ class InicioProfessorView extends StatefulWidget {
   const InicioProfessorView({
     required this.onAbrirRevisoes,
     required this.onBuscar,
+    this.responsavelTecnica = false,
     super.key,
   });
+
+  /// O mesmo início, com os atalhos de gestão da Responsável Técnica.
+  final bool responsavelTecnica;
 
   /// Abre Pacientes com a busca pronta para digitar.
   final VoidCallback onBuscar;
@@ -80,7 +84,9 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
             if (compact)
               HeroHeader(
                 firstName: primeiroNome,
-                profileLine: 'Professor(a) · Clínica-escola',
+                profileLine: widget.responsavelTecnica
+                    ? 'Responsável Técnica · Clínica-escola'
+                    : 'Professor(a) · Clínica-escola',
               ),
             AppPageBody(child: _conteudo(context.watch<ProfessorViewModel>())),
           ],
@@ -264,10 +270,45 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
     );
   }
 
+  /// Atalhos para o que só a Responsável Técnica faz.
+  Widget _gestao() {
+    void abrir(AppDestination destino) =>
+        AppShellScope.of(context).select(destino);
+    return AppCard(
+      title: 'Gestão da clínica',
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          AppListItem(
+            title: 'Pacientes',
+            line1: 'Cadastrar, editar e excluir cadastros',
+            icon: Icons.group_outlined,
+            onTap: () => abrir(AppDestination.pacientes),
+          ),
+          const Divider(),
+          AppListItem(
+            title: 'Alunos ativos',
+            line1: 'Consultar quem está atendendo',
+            icon: Icons.school_outlined,
+            onTap: () => abrir(AppDestination.equipe),
+          ),
+          const Divider(),
+          AppListItem(
+            title: 'Contas da Recepção',
+            line1: 'Criar uma conta para a Recepção',
+            icon: Icons.badge_outlined,
+            onTap: () => abrir(AppDestination.equipe),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _lateral(ProfessorViewModel model) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpacing.lg,
     children: [
+      if (widget.responsavelTecnica) _gestao(),
       _lista(
         model,
         titulo: 'Correção solicitada',

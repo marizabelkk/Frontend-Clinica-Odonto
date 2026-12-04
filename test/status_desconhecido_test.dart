@@ -8,7 +8,7 @@ import 'package:ondonto_uninassau/models/ficha_semiologia_model.dart';
 import 'package:ondonto_uninassau/models/usuario_model.dart';
 import 'package:ondonto_uninassau/ui/components/components.dart';
 
-/// Valores que a API ainda vai criar (ex.: ANULADA, RESPONSAVEL_TECNICA) não
+/// Valores que a API ainda vai criar (ex.: ANULADA, ESTAGIARIO) não
 /// podem travar as telas de hoje.
 void main() {
   group('status de ficha que o app não conhece', () {
@@ -60,9 +60,6 @@ void main() {
   });
 
   test('perfil novo da API cai em "desconhecido"', () {
-    expect(
-      PerfilUsuario.fromApi('RESPONSAVEL_TECNICA'),
-      PerfilUsuario.desconhecido,
-    );
+    expect(PerfilUsuario.fromApi('ESTAGIARIO'), PerfilUsuario.desconhecido);
   });
 }

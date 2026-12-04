@@ -10,6 +10,7 @@ import 'services/relatorio/relatorio_clinica_pdf.dart';
 import 'services/repositories/autenticacao_repository.dart';
 import 'services/repositories/atendimento_repository.dart';
 import 'services/repositories/dashboard_repository.dart';
+import 'services/repositories/equipe_repository.dart';
 import 'services/repositories/odontograma_repository.dart';
 import 'services/repositories/paciente_repository.dart';
 import 'services/repositories/semiologia_repository.dart';
@@ -17,6 +18,7 @@ import 'services/repositories/professor_repository.dart';
 import 'view_models/atendimento_view_model.dart';
 import 'view_models/autenticacao_view_model.dart';
 import 'view_models/dashboard_coordenacao_view_model.dart';
+import 'view_models/equipe_view_model.dart';
 import 'view_models/odontograma_view_model.dart';
 import 'view_models/tema_view_model.dart';
 import 'view_models/paciente_view_model.dart';
@@ -117,6 +119,11 @@ class MyApp extends StatelessWidget {
               (await authRepository.listUsuarios()).length,
           contarPacientes: () async =>
               (await patientRepository.searchPatients()).length,
+        ),
+      ),
+      _porSessao(
+        () => EquipeViewModel(
+          repository: EquipeRepository(apiClient: authRepository.apiClient),
         ),
       ),
       _porSessao(() => PacienteViewModel(repository: patientRepository)),
