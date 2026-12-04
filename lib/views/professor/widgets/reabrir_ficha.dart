@@ -31,8 +31,11 @@ class _ReabrirSheet extends StatelessWidget {
     required this.motivo,
     required this.erro,
     required this.onConfirmar,
+    this.aviso,
   });
 
+  /// Aviso de aluno inativo, quando for o caso.
+  final Widget? aviso;
   final TextEditingController motivo;
   final ValueNotifier<String?> erro;
   final VoidCallback onConfirmar;
@@ -60,6 +63,10 @@ class _ReabrirSheet extends StatelessWidget {
             'O aluno vai ver o motivo. O texto aprovado será substituído '
             'quando o aluno corrigir a ficha.',
           ),
+          if (aviso case final aviso?) ...[
+            const SizedBox(height: AppSpacing.md),
+            aviso,
+          ],
           const SizedBox(height: AppSpacing.md),
           _CampoObservacao(
             controller: motivo,

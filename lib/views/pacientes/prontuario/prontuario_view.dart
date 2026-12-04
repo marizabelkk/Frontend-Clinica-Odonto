@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/aluno_inativo.dart';
 import '../../../core/utils/api_date.dart';
 import '../../../core/utils/historico_ficha.dart';
 import '../../../core/utils/paciente_formato.dart';

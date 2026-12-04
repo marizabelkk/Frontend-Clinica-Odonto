@@ -1,3 +1,4 @@
+import '../core/utils/aluno_inativo.dart';
 import 'decisao_ficha_model.dart';
 
 enum StatusFicha {
@@ -27,6 +28,7 @@ class FichaSemiologiaModel {
     required this.status,
     required this.versao,
     this.alunoId,
+    this.alunoAtivo,
     this.ultimaDecisao,
     this.reabertura,
     this.semiologia,
@@ -37,6 +39,9 @@ class FichaSemiologiaModel {
   final StatusFicha status;
   final int versao;
   final int? alunoId;
+
+  /// Null quando a API não informa a situação da conta do aluno.
+  final bool? alunoAtivo;
 
   /// Quem aprovou ou pediu correção.
   final DecisaoRegistradaModel? ultimaDecisao;
@@ -52,6 +57,7 @@ class FichaSemiologiaModel {
       status: StatusFicha.fromApi(json['status'] as String),
       versao: json['versao'] as int,
       alunoId: aluno is Map ? aluno['id'] as int? : null,
+      alunoAtivo: alunoAtivoDe(json),
       ultimaDecisao: DecisaoRegistradaModel.daFicha(json),
       reabertura: ReaberturaModel.tentar(json['reabertura']),
       semiologia: data is Map

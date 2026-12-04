@@ -75,7 +75,7 @@ class _CartaoPaciente extends StatelessWidget {
               dado('Tipo de ficha', info.tipo, info.subtipo),
               dado(
                 'Aluno responsável',
-                info.alunoNome,
+                nomeAlunoComSituacao(info.alunoNome, info.alunoAtivo),
                 info.alunoMatricula.isEmpty
                     ? ''
                     : 'Matrícula: ${info.alunoMatricula}',

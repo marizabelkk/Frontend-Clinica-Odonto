@@ -248,7 +248,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
         AppDataColumn(
           label: 'Aluno responsável',
           flex: 4,
-          cell: (_, f) => duasLinhas(f.alunoNome, f.alunoMatricula),
+          cell: (_, f) => duasLinhas(f.alunoRotulo, f.alunoMatricula),
         ),
         AppDataColumn(
           label: _aprovadas ? 'Aprovada em' : 'Enviada em',
@@ -272,7 +272,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
         title: f.pacienteNome,
         line1: f.tipoLabel,
         line2: [
-          '${f.alunoNome} · ${_dataTexto(f)}',
+          '${f.alunoRotulo} · ${_dataTexto(f)}',
           ?_espera(f),
           ?f.ultimaDecisao?.resumo,
         ].join('\n'),

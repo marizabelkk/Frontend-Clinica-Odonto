@@ -8,9 +8,16 @@ import 'lista_historico_ficha.dart';
 
 /// Envios e decisões da ficha, carregados quando a pessoa pede.
 class CartaoHistoricoFicha extends StatefulWidget {
-  const CartaoHistoricoFicha({required this.fichaId, super.key});
+  const CartaoHistoricoFicha({
+    required this.fichaId,
+    this.alunoInativoId,
+    super.key,
+  });
 
   final int fichaId;
+
+  /// O aluno responsável, quando a conta dele está inativa.
+  final int? alunoInativoId;
 
   @override
   State<CartaoHistoricoFicha> createState() => _CartaoHistoricoFichaState();
@@ -20,7 +27,10 @@ class _CartaoHistoricoFichaState extends State<CartaoHistoricoFicha> {
   Future<List<ItemHistorico>?>? _carga;
 
   void _carregar() => setState(() {
-    _carga = context.read<SemiologiaViewModel>().loadHistorico(widget.fichaId);
+    _carga = context.read<SemiologiaViewModel>().loadHistorico(
+      widget.fichaId,
+      alunoInativoId: widget.alunoInativoId,
+    );
   });
 
   @override

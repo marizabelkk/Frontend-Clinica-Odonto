@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/aluno_inativo.dart';
 import '../../core/utils/api_date.dart';
 import '../../core/utils/historico_ficha.dart';
 import '../../core/utils/paciente_formato.dart';
@@ -17,6 +18,7 @@ import '../../ui/shell/app_shell_scope.dart';
 import '../../ui/shell/botao_alternar_tema.dart';
 import '../../view_models/autenticacao_view_model.dart';
 import '../../view_models/professor_view_model.dart';
+import '../atendimentos/widgets/aviso_aluno_inativo.dart';
 import '../atendimentos/widgets/aviso_reabertura.dart';
 import '../atendimentos/widgets/lista_historico_ficha.dart';
 import '../odontograma/odontograma_view.dart';
@@ -154,12 +156,15 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
       return;
     }
     _obsErro.value = null;
+    final inativo = model.selected?.alunoAtivo == false;
     final confirmou = await showAppConfirm(
       context,
       title: 'Reabrir ficha?',
       message:
           'A ficha deixa de estar aprovada e volta para o aluno corrigir. '
-          'A aprovação anterior, o seu nome e o motivo ficam no histórico.',
+          'A aprovação anterior, o seu nome e o motivo ficam no histórico.'
+          '${inativo ? ' Atenção: o aluno está com a conta inativa, então a '
+                    'correção fica parada até a Coordenação reativar a conta.' : ''}',
       confirmLabel: 'Reabrir',
       destructive: false,
     );
@@ -178,8 +183,12 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) =>
-          _ReabrirSheet(motivo: _obs, erro: _obsErro, onConfirmar: _reabrir),
+      builder: (_) => _ReabrirSheet(
+        motivo: _obs,
+        erro: _obsErro,
+        onConfirmar: _reabrir,
+        aviso: _avisoAluno(_ficha),
+      ),
     );
   }
 
@@ -194,6 +203,16 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
       onConfirmar: () => _decidir(decisao),
     ),
   );
+
+  Widget? _avisoAluno(ProfessorFichaModel? ficha) => ficha == null
+      ? null
+      : AvisoAlunoInativo.para(
+          ativo: ficha.alunoAtivo,
+          status: ficha.status,
+          nome: ficha.alunoNome == '—'
+              ? 'O aluno responsável'
+              : ficha.alunoNome,
+        );
 
   bool get _coordenacao =>
       context.read<AutenticacaoViewModel>().usuario?.perfil ==
@@ -336,6 +355,10 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
           onProntuario: () => _abrirProntuario(info.paciente['id']),
         ),
         const SizedBox(height: AppSpacing.lg),
+        if (_avisoAluno(ficha) case final aviso?) ...[
+          aviso,
+          const SizedBox(height: AppSpacing.lg),
+        ],
         if (ficha.reabertura case final r?) ...[
           AvisoReabertura(r),
           const SizedBox(height: AppSpacing.lg),
@@ -352,7 +375,10 @@ class _RevisarFichasViewState extends State<RevisarFichasView>
         const SizedBox(height: AppSpacing.lg),
         switch (_tabs.index) {
           1 => _OdontogramaAba(info: info, details: details),
-          2 => _HistoricoCard(details: details),
+          2 => _HistoricoCard(
+            details: details,
+            alunoInativoId: ficha.alunoAtivo == false ? ficha.alunoId : null,
+          ),
           _ => _SecoesFicha(
             secoes: info.sections(details?.sinaisVitais),
             keys: _keys,

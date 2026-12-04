@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/aluno_inativo.dart';
 import '../../../core/utils/api_date.dart';
 import '../../../core/utils/historico_ficha.dart';
 import '../../../ui/components/components.dart';
@@ -31,6 +32,7 @@ class ListaHistoricoFicha extends StatelessWidget {
           tag: completo && i == itens.length - 1 ? 'Situação atual' : null,
           meta: autorEData(item.autor, item.data),
           comment: item.observacao,
+          badge: item.autorInativo ? rotuloAlunoInativo : null,
         ),
     ],
   );

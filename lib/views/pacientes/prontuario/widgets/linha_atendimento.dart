@@ -45,7 +45,10 @@ class _LinhaAtendimento extends StatelessWidget {
     final data = inicio == null
         ? 'Data não informada'
         : formatarDataHora(inicio);
-    final aluno = item['aluno_nome'] as String?;
+    final nomeAluno = item['aluno_nome'] as String?;
+    final aluno = nomeAluno == null
+        ? null
+        : nomeAlunoComSituacao(nomeAluno, alunoAtivoDe(item));
     final observacao = (item['observacao_correcao'] as String?)?.trim() ?? '';
     final decisao = DecisaoRegistradaModel.daFicha(item);
     final status = item.statusFicha;

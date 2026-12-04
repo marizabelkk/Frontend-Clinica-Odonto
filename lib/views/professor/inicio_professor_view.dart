@@ -230,7 +230,7 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
               AppDataColumn(
                 label: 'Aluno responsável',
                 flex: 3,
-                cell: (_, f) => Text(f.alunoNome),
+                cell: (_, f) => Text(f.alunoRotulo),
               ),
               AppDataColumn(
                 label: 'Ação',
@@ -329,5 +329,5 @@ class _InicioProfessorViewState extends State<InicioProfessorView>
   );
 
   String _alunoEData(ProfessorFichaModel f, DateTime? data) =>
-      [f.alunoNome, if (data != null) formatarDataHora(data)].join(' · ');
+      [f.alunoRotulo, if (data != null) formatarDataHora(data)].join(' · ');
 }

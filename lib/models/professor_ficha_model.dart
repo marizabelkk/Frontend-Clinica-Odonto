@@ -1,3 +1,4 @@
+import '../core/utils/aluno_inativo.dart';
 import '../core/utils/api_date.dart';
 import 'decisao_ficha_model.dart';
 
@@ -22,6 +23,17 @@ class ProfessorFichaModel {
 
   String get alunoNome =>
       _nome('aluno', 'nome') ?? _nome('aluno_responsavel', 'nome') ?? '—';
+
+  int? get alunoId {
+    final aluno = data['aluno'] ?? data['aluno_responsavel'];
+    return aluno is Map ? aluno['id'] as int? : null;
+  }
+
+  /// Null quando a API não informa a situação da conta.
+  bool? get alunoAtivo => alunoAtivoDe(data);
+
+  /// Nome do aluno, com "(inativo)" quando a conta está inativa.
+  String get alunoRotulo => nomeAlunoComSituacao(alunoNome, alunoAtivo);
 
   String? get pacienteCpf => _nome('paciente', 'cpf');
 

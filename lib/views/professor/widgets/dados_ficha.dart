@@ -54,6 +54,7 @@ class _Info {
       (data['subtipo'] ?? data['procedimento'] ?? data['descricao'] ?? '')
           .toString();
   String get alunoNome => aluno['nome']?.toString() ?? '—';
+  bool? get alunoAtivo => alunoAtivoDe(data);
   String get alunoMatricula =>
       (aluno['matricula'] ?? aluno['turma'] ?? '').toString();
 

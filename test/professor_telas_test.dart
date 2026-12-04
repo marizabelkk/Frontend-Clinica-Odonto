@@ -455,6 +455,60 @@ void main() {
     });
   }
 
+  for (final ativo in [false, true, null]) {
+    testWidgets('aluno com conta ativo=$ativo na ficha aprovada', (
+      tester,
+    ) async {
+      final ficha = api['ficha'] as Map<String, dynamic>;
+      final aluno = {...ficha['aluno'] as Map<String, dynamic>};
+      if (ativo != null) aluno['ativo'] = ativo;
+      final aprovada = {...ficha, 'status': 'APROVADA', 'aluno': aluno};
+      final adapter = _FakeApi({
+        ...api,
+        'ficha': aprovada,
+        'fichas_aprovadas': [aprovada],
+      });
+      await entrar(tester, adapter);
+      Future<void> tocar(Finder alvo) async {
+        await tester.ensureVisible(alvo);
+        await tester.pumpAndSettle();
+        await tester.tap(alvo);
+        await tester.pumpAndSettle();
+      }
+
+      final inativo = ativo == false;
+      final marca = inativo ? findsWidgets : findsNothing;
+      await menu(tester, 'Revisões');
+      await tocar(find.widgetWithText(Tab, 'Aprovadas'));
+      expect(find.textContaining('Aluno Teste (inativo)'), marca);
+      await tocar(find.text('Visualizar').first);
+      // quem fez continua identificado, com a situação da conta
+      expect(find.text('Aluno Teste (inativo)'), marca);
+      expect(
+        find.widgetWithText(AppNotice, 'Aluno inativo'),
+        inativo ? findsOneWidget : findsNothing,
+      );
+      expect(find.textContaining('fica parada em correção'), marca);
+
+      await tocar(find.widgetWithText(Tab, 'Histórico da ficha'));
+      expect(find.widgetWithText(AppIdChip, 'Aluno inativo'), marca);
+      expect(find.textContaining('Aluno Teste'), findsWidgets);
+
+      await tocar(find.text('Reabrir para correção'));
+      expect(
+        find.widgetWithText(AppNotice, 'Aluno inativo'),
+        inativo ? findsNWidgets(2) : findsNothing,
+      );
+      await tester.enterText(find.byType(TextField).last, 'Trocou o dente');
+      await tocar(find.text('Reabrir ficha'));
+      expect(
+        find.textContaining('o aluno está com a conta inativa'),
+        inativo ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('no celular, aprovar fecha o painel e volta à lista', (
     tester,
   ) async {

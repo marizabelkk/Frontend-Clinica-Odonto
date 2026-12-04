@@ -26,13 +26,20 @@ class SemiologiaViewModel extends SessaoViewModel {
   }
 
   /// Null quando não pôde ser carregado.
-  Future<List<ItemHistorico>?> loadHistorico(int fichaId) async {
+  Future<List<ItemHistorico>?> loadHistorico(
+    int fichaId, {
+    int? alunoInativoId,
+  }) async {
     try {
       final (historico, decisoes) = await (
         repository.listHistorico(fichaId),
         repository.listDecisoes(fichaId),
       ).wait;
-      return montarHistorico(historico, decisoes);
+      return montarHistorico(
+        historico,
+        decisoes,
+        alunoInativoId: alunoInativoId,
+      );
     } catch (_) {
       return null;
     }

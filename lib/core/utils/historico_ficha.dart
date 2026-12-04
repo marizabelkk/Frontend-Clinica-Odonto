@@ -6,6 +6,9 @@ typedef ItemHistorico = ({
   String? autor,
   DateTime? data,
   String? observacao,
+
+  /// Passo feito pelo aluno responsável, hoje com a conta inativa.
+  bool autorInativo,
 });
 
 /// A decisão e a mudança de status são gravadas juntas; a folga cobre só o
@@ -14,10 +17,14 @@ const _folga = Duration(minutes: 1);
 
 /// Junta cada decisão à sua mudança de status, da mais antiga para a mais nova.
 /// Decisão sem mudança correspondente vira um passo próprio, na sua data.
+///
+/// [alunoInativoId]: o aluno responsável, quando a conta dele está inativa.
+/// Os passos dele ganham a etiqueta, sem perder o nome de quem fez.
 List<ItemHistorico> montarHistorico(
   List<HistoricoFichaModel> historico,
-  List<DecisaoRegistradaModel> decisoes,
-) {
+  List<DecisaoRegistradaModel> decisoes, {
+  int? alunoInativoId,
+}) {
   final restantes = [...decisoes];
   final passos =
       <({HistoricoFichaModel mudanca, DecisaoRegistradaModel? decisao})>[
@@ -60,6 +67,8 @@ List<ItemHistorico> montarHistorico(
       autor: mudanca.usuarioNome,
       data: mudanca.criadoEm,
       observacao: passo.decisao?.observacao,
+      autorInativo:
+          alunoInativoId != null && mudanca.usuarioId == alunoInativoId,
     ));
     houveCorrecao |= mudanca.statusNovo == 'CORRECAO_SOLICITADA';
     houveReabertura |= _reaberta(mudanca);

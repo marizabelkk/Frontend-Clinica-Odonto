@@ -38,16 +38,21 @@ class _OdontogramaAba extends StatelessWidget {
 
 /// Mudanças de status da ficha, com as observações de cada decisão.
 class _HistoricoCard extends StatelessWidget {
-  const _HistoricoCard({required this.details});
+  const _HistoricoCard({required this.details, this.alunoInativoId});
 
   final FichaDetalhesModel? details;
+  final int? alunoInativoId;
 
   @override
   Widget build(BuildContext context) {
     final historico = details?.historico;
     final decisoes = details?.decisoes;
     if (details == null) return const AppListSkeleton(itemCount: 2);
-    final itens = montarHistorico(historico ?? const [], decisoes ?? const []);
+    final itens = montarHistorico(
+      historico ?? const [],
+      decisoes ?? const [],
+      alunoInativoId: alunoInativoId,
+    );
     return AppCard(
       title: 'Histórico da ficha',
       child: Column(

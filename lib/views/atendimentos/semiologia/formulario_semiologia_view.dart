@@ -19,6 +19,7 @@ import '../../../view_models/odontograma_view_model.dart';
 import '../../../view_models/semiologia_view_model.dart';
 import '../../odontograma/odontograma_view.dart';
 import '../revisao_ficha_aluno_view.dart';
+import '../widgets/aviso_aluno_inativo.dart';
 import '../widgets/aviso_reabertura.dart';
 import '../widgets/botao_corrigir.dart';
 import '../widgets/cartao_historico_ficha.dart';
@@ -526,6 +527,15 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                               atendimentoId: widget.atendimentoId,
                               ficha: widget.ficha,
                             ),
+                            if (!_podeEditar)
+                              if (AvisoAlunoInativo.para(
+                                    ativo: widget.ficha.alunoAtivo,
+                                    status: widget.ficha.status.apiValue,
+                                  )
+                                  case final aviso?) ...[
+                                const SizedBox(height: AppSpacing.lg),
+                                aviso,
+                              ],
                             if (widget.ficha.reabertura case final r?) ...[
                               const SizedBox(height: AppSpacing.lg),
                               AvisoReabertura(r),
@@ -573,7 +583,12 @@ class _FormularioSemiologiaViewState extends State<FormularioSemiologiaView> {
                             ),
                             if (veHistorico) ...[
                               const SizedBox(height: AppSpacing.lg),
-                              CartaoHistoricoFicha(fichaId: widget.ficha.id),
+                              CartaoHistoricoFicha(
+                                fichaId: widget.ficha.id,
+                                alunoInativoId: widget.ficha.alunoAtivo == false
+                                    ? widget.ficha.alunoId
+                                    : null,
+                              ),
                             ],
                           ],
                         ),

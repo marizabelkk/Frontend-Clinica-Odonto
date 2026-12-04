@@ -1,3 +1,4 @@
+import '../core/utils/aluno_inativo.dart';
 import '../core/utils/api_date.dart';
 import 'decisao_ficha_model.dart';
 import 'ficha_semiologia_model.dart';
@@ -15,6 +16,7 @@ class AtendimentoModel {
     this.observacaoCorrecao,
     this.ultimaDecisao,
     this.alunoNome,
+    this.alunoAtivo,
     this.pacienteId,
     this.pacienteNome,
   });
@@ -31,6 +33,9 @@ class AtendimentoModel {
   /// Quem aprovou ou pediu correção.
   final DecisaoRegistradaModel? ultimaDecisao;
   final String? alunoNome;
+
+  /// Null quando a API não informa a situação da conta do aluno.
+  final bool? alunoAtivo;
   final int? pacienteId;
   final String? pacienteNome;
 
@@ -62,6 +67,7 @@ class AtendimentoModel {
       observacaoCorrecao: json['observacao_correcao'] as String?,
       ultimaDecisao: DecisaoRegistradaModel.daFicha(json),
       alunoNome: json['aluno_nome'] as String?,
+      alunoAtivo: alunoAtivoDe(json),
       pacienteId: json['paciente_id'] as int?,
       pacienteNome: json['paciente_nome'] as String?,
     );
