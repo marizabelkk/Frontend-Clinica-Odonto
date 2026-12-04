@@ -9,9 +9,9 @@ DateTime? parseApiDate(Object? value) {
       ?.toLocal();
 }
 
-/// Ex.: `30/11/2026 20:10`.
+/// Ex.: `30/11/2026 · 20:10`.
 String formatarDataHora(DateTime data) {
   String dois(int n) => n.toString().padLeft(2, '0');
-  return '${dois(data.day)}/${dois(data.month)}/${data.year} '
+  return '${dois(data.day)}/${dois(data.month)}/${data.year} · '
       '${dois(data.hour)}:${dois(data.minute)}';
 }

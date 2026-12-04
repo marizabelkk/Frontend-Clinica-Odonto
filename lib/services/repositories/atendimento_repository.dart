@@ -98,7 +98,7 @@ class AtendimentoRepository {
 
   static String userMessageFor(Object error) {
     if (error is FormatException) {
-      return 'A resposta da API não corresponde ao contrato esperado.';
+      return 'O sistema respondeu de um jeito inesperado. Tente novamente.';
     }
     if (error is DioException) {
       final code = error.response?.statusCode;
@@ -113,7 +113,7 @@ class AtendimentoRepository {
         return 'Este atendimento ainda possui uma ficha ou outro registro cl\u00ednico vinculado e n\u00e3o pode ser exclu\u00eddo.';
       }
       if (code == 422) {
-        return 'A API rejeitou os dados enviados. Revise os campos.';
+        return 'O sistema não aceitou os dados enviados. Revise os campos.';
       }
       if (code != null && code >= 500) {
         return 'O serviço está indisponível no momento. Tente novamente mais tarde.';
@@ -122,7 +122,7 @@ class AtendimentoRepository {
           error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
           error.type == DioExceptionType.sendTimeout) {
-        return 'Não foi possível conectar à API. Verifique o endereço e tente novamente.';
+        return 'Não foi possível conectar. Verifique sua internet e tente novamente.';
       }
     }
     return 'Não foi possível iniciar ou salvar o atendimento.';

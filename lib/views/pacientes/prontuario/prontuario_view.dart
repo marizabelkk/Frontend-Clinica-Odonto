@@ -104,13 +104,19 @@ class _ProntuarioViewState extends State<ProntuarioView>
     );
   }
 
-  Future<void> _abrirFormulario(FormularioSemiologiaView formulario) async {
+  /// [nova]: o atendimento acabou de ser criado e precisa aparecer na lista,
+  /// mesmo que a ficha não seja enviada.
+  Future<void> _abrirFormulario(
+    FormularioSemiologiaView formulario, {
+    bool nova = false,
+  }) async {
     final atendimentos = context.read<AtendimentoViewModel>();
     final mudou = await Navigator.of(
       context,
     ).push<bool>(MaterialPageRoute<bool>(builder: (_) => formulario));
-    if (!mounted || mudou != true) return;
+    if (!mounted || (mudou != true && !nova)) return;
     await _recarregar();
+    if (mudou != true) return;
     await atendimentos.loadMyAttendances();
   }
 
@@ -226,6 +232,7 @@ class _ProntuarioViewState extends State<ProntuarioView>
         atendimentoId: atendimento.id,
         ficha: ficha,
       ),
+      nova: true,
     );
   }
 

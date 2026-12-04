@@ -158,6 +158,9 @@ void main() {
       ('rit', 'Rita'),
       ('cirurgia', 'Saulo'),
       ('05/11/2026', 'Saulo'),
+      ('05/11/2026 1', 'Saulo'),
+      ('05/11/2026 às 1', 'Saulo'),
+      ('05/11/2026 · 1', 'Saulo'),
       ('000105', 'Saulo'),
       ('105', 'Saulo'),
       ('123.456.789-01', 'Rita'),
@@ -167,6 +170,8 @@ void main() {
       expect(naTela(find.byType(AppListItem)), findsOneWidget, reason: texto);
       expect(linha(nome), findsOneWidget);
     }
+    await buscar(tester, '');
+    expect(naTela(find.textContaining('05/11/2026 · ')), findsOneWidget);
     await buscar(tester, 'nada disso');
     expect(naTela(find.text('Nenhum atendimento encontrado')), findsOneWidget);
     await tocar(tester, naTela(find.byTooltip('Limpar busca')));

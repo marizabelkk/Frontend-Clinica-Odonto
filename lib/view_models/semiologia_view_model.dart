@@ -8,19 +8,10 @@ class SemiologiaViewModel extends SessaoViewModel {
   final SemiologiaRepository repository;
 
   String? _errorMessage;
-  String? _successMessage;
-  StatusFicha? _status;
-  bool _isSaving = false;
-  bool _isLoadingFicha = false;
 
   String? get errorMessage => _errorMessage;
-  String? get successMessage => _successMessage;
-  StatusFicha? get status => _status;
-  bool get isSaving => _isSaving;
-  bool get isLoadingFicha => _isLoadingFicha;
 
   Future<FichaSemiologiaModel?> loadFicha(int fichaId) async {
-    _isLoadingFicha = true;
     _errorMessage = null;
     notifyListeners();
     try {
@@ -29,7 +20,6 @@ class SemiologiaViewModel extends SessaoViewModel {
       _errorMessage = SemiologiaRepository.userMessageFor(error);
       return null;
     } finally {
-      _isLoadingFicha = false;
       notifyListeners();
     }
   }
@@ -40,18 +30,15 @@ class SemiologiaViewModel extends SessaoViewModel {
       notifyListeners();
       return false;
     }
-    _isSaving = true;
     _errorMessage = null;
     notifyListeners();
     try {
       await repository.deleteDraft(fichaId);
-      _successMessage = 'Rascunho excluído.';
       return true;
     } catch (error) {
       _errorMessage = SemiologiaRepository.userMessageFor(error);
       return false;
     } finally {
-      _isSaving = false;
       notifyListeners();
     }
   }
@@ -67,20 +54,15 @@ class SemiologiaViewModel extends SessaoViewModel {
       notifyListeners();
       return false;
     }
-    _isSaving = true;
     _errorMessage = null;
-    _successMessage = null;
     notifyListeners();
     try {
       await repository.saveDraft(fichaId: fichaId, draft: draft);
-      _status = currentStatus;
-      _successMessage = 'Rascunho salvo.';
       return true;
     } catch (error) {
       _errorMessage = SemiologiaRepository.userMessageFor(error);
       return false;
     } finally {
-      _isSaving = false;
       notifyListeners();
     }
   }
@@ -95,26 +77,16 @@ class SemiologiaViewModel extends SessaoViewModel {
       notifyListeners();
       return false;
     }
-    _isSaving = true;
     _errorMessage = null;
-    _successMessage = null;
     notifyListeners();
     try {
-      _status = await repository.submit(fichaId);
-      _successMessage = 'Ficha enviada para aprovação.';
-      return _status == StatusFicha.aguardandoAprovacao;
+      final status = await repository.submit(fichaId);
+      return status == StatusFicha.aguardandoAprovacao;
     } catch (error) {
       _errorMessage = SemiologiaRepository.userMessageFor(error);
       return false;
     } finally {
-      _isSaving = false;
       notifyListeners();
     }
-  }
-
-  void clearMessages() {
-    _errorMessage = null;
-    _successMessage = null;
-    notifyListeners();
   }
 }

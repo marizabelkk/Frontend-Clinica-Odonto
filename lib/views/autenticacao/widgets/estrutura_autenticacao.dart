@@ -6,9 +6,9 @@ import '../../../ui/components/app_responsive.dart';
 import '../../../ui/shell/app_headers.dart';
 import '../../../ui/shell/app_shell_scope.dart';
 import '../../../widgets/botao_alternar_tema.dart';
-import 'painel_marca.dart';
+import 'login_marca.dart';
 
-/// Moldura das telas de senha e ativação.
+/// Telas de senha e ativação: fora do app, a mesma moldura do login.
 ///
 /// "Alterar senha" abre estas telas dentro do `AppShell`: ali não há painel de
 /// marca, porque o menu lateral já mostra a marca.
@@ -16,10 +16,12 @@ class EstruturaAutenticacao extends StatelessWidget {
   const EstruturaAutenticacao({
     required this.title,
     required this.child,
+    this.subtitle,
     super.key,
   });
 
   final String title;
+  final String? subtitle;
   final Widget child;
 
   static bool dentroDoApp(BuildContext context) =>
@@ -27,13 +29,31 @@ class EstruturaAutenticacao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dentro = dentroDoApp(context);
+    if (!dentroDoApp(context)) {
+      return MolduraLogin(title: title, subtitle: subtitle, child: child);
+    }
+    final conteudo = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (subtitle != null) ...[
+          Text(
+            subtitle!,
+            style: Theme.of(context).textTheme.bodyMedium!.copyWith(
+              color: context.brand.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
+        child,
+      ],
+    );
     if (!context.isExpanded) {
       return Scaffold(
         appBar: PageHeader(
           title: title,
           actions: [
-            if (!dentro || !context.isCompact)
+            if (!context.isCompact)
               const BotaoAlternarTema(color: Colors.white),
           ],
         ),
@@ -48,96 +68,35 @@ class EstruturaAutenticacao extends StatelessWidget {
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
-                child: child,
+                child: conteudo,
               ),
             ),
           ),
         ),
-      );
-    }
-    if (dentro) {
-      return Scaffold(
-        appBar: AppTopBar(
-          title: title,
-          parentTitle: 'Perfil',
-          themeButton: const BotaoAlternarTema(),
-        ),
-        body: _card(child),
       );
     }
     return Scaffold(
-      body: Row(
-        children: [
-          const Expanded(flex: 45, child: PainelMarca()),
-          Expanded(
-            flex: 55,
-            child: SafeArea(
-              child: Stack(
-                children: [
-                  _card(
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          title,
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        child,
-                      ],
-                    ),
-                  ),
-                  if (ModalRoute.canPopOf(context) ?? false)
-                    Positioned(
-                      top: AppSpacing.lg,
-                      left: AppSpacing.lg,
-                      child: IconButton(
-                        tooltip: 'Voltar',
-                        onPressed: () => Navigator.maybePop(context),
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                    ),
-                  const Positioned(
-                    top: AppSpacing.lg,
-                    right: AppSpacing.lg,
-                    child: BotaoAlternarTema(),
-                  ),
-                ],
+      appBar: AppTopBar(
+        title: title,
+        parentTitle: 'Perfil',
+        themeButton: const BotaoAlternarTema(),
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xxl),
+          child: SizedBox(
+            width: 440,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(40),
+                child: conteudo,
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
-
-  Widget _card(Widget content) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.xxl),
-      child: SizedBox(
-        width: 440,
-        child: Card(
-          child: Padding(padding: const EdgeInsets.all(40), child: content),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Texto de apoio no topo do formulário.
-class ApoioAutenticacao extends StatelessWidget {
-  const ApoioAutenticacao(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: Theme.of(
-      context,
-    ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary),
-  );
 }
 
 class ErroAutenticacao extends StatelessWidget {

@@ -60,41 +60,24 @@ class _BarraDecisao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     const padding = EdgeInsets.symmetric(horizontal: AppSpacing.sm);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(top: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(padding: padding),
-              onPressed: ocupado
-                  ? null
-                  : () => onEscolher(DecisaoProfessor.correcaoSolicitada),
-              child: const Text(
-                'Solicitar correção',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: FilledButton(
-              style: FilledButton.styleFrom(padding: padding),
-              onPressed: ocupado
-                  ? null
-                  : () => onEscolher(DecisaoProfessor.aprovada),
-              child: const Text('Aprovar'),
-            ),
-          ),
-        ],
-      ),
+    return AppActionBar(
+      children: [
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(padding: padding),
+          onPressed: ocupado
+              ? null
+              : () => onEscolher(DecisaoProfessor.correcaoSolicitada),
+          child: const Text('Solicitar correção', textAlign: TextAlign.center),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(padding: padding),
+          onPressed: ocupado
+              ? null
+              : () => onEscolher(DecisaoProfessor.aprovada),
+          child: const Text('Aprovar'),
+        ),
+      ],
     );
   }
 }

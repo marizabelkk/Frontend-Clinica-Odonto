@@ -35,7 +35,7 @@ String apiErrorMessage(Object error, {required String fallback}) {
         error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.receiveTimeout ||
         error.type == DioExceptionType.sendTimeout) {
-      return 'Não foi possível conectar à API. Verifique se o backend está rodando e o endereço está correto.';
+      return 'Não foi possível conectar. Verifique sua internet e tente novamente.';
     }
   }
   return fallback;

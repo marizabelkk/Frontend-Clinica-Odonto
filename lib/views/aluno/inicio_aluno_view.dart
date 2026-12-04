@@ -363,7 +363,7 @@ class _InicioAlunoViewState extends State<InicioAlunoView>
     final data = item.atendimento.iniciadoEm;
     return data == null
         ? 'Data não informada'
-        : formatarDataHora(data.toLocal()).replaceFirst(' ', ' · ');
+        : formatarDataHora(data.toLocal());
   }
 
   Widget? _editar(MeuAtendimentoModel item) =>

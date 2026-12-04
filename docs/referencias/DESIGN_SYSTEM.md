@@ -488,9 +488,9 @@ Regras:
 - **Sem emoji na saudação.**
 - No desktop, a marca fica **só** no menu lateral. Não existe header azul de largura total.
 
-### 5.4 Login (tela de marca, única com curva e decoração)
+### 5.4 Login, senha e ativação (telas de marca, únicas com curva e decoração)
 
-> **Exceção só do login** (`EntrarView`): decoração, tamanhos de fonte, raios e medidas desta seção não valem para nenhuma outra tela, nem para as de senha e ativação. As cores continuam vindo do tema.
+> **Exceção só das telas de acesso** (`MolduraLogin`): Entrar, Recuperar senha, Nova senha, Ativar conta e Perfil não reconhecido. Decoração, tamanhos de fonte, raios e medidas desta seção não valem para nenhuma outra tela. "Alterar senha", aberta pelo Perfil, usa o cabeçalho normal do app. As cores continuam vindo do tema.
 
 **Decoração (branco com 4% a 10% de opacidade, sobre `navy`):**
 - disco e aros no canto superior direito;
@@ -683,8 +683,10 @@ Todos em `lib/ui/components/`, prefixo `App`.
 | **Pacientes / Buscar** | `PageHeader` raiz (sem voltar) com subtítulo → `AppSearchField` → ordenação (`TextButton` + `expand_more`) → lista → botão primário fixo "Cadastrar novo paciente" acima da bottom nav |
 | **Prontuário** | `PageHeader` interno ("Prontuário do paciente") + cartão do paciente sobreposto (`AppAvatar` 64, nome, CPF mascarado, idade, sexo, telefone, RG, `AppIdChip` do código, `edit` e "Ver mais", que abre o resto do cadastro) → abas com ícone → conteúdo da aba em `AppCard`s. Atualizar: botão do Resumo ou puxar a tela no celular. Ao recarregar, a aba continua a mesma. Tocar no atendimento visualiza; editar fica visível; excluir fica no `more_vert` |
 | **Resumo clínico** | `AppCard` "Resumo clínico" + tonal "Atualizar" → 3 blocos neutros (regra 2.4; um embaixo do outro no celular) → `AppNotice` com "Ver tudo", que abre a lista completa no próprio card. **Alergias aparecem sempre todas**; os outros blocos mostram 2 e "+N" |
-| **Fichas** (Semiologia, Odontograma e demais) | `PageHeader` interno com título da ficha + `AppStatusChip` no subtítulo → formulário em seções (`AppCard` por seção, título `titleLarge`) → barra de ações fixa no rodapé: "Salvar rascunho" (secundário) + "Enviar para aprovação" (primário). Em "Correção solicitada", o `AppNotice` no topo mostra o comentário do professor |
+| **Fichas** (Semiologia e demais) | `PageHeader` interno (desktop: "{paciente} / Ficha de Semiologia") → card do paciente com `AppStatusChip` → `AppNotice` com a observação do professor → `AppSectionMenu` → seções numeradas em `AppSectionCard`, todas abertas → `AppActionBar` fixa: "Salvar rascunho" (secundário) + "Revisar e enviar" (primário). Erros e "Rascunho salvo." acima dos botões (um snackbar cobriria a barra). Voltar com mudanças pergunta "Sair sem salvar?". No modo leitura, os campos viram texto e vazio vira "Não informado" |
+| **Revisar e enviar** | Resumo da ficha, uma seção por card, com ícone de preenchida ou vazia → `AppActionBar`: "Voltar e editar" + "Enviar para aprovação" |
 | **Atendimentos** | `PageHeader` raiz → `AppSearchField` → abas (**Todos**, só aqui, e as de status) → `AppDataTable` no desktop, lista nas demais, 50 por vez. Tocar abre o prontuário; uma ação visível (Editar ou Visualizar) e o resto no `more_vert`; observação do professor em `AppNotice` abaixo do item. Sem ficha: texto, sem chip. "Novo atendimento" fixo embaixo, ou no alto à direita no desktop. Atualizar: puxar a tela, ou botão no desktop |
+| **Novo atendimento** | `PageHeader` interno (desktop: "Atendimentos / Novo atendimento") → card do paciente (`AppAvatar` 64, nome, CPF mascarado, `AppIdChip` do código, "Ver prontuário") → "Tipos de atendimento" em `AppListItem` de card: Semiologia inicia; as demais têm `AppIdChip` "Em breve", sem toque. Erro acima do item, que continua na tela. Largura máxima 760, no centro |
 | **Perfil** | `PageHeader` raiz (**sem voltar**) → card de identificação (`AppAvatar` 64, nome, e-mail, `AppIdChip` do perfil, que no celular fica abaixo) → "Dados da conta" (matrícula, só do aluno ou se existir, e situação) → grupos "Conta" (Alterar senha), "Aparência" (tema, só no celular) e "Suporte e recursos" (`ListTile` com `AppIconCircle`) → `AppLogoutButton` → "Clínica Odonto · Versão x.y.z". Largura máxima 760, no centro. Igual para todos os perfis |
 
 No desktop, o Aluno usa o mesmo `AppShell`:

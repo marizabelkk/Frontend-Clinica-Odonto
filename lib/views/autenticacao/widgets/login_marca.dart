@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_info.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../ui/components/app_responsive.dart';
 import '../../../ui/shell/app_logo.dart';
 import '../../../widgets/botao_alternar_tema.dart';
-import 'painel_marca.dart';
 
-/// Medidas só do login: exceção da seção 5.4 do design system.
+/// Medidas só das telas de acesso: exceção da seção 5.4 do design system.
 abstract final class LoginMedidas {
   /// Abaixo desta altura, o desktop usa medidas menores.
   static const double alturaBaixa = 860;
@@ -13,6 +14,9 @@ abstract final class LoginMedidas {
   static const double raioCard = 20;
   static const double raioIcone = 12;
   static const double curvaHeader = 44;
+
+  /// Entre os blocos do formulário.
+  static double espaco({required bool desktop}) => desktop ? 22 : 14;
 }
 
 TextStyle _titulo(double size, double line) => TextStyle(
@@ -22,9 +26,214 @@ TextStyle _titulo(double size, double line) => TextStyle(
   fontWeight: FontWeight.w700,
 );
 
-/// Painel de marca do login no desktop.
+/// Moldura do login e das telas de senha e ativação: painel de marca, card,
+/// título e rodapé.
+class MolduraLogin extends StatelessWidget {
+  const MolduraLogin({
+    required this.title,
+    required this.child,
+    this.subtitle,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Scaffold(body: context.isExpanded ? _desktop(context) : _mobile(context));
+
+  Widget _desktop(BuildContext context) => Row(
+    children: [
+      const Expanded(flex: 46, child: PainelLogin()),
+      Expanded(
+        flex: 54,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final baixo = box.maxHeight < LoginMedidas.alturaBaixa;
+              return Stack(
+                children: [
+                  SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xxl,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: box.maxHeight,
+                        minWidth: double.infinity,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          SizedBox(height: baixo ? 72 : 80),
+                          Container(
+                            constraints: const BoxConstraints(
+                              maxWidth: LoginMedidas.larguraCard,
+                            ),
+                            padding: EdgeInsets.all(
+                              baixo ? AppSpacing.xxl : AppSpacing.xxxl,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surface,
+                              border: Border.all(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.outlineVariant,
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                LoginMedidas.raioCard,
+                              ),
+                            ),
+                            child: _conteudo(context, desktop: true),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: AppSpacing.xl,
+                            ),
+                            child: RodapeLogin(versao: appVersion),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (ModalRoute.canPopOf(context) ?? false)
+                    const Positioned(
+                      top: AppSpacing.lg,
+                      left: AppSpacing.xxl,
+                      child: _BotaoVoltar(),
+                    ),
+                  const Positioned(
+                    top: AppSpacing.lg,
+                    right: AppSpacing.xxl,
+                    child: BotaoAlternarTema(),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _mobile(BuildContext context) => SingleChildScrollView(
+    child: Column(
+      children: [
+        const HeaderLogin(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.xl,
+            AppSpacing.xl,
+            AppSpacing.lg,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              children: [_conteudo(context, desktop: false), _footer(context)],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _footer(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.lg),
+    child: Text(
+      appVersion,
+      style: Theme.of(
+        context,
+      ).textTheme.bodySmall!.copyWith(color: context.brand.textSecondary),
+    ),
+  );
+
+  /// Campos e botão um pouco maiores que no resto do app.
+  ThemeData _tema(ThemeData theme, {required bool desktop}) {
+    final altura = desktop ? 54.0 : 52.0;
+    return theme.copyWith(
+      // No computador o padrão é compacto e deixaria os campos mais baixos.
+      visualDensity: VisualDensity.standard,
+      textTheme: theme.textTheme.copyWith(
+        labelMedium: theme.textTheme.labelMedium!.copyWith(
+          fontSize: desktop ? 14 : 13,
+        ),
+      ),
+      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: (altura - 24) / 2,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: Size(64, altura),
+          textStyle: theme.textTheme.titleMedium,
+        ).merge(theme.filledButtonTheme.style),
+      ),
+    );
+  }
+
+  Widget _conteudo(BuildContext context, {required bool desktop}) {
+    final theme = _tema(Theme.of(context), desktop: desktop);
+    final text = theme.textTheme;
+    return Theme(
+      data: theme,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: text.headlineSmall!.copyWith(
+              fontSize: desktop ? 32 : 26,
+              height: desktop ? 40 / 32 : 32 / 26,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              subtitle!,
+              style: text.bodyLarge!.copyWith(
+                color: context.brand.textSecondary,
+              ),
+            ),
+          ],
+          SizedBox(height: LoginMedidas.espaco(desktop: desktop)),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _BotaoVoltar extends StatelessWidget {
+  const _BotaoVoltar({this.color});
+
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Voltar',
+    color: color,
+    onPressed: () => Navigator.maybePop(context),
+    icon: const Icon(Icons.arrow_back),
+  );
+}
+
+/// Painel de marca no desktop.
 class PainelLogin extends StatelessWidget {
   const PainelLogin({super.key});
+
+  static const benefits = [
+    (Icons.assignment_outlined, 'Acompanhamento dos atendimentos'),
+    (Icons.fact_check_outlined, 'Revisão e aprovação das fichas'),
+    (Icons.description_outlined, 'Histórico completo dos pacientes'),
+    (Icons.bar_chart_outlined, 'Mais organização para a clínica-escola'),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -114,8 +323,7 @@ class PainelLogin extends StatelessWidget {
                               ),
                             ),
                             SizedBox(height: baixo ? AppSpacing.lg : 36),
-                            for (final (i, (icon, label))
-                                in PainelMarca.benefits.indexed)
+                            for (final (i, (icon, label)) in benefits.indexed)
                               Padding(
                                 padding: EdgeInsets.only(
                                   top: i == 0
@@ -186,7 +394,7 @@ class PainelLogin extends StatelessWidget {
   }
 }
 
-/// Topo do login no celular e no tablet.
+/// Topo no celular e no tablet.
 class HeaderLogin extends StatelessWidget {
   const HeaderLogin({super.key});
 
@@ -238,6 +446,12 @@ class HeaderLogin extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (ModalRoute.canPopOf(context) ?? false)
+                  const Positioned(
+                    top: AppSpacing.sm,
+                    left: AppSpacing.sm,
+                    child: _BotaoVoltar(color: Colors.white),
+                  ),
                 const Positioned(
                   top: AppSpacing.sm,
                   right: AppSpacing.sm,
@@ -252,7 +466,7 @@ class HeaderLogin extends StatelessWidget {
   }
 }
 
-/// Rodapé do login no desktop.
+/// Rodapé no desktop.
 class RodapeLogin extends StatelessWidget {
   const RodapeLogin({required this.versao, super.key});
 
@@ -286,6 +500,16 @@ class RodapeLogin extends StatelessWidget {
       ],
     );
   }
+}
+
+class LinhaDourada extends StatelessWidget {
+  const LinhaDourada({this.width = 32, super.key});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) =>
+      Container(width: width, height: 3, color: context.brand.gold);
 }
 
 abstract class _Decoracao extends CustomPainter {

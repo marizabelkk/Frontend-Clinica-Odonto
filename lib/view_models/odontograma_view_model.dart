@@ -62,6 +62,8 @@ class OdontogramaViewModel extends SessaoViewModel {
   }
 
   Future<void> load({required int prontuarioId, int? atendimentoId}) async {
+    // Se falhar, nunca sobra o odontograma de outro paciente.
+    if (_prontuarioId != prontuarioId) _registros = const [];
     _prontuarioId = prontuarioId;
     _atendimentoId = atendimentoId;
     _selectedTooth = null;

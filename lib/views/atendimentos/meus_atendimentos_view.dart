@@ -109,8 +109,12 @@ class _MeusAtendimentosViewState extends State<MeusAtendimentosView>
     bool contem(String? valor) => valor?.toLowerCase().contains(busca) ?? false;
     if (contem(_paciente(item)) ||
         contem(item.atendimento.especialidadeNome) ||
+        // A hora pode ser digitada com "às", "·" ou só espaço.
         _data(item).toLowerCase().contains(
-          busca.replaceAll(RegExp(r'\s+(às|·)\s+'), ' '),
+          busca.replaceFirstMapped(
+            RegExp(r'^(\S+/\d{4})\s+(?:às\s+|·\s+)?'),
+            (m) => '${m[1]} · ',
+          ),
         ) ||
         contem(_prontuario(item)) ||
         item.atendimento.id.toString() == busca) {

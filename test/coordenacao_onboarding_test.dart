@@ -101,7 +101,9 @@ void main() {
 
       Future<void> conferir() async {
         for (var i = 0; i < 2; i++) {
-          await tester.tap(find.byKey(const Key('theme-toggle')).last);
+          final tema = find.byKey(const Key('theme-toggle')).last;
+          await tester.ensureVisible(tema);
+          await tester.tap(tema);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
@@ -137,6 +139,9 @@ void main() {
       await tocar('Redefinir senha');
       expect(find.text('Informe os 6 dígitos do código.'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      // No celular, o cabeçalho rola junto com a página.
+      await tester.ensureVisible(find.byTooltip('Voltar'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
       await tocar('Voltar ao login');

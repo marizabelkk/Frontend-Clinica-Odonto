@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -14,6 +15,14 @@ import 'package:ondonto_uninassau/services/repositories/professor_repository.dar
 import 'package:ondonto_uninassau/main.dart';
 import 'package:ondonto_uninassau/ui/shell/app_bottom_nav.dart';
 import 'package:ondonto_uninassau/views/pacientes/buscar_paciente_view.dart';
+import 'package:ondonto_uninassau/views/autenticacao/entrar_view.dart';
+import 'package:ondonto_uninassau/views/autenticacao/recuperar_senha_view.dart';
+import 'package:ondonto_uninassau/views/autenticacao/redefinir_senha_view.dart';
+import 'package:ondonto_uninassau/views/autenticacao/ativar_conta_view.dart';
+import 'package:ondonto_uninassau/views/autenticacao/perfil_nao_reconhecido_view.dart';
+import 'package:ondonto_uninassau/views/autenticacao/widgets/login_marca.dart';
+import 'package:ondonto_uninassau/models/usuario_model.dart';
+import 'package:ondonto_uninassau/widgets/botao_alternar_tema.dart';
 import 'package:ondonto_uninassau/ui/shell/app_sidebar.dart';
 
 void main() {
@@ -98,6 +107,60 @@ void main() {
       }
       await _resize(tester, 1440);
       expect(find.text('Aparência'), findsNothing);
+    });
+  }
+
+  for (final largura in [360.0, 768.0, 1024.0, 1440.0, 1920.0]) {
+    testWidgets('telas de acesso com a moldura do login em $largura', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = Size(largura, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_app('ALUNO'));
+      await tester.pumpAndSettle();
+      final navegador = Navigator.of(tester.element(find.byType(EntrarView)));
+      for (final (tela, volta) in <(Widget, bool)>[
+        (const RecuperarSenhaView(), true),
+        (const RedefinirSenhaView(email: 'a@x.br', codeSent: true), true),
+        (const AtivarContaView(token: 't'), false),
+        (
+          PerfilNaoReconhecidoView(
+            usuario: UsuarioModel.fromJson(const {
+              'id': 1,
+              'nome': 'Joana Silva',
+              'email': 'a@x.br',
+              'perfil': 'OUTRO',
+              'ativo': true,
+            }),
+            onLogout: () {},
+          ),
+          false,
+        ),
+      ]) {
+        final rota = MaterialPageRoute<void>(builder: (_) => tela);
+        unawaited(
+          volta
+              ? navegador.push(rota)
+              : navegador.pushAndRemoveUntil(rota, (_) => false),
+        );
+        await tester.pumpAndSettle();
+        final marca = find.byType(largura >= 1024 ? PainelLogin : HeaderLogin);
+        expect(marca, findsOneWidget);
+        expect(find.byTooltip('Voltar'), volta ? findsOneWidget : findsNothing);
+        for (var i = 0; i < 2; i++) {
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byType(BotaoAlternarTema));
+          await tester.pumpAndSettle();
+        }
+        if (volta) {
+          await tester.tap(find.byTooltip('Voltar'));
+          await tester.pumpAndSettle();
+          expect(find.byType(EntrarView), findsOneWidget);
+        }
+      }
     });
   }
 
@@ -302,7 +365,10 @@ void main() {
     expect(find.text('Coordenação · Dashboard das consultas'), findsOneWidget);
     await tester.tap(find.byTooltip('Usuários'));
     await tester.pumpAndSettle();
-    expect(find.text('Usuários'), findsWidgets); // título da lista e item do menu
+    expect(
+      find.text('Usuários'),
+      findsWidgets,
+    ); // título da lista e item do menu
     expect(find.text('Adicionar usuário'), findsOneWidget);
     expect(find.textContaining('contas cadastradas'), findsOneWidget);
   });

@@ -61,16 +61,14 @@ class _RecuperarSenhaViewState extends State<RecuperarSenhaView> {
   Widget build(BuildContext context) {
     return EstruturaAutenticacao(
       title: 'Recuperar senha',
+      subtitle:
+          'Informe o e-mail institucional da sua conta. Enviaremos um código de 6 dígitos para redefinir a senha.',
       child: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ApoioAutenticacao(
-              'Informe o e-mail institucional da sua conta. Enviaremos um código de 6 dígitos para redefinir a senha.',
-            ),
-            const SizedBox(height: AppSpacing.xl),
             AppTextField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,

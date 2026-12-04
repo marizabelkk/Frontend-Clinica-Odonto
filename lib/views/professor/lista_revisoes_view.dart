@@ -37,7 +37,7 @@ class _ListaRevisoesViewState extends State<ListaRevisoesView> {
 
   String _dataTexto(ProfessorFichaModel f) {
     final data = _aprovadas ? f.aprovadaEm : f.enviadaEm;
-    return data == null ? '—' : formatarDataHora(data).replaceFirst(' ', ' · ');
+    return data == null ? '—' : formatarDataHora(data);
   }
 
   String? _espera(ProfessorFichaModel f) =>

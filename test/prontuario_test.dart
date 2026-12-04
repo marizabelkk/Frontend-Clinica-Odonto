@@ -134,6 +134,10 @@ void main() {
       expect(toque('Prótese') != null, isTrue);
       expect(toque('Dentística'), isNull);
       expect(naTela(find.text('Refazer o exame')), findsOneWidget);
+      expect(
+        naTela(find.textContaining(RegExp(r'2026 · \d\d:'))),
+        findsWidgets,
+      );
       await tocar(tester, aba('Avaliação inicial'));
       expect(naTela(find.text('Nova avaliação inicial')), se(aluno));
     });
@@ -231,6 +235,22 @@ void main() {
     espera.complete();
     await tester.pumpAndSettle();
     expect(api.chamadas.where((c) => c == 'GET especialidades'), hasLength(1));
+    expect(api.chamadas.where((c) => c == 'POST atendimentos'), hasLength(1));
+  });
+
+  testWidgets('avaliação nova não enviada aparece no prontuário', (
+    tester,
+  ) async {
+    final api = _Api('ALUNO')..criar = true;
+    await abrir(tester, api, 1440);
+    await tocar(tester, aba('Avaliação inicial'));
+    await tocar(tester, naTela(find.text('Nova avaliação inicial')));
+    expect(find.byType(FormularioSemiologiaView), findsOneWidget);
+    final antes = api.prontuarios;
+    await tester.tap(find.byTooltip('Voltar').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(FormularioSemiologiaView), findsNothing);
+    expect(api.prontuarios, antes + 1);
     expect(api.chamadas.where((c) => c == 'POST atendimentos'), hasLength(1));
   });
 
@@ -351,7 +371,7 @@ class _Api implements HttpClientAdapter {
   _Api(this.perfil);
 
   final String perfil;
-  bool falharProntuario = false, falharExclusao = false;
+  bool falharProntuario = false, falharExclusao = false, criar = false;
   Future<void>? espera;
   final List<String> chamadas = [];
   List<Object?> atendimentos = [
@@ -398,6 +418,11 @@ class _Api implements HttpClientAdapter {
       'GET atendimentos/meus' || 'GET fichas' => (200, <Object>[]),
       'GET fichas/101' => (200, ficha(101, 'RASCUNHO')),
       'GET fichas/104' => (200, ficha(104, 'APROVADA')),
+      'POST atendimentos' when criar => (
+        201,
+        {'id': 6, 'prontuario_id': 111, 'especialidade_id': 1},
+      ),
+      'POST atendimentos/6/fichas/semiologia' => (201, ficha(106, 'RASCUNHO')),
       'DELETE fichas/101' when !falharExclusao => (204, null),
       'GET especialidades' => (
         200,

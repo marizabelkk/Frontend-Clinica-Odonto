@@ -132,150 +132,54 @@ class _SecoesFicha extends StatelessWidget {
     children: [
       Align(
         alignment: Alignment.centerRight,
-        child: _MenuSecoes(secoes: secoes, onEscolher: onIrPara),
+        child: AppSectionMenu(
+          sections: () => [
+            for (final secao in secoes)
+              (title: secao.title, filled: secao.filled),
+          ],
+          onSelected: onIrPara,
+        ),
       ),
       const SizedBox(height: AppSpacing.sm),
       for (final (i, secao) in secoes.indexed)
         Padding(
           key: keys[i],
           padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-          child: _SecaoCard(
-            numero: i + 1,
-            secao: secao,
-            aberta: !fechadas.contains(i),
-            onAlternar: () => onAlternar(i),
+          child: AppSectionCard(
+            number: i + 1,
+            title: secao.title,
+            open: !fechadas.contains(i),
+            onToggle: () => onAlternar(i),
+            child: _CamposSecao(secao),
           ),
         ),
     ],
   );
 }
 
-class _MenuSecoes extends StatelessWidget {
-  const _MenuSecoes({required this.secoes, required this.onEscolher});
+class _CamposSecao extends StatelessWidget {
+  const _CamposSecao(this.secao);
 
-  final List<_Secao> secoes;
-  final ValueChanged<int> onEscolher;
-
-  @override
-  Widget build(BuildContext context) {
-    final cor = context.brand.royal;
-    return PopupMenuButton<int>(
-      tooltip: 'Ir para seção',
-      onSelected: onEscolher,
-      itemBuilder: (context) => [
-        for (final (i, secao) in secoes.indexed)
-          PopupMenuItem(
-            value: i,
-            child: Row(
-              children: [
-                Icon(
-                  secao.filled
-                      ? Icons.check_circle_outline
-                      : Icons.radio_button_unchecked,
-                  size: 20,
-                  color: context.brand.textSecondary,
-                  semanticLabel: secao.filled ? 'Preenchida' : 'Vazia',
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(child: Text('${i + 1}. ${secao.title}')),
-              ],
-            ),
-          ),
-      ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                'Ir para seção',
-                style: Theme.of(
-                  context,
-                ).textTheme.labelLarge!.copyWith(color: cor),
-              ),
-            ),
-            Icon(Icons.expand_more, size: 20, color: cor),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SecaoCard extends StatelessWidget {
-  const _SecaoCard({
-    required this.numero,
-    required this.secao,
-    required this.aberta,
-    required this.onAlternar,
-  });
-
-  final int numero;
   final _Secao secao;
-  final bool aberta;
-  final VoidCallback onAlternar;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final inset = context.isExpanded ? 20.0 : AppSpacing.lg;
     final campos = secao.preenchidos;
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: true,
-            expanded: aberta,
-            child: InkWell(
-              onTap: onAlternar,
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: inset,
-                  vertical: AppSpacing.lg,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '$numero. ${secao.title}',
-                        style: text.titleLarge,
-                      ),
-                    ),
-                    Icon(
-                      aberta ? Icons.expand_less : Icons.expand_more,
-                      color: context.brand.textSecondary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (aberta) ...[
-            const Divider(),
-            Padding(
-              padding: EdgeInsets.all(inset),
-              child: campos.isEmpty
-                  ? Text(
-                      'Nenhuma informação cadastrada',
-                      style: text.bodyMedium!.copyWith(
-                        color: context.brand.textSecondary,
-                      ),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: AppSpacing.lg,
-                      children: [
-                        for (final campo in campos)
-                          _Campo(rotulo: campo.key, valor: campo.value),
-                      ],
-                    ),
-            ),
-          ],
-        ],
-      ),
+    if (campos.isEmpty) {
+      return Text(
+        'Nenhuma informação cadastrada',
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium!.copyWith(color: context.brand.textSecondary),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.lg,
+      children: [
+        for (final campo in campos)
+          _Campo(rotulo: campo.key, valor: campo.value),
+      ],
     );
   }
 }

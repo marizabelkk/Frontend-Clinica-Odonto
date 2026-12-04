@@ -245,7 +245,7 @@ class _InicioRecepcaoViewState extends State<InicioRecepcaoView>
               AppDataColumn(
                 label: 'Cadastrado em',
                 cell: (_, p) => Text(
-                  formatarDataHora(p.criadoEm!).replaceFirst(' ', ' · '),
+                  formatarDataHora(p.criadoEm!),
                 ),
               ),
             ],

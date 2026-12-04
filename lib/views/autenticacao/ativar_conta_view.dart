@@ -67,6 +67,9 @@ class _AtivarContaViewState extends State<AtivarContaView> {
   @override
   Widget build(BuildContext context) => EstruturaAutenticacao(
     title: 'Ativar conta',
+    subtitle: _activated
+        ? null
+        : 'Informe sua conta institucional e defina a senha de acesso à plataforma.',
     child: _activated ? _success() : _form(),
   );
 
@@ -88,10 +91,6 @@ class _AtivarContaViewState extends State<AtivarContaView> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const ApoioAutenticacao(
-            'Informe sua conta institucional e defina a senha de acesso à plataforma.',
-          ),
-          const SizedBox(height: AppSpacing.xl),
           AppTextField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,

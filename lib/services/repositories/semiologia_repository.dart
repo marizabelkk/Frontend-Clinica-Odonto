@@ -58,7 +58,7 @@ class SemiologiaRepository {
 
   static String userMessageFor(Object error) {
     if (error is FormatException) {
-      return 'A resposta da API não corresponde ao contrato esperado.';
+      return 'O sistema respondeu de um jeito inesperado. Tente novamente.';
     }
     if (error is DioException) {
       final code = error.response?.statusCode;
@@ -66,7 +66,7 @@ class SemiologiaRepository {
       if (code == 403) return 'Você não tem permissão para alterar esta ficha.';
       if (code == 404) return 'A ficha não foi encontrada.';
       if (code == 422) {
-        return 'A API rejeitou os dados enviados. Revise a ficha.';
+        return 'O sistema não aceitou os dados enviados. Revise a ficha.';
       }
       if (code == 409) {
         return 'A ficha não pode ser alterada no estado atual.';
@@ -78,7 +78,7 @@ class SemiologiaRepository {
           error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.receiveTimeout ||
           error.type == DioExceptionType.sendTimeout) {
-        return 'Não foi possível conectar à API. Verifique o endereço e tente novamente.';
+        return 'Não foi possível conectar. Verifique sua internet e tente novamente.';
       }
     }
     return 'Não foi possível salvar ou enviar a ficha.';
